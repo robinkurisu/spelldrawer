@@ -3105,6 +3105,73 @@ end, function(spell)
     assert(count_groups(spell) == 0, "napalm: drawn without its clip")
 end)
 
+-- Pain Battery: a 28 m wedge, 1 m a side at him and 10 deg, from his cast clip or his cast sound, timed 0.4 s on
+entry("frank_pain_battery", function(spell)
+    local frank = actor(546, 2000, 0, 0, "ability_frank_shocktarget2", { AbilityCastRange = 28 })
+    local w = world(spell, frank)
+    step(w)
+    X.track_animation(frank, { name = "ability_pain_battery", duration = 1.0 })
+    local t0 = S.now
+    S.zones = {}
+    step(w)
+    local z = zones_of("cone")[1]
+    local back = 1 * UPM / math.tan(math.rad(5))
+    assert(z and math.abs(z.at - (t0 + 0.4)) < 1e-6 and math.abs(z.r - (28 * UPM + back)) < 1
+        and math.abs(z.half - math.rad(5)) < 1e-6 and math.abs(z.near - back) < 1,
+        "pain battery: no 28 m wedge, 1 m a side at him and 10 deg, timed 0.4 s after his clip")
+    -- a recast while the clip still plays brings no clip: its cast sound starts it, once with a clip
+    run(w, 1.5)
+    local real_sound = sound
+    sound = { name = function(h) return h end } -- the hash is the name here
+    X.track_sound({ source = frank, soundevent_hash = "Frank.Pain.Battery.Cast" })
+    local t1 = S.now
+    X.track_sound({ source = frank, soundevent_hash = "Frank.Pain.Battery.Cast" })
+    sound = real_sound
+    S.zones = {}
+    step(w)
+    z = zones_of("cone")[1]
+    assert(z and math.abs(z.at - (t1 + 0.4)) < 1e-6, "pain battery: no fan timed 0.4 s after his cast sound")
+end, function(spell)
+    local frank = actor(547, 2000, 0, 0, "ability_frank_shocktarget2", {})
+    local w = world(spell, frank)
+    step(w)
+    X.track_animation(frank, { name = "dash_ground", duration = 1 })
+    run(w, 0.4)
+    assert(count_groups(spell) == 0, "pain battery: drawn without its clip")
+end)
+
+-- Shocking Reanimation: the particle he dies with starts an 18 m ring on him, timed to the blast 3 s on,
+-- as a big area, and gone once he has blown
+entry("frank_shocking_reanimation", function(spell)
+    local frank = actor(548, 9600, 0, 0, "ability_frank_revive", { Radius = 18 })
+    local w = world(spell, frank)
+    step(w)
+    X.track_particle({ name = "particles/abilities/frank/frank_revive_death.vpcf", entity = frank, index = 1590 })
+    local died = S.now
+    S.zones = {}
+    step(w)
+    local ring = zones_of("circle")[1]
+    assert(ring and math.abs(ring.r - 18 * UPM) < 1 and math.abs(ring.x - 9600) < 1,
+        "shocking reanimation: no 18 m ring on him")
+    assert(ring.at and math.abs(ring.at - (died + 3)) < 1e-6 and not ring.lingers and ring.big,
+        "shocking reanimation: the ring not timed to the blast 3 s on as a big area")
+    run(w, 3.3)
+    S.zones = {}
+    step(w)
+    assert(#zones_of("circle") == 0, "shocking reanimation: the ring still up after the blast")
+    -- the entry needs an area up at the end: a second death
+    X.track_particle({ name = "particles/abilities/frank/frank_revive_death.vpcf", entity = frank, index = 1591 })
+    step(w)
+end, function(spell)
+    -- its ground area and the blast itself are not the tell
+    local frank = actor(549, 9600, 0, 0, "ability_frank_revive", {})
+    local w = world(spell, frank)
+    X.track_particle({ name = "particles/abilities/frank/frank_revive_death_ground_proj.vpcf", entity = frank, index = 1592 })
+    X.track_particle({ name = "particles/abilities/frank/frank_revive_explode.vpcf", entity = frank, index = 1593 })
+    run(w, 0.4)
+    assert(count_groups(spell) == 0, "shocking reanimation: its ground area or blast taken for the tell")
+end)
+
 -- Jar of the Dead: an arc off the lobbed jar's tracer (ability_necro_hauntingskull
 -- m_szBulletTravelTracerParticle), its skulls going for you inside TargetSearchRadius 7 m, 0.15 s
 -- after it lands

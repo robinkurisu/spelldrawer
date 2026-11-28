@@ -1912,7 +1912,15 @@ function X.track_sound(ev)
         local s = CAST_SOUNDS[sound_name(ev) or ""]
         local at = s and s.cast_at and s.cast_at[handle(src)]
         if s and s.ui and s.ui:Get(s.name) and not (at and math.abs(S.now - at) < 0.3) then
-            cast_shot(s, src, "cast sound")
+            if s.charge_anim then
+                local g = S.groups[s.id .. ":mod" .. tostring(handle(src))]
+                local hit = type(s.charge_anim) == "table" and select(2, next(s.charge_anim)) or nil
+                if not (g and g.charge_at and math.abs(S.now - g.charge_at) < 0.3) and not lacks_ability(src, s) then
+                    start_charge(s, src, hit)
+                end
+            else
+                cast_shot(s, src, "cast sound")
+            end
         end
     end
     -- Debug Mode, inside a cast probe: his sounds (or a sourceless one within GUARD_SOUND of him), for an

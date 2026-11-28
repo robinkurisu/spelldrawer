@@ -1190,6 +1190,64 @@ return {
         hit_modifier = "modifier_vacuumaura_target",
     },
 
+    -- Victor is hero_frank (heroes.vdata, build 6860). Pain Battery is ability_frank_shocktarget2, his
+    -- ESlot_Signature_1; his clips live under models/heroes_wip/frank/clips
+    {
+        id = "frank_pain_battery",
+        name = "Pain Battery",
+        danger = 2, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
+        hero = "Victor",
+        hero_image = "panorama/images/heroes/frank_sm_psd.vtex_c",
+        hero_id = 66,                                 -- hero_frank.m_HeroID
+        image = "panorama/images/hud/abilities/frank/frank_pain_battery_psd.vtex_c", -- m_strAbilityImage
+        ability = "ability_frank_shocktarget2",
+        -- INSTANT_CAST, TARGETING_SHAPE_CONE: after AbilityCastDelay 0.35 s, BoltCount 7 bolts (bullets,
+        -- m_flBulletSpeed 10000) spread SpreadAngle 40 deg at the one enemy (AbilityUnitTargetLimit 1) he
+        -- picks in m_flTargetingConeAngle 100 within AbilityCastRange 28 m; Damage 100. Too fast to walk or
+        -- dash out of: as Napalm's, Counterspell (or an escape item) answers it from his clip.
+        -- shortcut: the clip's lead is vdata's cast delay plus 28 m of flight, unmeasured on an enemy; Debug
+        -- Mode's "anim" and "you lost health" lines time it. A target he picks off his aim isn't drawn
+        charge_anim = { ability_pain_battery = 0.4 },  -- cast delay 0.35 + up to 0.07 s of flight
+        -- m_strCastDelaySound, as the cast delay starts: a bot recasting every 1.5 s played no new clip
+        -- for every other cast (replay 2026-11-28 15-09, 4 of 8 undrawn)
+        -- shortcut: that the sound's source is his pawn is unmeasured; Debug Mode's cast probe shows it
+        cast_sound = "Frank.Pain.Battery.Cast",
+        charge_max = 0.5,
+        cone_time = 0.45,
+        motion = "cone",
+        range_prop = "AbilityCastRange",              -- 28 m in vdata, scales with spirit range
+        range = 28,
+        -- Not the 100 deg targeting cone: the 7 bolts land within ~1-2 m of their target from ~25 m (replay
+        -- 2026-11-28 15-09, 8 casts). 1 m a side at him (bullet radius 0.5 m and your half-width), 10 deg
+        -- wide: 3.2 m a side at 25 m
+        base = 1,
+        angle = 10,
+    },
+    {
+        id = "frank_shocking_reanimation",
+        name = "Shocking Reanimation",
+        cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
+        danger = 5, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
+        hero = "Victor",
+        image = "panorama/images/hud/abilities/frank/frank_shocking_reanimation_psd.vtex_c", -- m_strAbilityImage
+        ability = "ability_frank_revive",
+        -- Passive, cast as he dies (CAN_CAST_WHILE_DEAD): he lies there for AbilityChannelTime 3 s
+        -- (modifier_frank_reviving, hidden), then blows for Damage 200 and a StunDuration 1.5 s stun to all
+        -- in Radius 18 m and gets up. As Concussive Combustion's, its particle (m_PreExplodeParticle) starts
+        -- the ring on him, timed to the blast. In the replay (2026-11-28 15-17) the blast came 3.0 s after he
+        -- fell, its ground area spreading out at once
+        -- shortcut: the ring sits where his dead pawn's origin reads; if it is drawn off his body, Debug
+        -- Mode's "charging on" line says where he was taken from
+        motion = "aura",
+        charge_particle = "frank_revive_death.vpcf",  -- the .vpcf keeps it off _debuff, _ground_proj and the rest
+        charge_max = 3.05,                            -- the channel, to just past the blast
+        release = 3.0,                                -- AbilityChannelTime, and the replay's
+        lingers = false,                              -- over once it blows
+        radius_prop = "Radius",                       -- 18 m in vdata, scales with spirit range
+        radius = 18,
+        big_area = true,
+    },
+
     -- Graves is hero_necro internally (heroes.vdata, build 6860). Her slots are
     -- ability_necro_hauntingskull (Jar of the Dead), _zombiewall (Grasping Hands), _fear, _gravestone
     {

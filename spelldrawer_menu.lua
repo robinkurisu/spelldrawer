@@ -8,6 +8,10 @@ local ui = M.ui
 
 -- shown in the changelog panel (Changelog switch, General), newest first: add a version's lines here when you bump VERSION
 local CHANGELOG = {
+    { "1.5.2", {
+        "Victor's Pain Battery is drawn and parried: a narrow cone along his aim from his cast, timed to the bolts 0.4 s later.",
+        "Victor's Shocking Reanimation is drawn and dodged: an 18 m ring on him as he dies, timed to its stun 3 s later.",
+    } },
     { "1.5.1", {
         "A spell still winding up is dodged when it fires, not early.",
         "Release Spells (Only Dangerous): your wind-up time is counted from a dangerous spell's first frame.",
