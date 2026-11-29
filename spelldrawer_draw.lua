@@ -227,6 +227,7 @@ local function draw_marker(land, owner, spell, color, at, first, r, pad)
 end
 
 local BOX_STEPS = 16  -- segments per box edge, so edges still draw when one end is off screen
+local BOX_DRAW_MAX = 80 -- meters; a lane's rails are drawn this far from its start, 5 m a step at most
 local BOX_HALF_HEIGHT = 40 -- units; a projectile's box is at most this far above and below its path
 local HERO_BOX_BELOW = 0.5 -- meters; a hero's lane reaches this far under his feet, like his hitbox
 -- whether you wear a modifier whose name contains `key`
@@ -325,8 +326,11 @@ local function draw_box(rec, w, color, body, cap, spell)
 
     if body then
         local rails = { {}, {}, {}, {} } -- rails[k][i]: corner k at step i
+        -- Rallying Charge's wind-up runs 600 m: in 16 steps of 37 m every one ended behind the camera,
+        -- and nothing of it was drawn (replay 2026-11-28 15-58)
+        local span = math.min(1, BOX_DRAW_MAX * CFG.UNITS_PER_M / len3)
         for i = 0, BOX_STEPS do
-            local s = slice(i / BOX_STEPS)
+            local s = slice(i / BOX_STEPS * span)
             for k = 1, 4 do rails[k][i + 1] = s[k] end
         end
         for i = 2, BOX_STEPS + 1 do

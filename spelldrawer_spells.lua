@@ -2007,10 +2007,13 @@ return {
         -- after: 6 hits of 125+ in 10 casts, none dodged. But her ability_knights_charge clip starts
         -- with the cast, 0.7 s before ability_knights_charge_cast sends them, and the hit came
         -- 1.1-1.5 s after the key. So the lane is drawn along her aim from that clip, as wide as the
-        -- five of them, timed to their leaving
+        -- five of them, timed to their leaving.
+        -- In game (2026-11-28, 12 casts) the knights were first seen 0.95-1.19 s after that clip, median
+        -- 1.02: 0.3 s into ability_knights_charge_cast, not with it. At 1.0 the lane was gone before 9 of
+        -- the 12 were found, and timed at 0.7 Counterspell went 0.3 s early
         charge_anim = "ability_knights_charge",
-        charge_max = 1.0,                             -- the channel and a little past: then the knights' own
-        release = 0.7,                                -- AbilityChannelTime
+        charge_max = 1.5,                             -- until the knights are found, past the latest seen
+        release = 1.0,                                -- AbilityChannelTime 0.7 + 0.3 s to the knights
         charge_width = 4.5,                           -- five abreast: 4 * KnightPositionSpread 1.8 m, and half
                                                       -- a knight each end
         min_speed = 20,                               -- she doesn't dash: the lane on her is the wind-up's alone

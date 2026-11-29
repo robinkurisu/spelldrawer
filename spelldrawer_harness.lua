@@ -2337,6 +2337,10 @@ entry("paige_rallying_charge", function(spell)
     lane = zones_of("lane")
     assert(#lane >= 1 and math.abs(lane[#lane].r - 4.5 * UPM) < 1,
         ("rallying charge: her wind-up drew no 4.5 m lane (%d lanes, %.1f m)"):format(#lane, lane[#lane] and lane[#lane].r / UPM or -1))
+    -- and it stays until the knights are found, up to 1.19 s after the clip: gone at 1.0, nothing was drawn between
+    for _ = 1, 66 do S.zones = {}; step(w2) end
+    lane = zones_of("lane")
+    assert(#lane >= 1 and math.abs(lane[#lane].r - 4.5 * UPM) < 1, "rallying charge: her wind-up lane gone 1.15 s in, before a knight is out")
 end, function(spell)
     local paige = actor(454, 5200, 0, 0, "ability_bookworm_knightcharge", {})
     local cast = mkproj(455, 5400, 0, 0, "particles/abilities/bookworm/bookworm_ultimate_cast.vpcf")

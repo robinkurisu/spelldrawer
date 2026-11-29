@@ -45,7 +45,7 @@ U.CFG = {
         sp_dispel = { "Dispel Magic", "Divine Barrier" }, -- Debuff Removal: those pressed by themselves against the debuffs on you (dispel.lua)
         sp_guard = { "Lines" }, -- Block Entering: area shapes your keys may not walk you into
         sp_fog = false,      -- Visible Only: no spell from a caster never in sight during it
-        sp_fov = 180,        -- Dodge Arc: degrees around where you look a caster must be in (360: all)
+        sp_fov = 360,       -- Dodge Arc: degrees around where you look a caster must be in (360: all)
         sp_collide = false,  -- Unit Collision: a shot's lane ends at the first unit it would stop on
         sp_turrets = { "Guardians", "Walkers", "Patron" }, -- Avoid Turrets: enemy turrets dodges keep out of
         -- Evade Weights, 0 to 1: how much each counts when a dodge picks between ways out (evade.lua's

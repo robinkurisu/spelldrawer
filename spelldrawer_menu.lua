@@ -11,6 +11,9 @@ local CHANGELOG = {
     { "1.5.2", {
         "Victor's Pain Battery is drawn and parried: a narrow cone along his aim from his cast, timed to the bolts 0.4 s later.",
         "Victor's Shocking Reanimation is drawn and dodged: an 18 m ring on him as he dies, timed to its stun 3 s later.",
+        "Paige's Rallying Charge: its wind-up lane is drawn until the knights appear, and timed to them leaving 1 s after her cast, not 0.7 s.",
+        "A very long lane no longer goes undrawn up close.",
+        "Dodge Arc now defaults to 360 deg: spells from behind you are dodged too.",
     } },
     { "1.5.1", {
         "A spell still winding up is dodged when it fires, not early.",
