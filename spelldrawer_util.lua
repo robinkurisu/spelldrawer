@@ -211,6 +211,7 @@ U.state = {
     parry = nil,    -- the dodge's last Counterspell parry, { from, to, cooldown } in S.now, for the simulator
     counter_until = nil, -- Counterspell held down by the simulator after a simulated block, until this S.now
     counter_blocked = nil, -- S.now Counterspell last blocked a spell (its modifier_active came on you)
+    recent = {},    -- Debug Mode: what enemy heroes did lately (detect.lua's note_recent), listed before a big hit
     targeted = {},  -- spell id -> S.now its `target_particles` tell was last seen: it is aimed at you
 }
 

@@ -1244,6 +1244,11 @@ function X.scan()
     for _, s in ipairs(S.mod_spells) do
         if s.hero_id then mod_ids[s.hero_id] = true else any_hero = true end
         for _, e in ipairs(S.holders[s] or {}) do holds[e] = true end
+        -- one worn by a hero its caster dropped (`carried`: Air Drop) can be on any of hers, while an
+        -- enemy plays her
+        for _, p in ipairs(s.carried and S.pawns or {}) do
+            if pawn_id(p) == s.hero_id and HERO_LIB.is_same_team(S.me, p) ~= true then any_hero = true end
+        end
     end
     S.mod_pawns = {}
     for _, p in ipairs(S.pawns) do
@@ -1314,10 +1319,12 @@ function X.scan()
             for _, s in ipairs(spells) do
                 -- another hero's spell (as lacks_ability rules it out) is not looked up on him at all:
                 -- the cast check searched his whole ability list for it, once a second
-                local his = not (id > 0 and s.hero_id and id ~= s.hero_id)
+                -- nor is one a hero wears off another's cast (`carried`: Air Drop's dropped ally) his own
+                local his = s.carried or not (id > 0 and s.hero_id and id ~= s.hero_id)
                 local casting = his and (s.aim or s.windup) and in_cast(e, s)
-                if his and (is_on(pawn_h, s) or casting) and not lacks_ability(e, s) then
+                if his and (is_on(pawn_h, s) or casting) and (s.carried or not lacks_ability(e, s)) then
                     local g = modifier_group(groups, s, e, now, casting)
+                    if s.carried then g.owner = known_caster(s) or g.owner end -- hers: her ability sizes it
                     if not g.logged and ui.sp_debug:Get() then
                         g.logged = true
                         log("%s %s on %s", s.name, (s.aim or s.windup) and "wind-up" or "modifier", who(e))
@@ -1484,8 +1491,9 @@ end
 local PROBE_SPAN = 0.6 -- seconds listed before a shot
 -- seconds kept: a big hit lists what came before it this far back (Air Drop's dropped ally fell ~1.5 s)
 local RECENT_KEEP = 2.5
-local recent = {}
-S.recent = recent -- Evade reads it when you are hit
+-- U.state's own table, which Evade reads when you are hit: one made here was empty there in game, every
+-- big hit listing nothing before it (2026-11-28)
+local recent = S.recent
 local function note_recent(ent, what)
     if not ui.sp_debug:Get() then return end
     local h = valid(ent) and handle(ent) or nil -- nil: a particle no hero owns, kept as it may be his
@@ -1568,6 +1576,13 @@ function X.track_modifier_add(mod, target)
     if ui.sp_debug:Get() then
         local name = tostring(try(mod, "get_name"))
         if not mine then note_recent(target, "modifier " .. name) end
+        -- what a `carried` spell's ability (Air Drop) puts on an enemy: which of them marks the drop
+        for _, s in ipairs(not mine and abil ~= "" and SPELLS or {}) do
+            if s.carried and s.ability == abil then
+                log("modifier on %s: %s (ability %s)", who(target), name, abil)
+                break
+            end
+        end
         cast_probe(target, "modifier %s on %s (ability %s)", name, who(target), abil)
         if mine then
             log("modifier on you: %s / %s (ability %s)", name, tostring(try(mod, "get_vdata_class_name")), abil)

@@ -118,7 +118,8 @@
 --                 it goes off it reaches that much further for every second left, so the dodge gets
 --                 clear of where she can still bring it, not only of where it is now
 --   carried       true for a ring on whoever carries the spell's `particles` (Sticky Bomb), any hero or
---                 trooper but you, not on its caster: it follows him, timed `duration` from the particle
+--                 trooper but you, not on its caster: it follows him, timed `duration` from the particle.
+--                 With `modifier` (Air Drop): any hero of its caster's team may wear the modifier
 --   cast_particle with `carried`: particle substring on the caster as he casts it, just before the ring's;
 --                 it names whose ring it is, and yours or an ally's is not followed
 --   big_area      true for a ring too big to walk out of while its hero follows you (Concussive
@@ -1593,8 +1594,7 @@ return {
 
     -- Ivy is hero_tengu (heroes.vdata, build 6860), "tengu" in her art paths. Entangling Thorns is
     -- citadel_ability_tengu_urn (ESlot_Signature_1), Stone Form citadel_ability_tengu_stone_form (_3).
-    -- Air Drop (_4, citadel_ability_tengu_airlift) is left out: its hit is the ally she drops, and
-    -- nothing short of following him tells it
+    -- Air Drop is _4, citadel_ability_tengu_airlift
     {
         id = "ivy_entangling_thorns",
         name = "Entangling Thorns",
@@ -1648,6 +1648,31 @@ return {
         motion = "aura",
         radius_prop = "Radius",                       -- 5.75 m in vdata, scales with spirit range
         radius = 5.75,
+    },
+    {
+        id = "ivy_air_drop",
+        name = "Air Drop",
+        danger = 5, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
+        hero = "Ivy",
+        image = "panorama/images/hud/abilities/tengu/tengu_lightning_crash_psd.vtex_c", -- m_strAbilityImage
+        ability = "citadel_ability_tengu_airlift",
+        -- She lifts one of her own (m_GrabModifier) and flies; let go, he falls as a bomb
+        -- (m_ExplodingAllyModifier, modifier_airlift_exploding_ally, on him) and where he lands every
+        -- enemy within OnLandDamageRadius takes ExplodeDamage 115. The modifier sits on the hero she
+        -- dropped, not on her (`carried`): he is followed down as a leap is, the area where his fall
+        -- ends, timed to it, sized by her ability.
+        -- In game (2026-11-28 17-14, a bot Ivy) it hit you for 115 three times, 1.3-1.5 s after the
+        -- carried hero's flying_attached_loop clip. The modifier's particle (tengu_airlift_ally.vpcf),
+        -- this entry's first tell, never reached your client: nothing was drawn
+        -- shortcut: the modifier is m_bIsHidden and unseen on an enemy yet; that it reads off him, and
+        -- that he falls at the game's gravity, are unmeasured. If a drop draws nothing, Debug Mode's
+        -- "modifier on an enemy" lines name what her ability did put on him
+        -- shortcut: the bomb she drops flying alone (a bullet, tengu_airlift_bomb_projectile) is not drawn
+        modifier = "airlift_exploding_ally",          -- m_ExplodingAllyModifier
+        carried = true,                               -- on the hero she dropped
+        motion = "arc",
+        radius_prop = "OnLandDamageRadius",           -- 20 m in vdata, scales with spirit range
+        radius = 20,
     },
 
     -- Kelvin is hero_kelvin (heroes.vdata, build 6860); ability_ice_grenade is his ESlot_Signature_1

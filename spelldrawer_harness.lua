@@ -3805,6 +3805,39 @@ end, function(spell)
     run(w, 0.4)
     assert(count_groups(spell) == 0, "stone form: drawn off her stomp, or off another hero")
 end)
+
+-- Air Drop: the hero she dropped wears m_ExplodingAllyModifier and falls: a 20 m area where his fall
+-- ends, timed to it, Ivy's though it sits on him
+entry("ivy_air_drop", function(spell)
+    local ivy = actor(532, 9600, 0, 800, "citadel_ability_tengu_airlift", { OnLandDamageRadius = 20 })
+    local ally, st, pos = actor(533, 9600, 0, 600, nil, {})
+    ally._hero_id = 72
+    local w = world(spell, ivy, { ally })
+    step(w)
+    st.mods = { mod("citadel_ability_tengu_airlift/modifier_airlift_exploding_ally") }
+    -- dropped at 300 u/s along +x from 600 u up: under 800 u/s^2 he lands 1.22 s on, 367 u along
+    local t0, vz, g, ring = S.now, 0, nil, nil
+    for _ = 1, 12 do
+        pos[1], pos[3], vz = pos[1] + 300 / 60, pos[3] + vz / 60, vz - 800 / 60
+        S.zones = {}
+        g = step(w) or g
+        ring = zones_of("circle")[1] or ring
+    end
+    assert(g and g.owner == ivy, "air drop: not hers, the modifier on the hero she dropped")
+    assert(ring and math.abs(ring.r - 20 * UPM) < 1, "air drop: no 20 m area under the hero she dropped")
+    assert(math.abs(ring.x - 9967) < 0.5 * UPM and ring.z < 20, "air drop: its area not where his fall ends")
+    assert(ring.at and math.abs(ring.at - (t0 + 1.22)) < 0.1, ("air drop: not timed to his landing (%.2f s)"):format((ring.at or 0) - t0))
+end, function(spell)
+    -- her own flight and buff, and the hero she still carries: no drop
+    local ivy, st = actor(534, 9600, 0, 800, "citadel_ability_tengu_airlift", {})
+    local ally, ast = actor(535, 9600, 0, 700, nil, {})
+    ally._hero_id = 72
+    local w = world(spell, ivy, { ally })
+    st.mods = { mod("citadel_ability_tengu_airlift/modifier_base"), mod("citadel_ability_tengu_airlift/barrier_modifier") }
+    ast.mods = { mod("citadel_ability_tengu_airlift/modifier_airlift_grab") }
+    run(w, 0.4)
+    assert(count_groups(spell) == 0, "air drop: drawn off her flight or buff, or the hero she carries")
+end)
 end)()
 
 -- (inline, no locals: the main chunk is at Lua's 200-local limit)
