@@ -164,6 +164,7 @@ local function zone(z)
     z.danger = drawing and drawing.danger or 1
     z.low_danger = drawing and drawing.low_danger
     z.cc = drawing and drawing.cc -- crowd control, for Unstoppable
+    z.name = drawing and drawing.name -- for Debug Mode's lines: which spell a plan answers, or hit you
     S.zones[#S.zones + 1] = z
 end
 
@@ -297,6 +298,7 @@ local function draw_box(rec, w, color, body, cap, spell)
             zone({ kind = "lane", x = a.x, y = a.y, z = a.z, bx = b.x, by = b.y, bz = b.z, r = w,
                    px = p.x, py = p.y, speed = (not rec.charging or spell.release) and (spell.speed or rec.speed) or nil,
                    around = spell.around,
+                   ahead = spell.ahead and spell.ahead * CFG.UNITS_PER_M,
                    delay = delay,
                    -- he has let go (`strike`): it lands all along the lane then, no longer any moment
                    at = rec.charging and rec.strike_at or nil,

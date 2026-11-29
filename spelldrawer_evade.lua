@@ -55,7 +55,10 @@ local PARRY_CONFLICT = IN.IN_ATTACK | IN.IN_ATTACK2 | IN.IN_RELOAD | IN.IN_ABILI
 -- your spell keys: of PARRY_CONFLICT, let go for a parry only with Release Spells on (Input Control)
 local SPELL_KEYS = IN.IN_ABILITY1 | IN.IN_ABILITY2 | IN.IN_ABILITY3 | IN.IN_ABILITY4
 local COUNTER_LEAD = CFG.DEFAULTS.sp_parry_lead -- seconds before the hit the parry is tapped: inside its window
-local PARRY_LAG = 0.05     -- seconds from the parry tap to its modifier on you (0.03-0.05 s in game)
+-- seconds from the parry tap to its modifier on you. It is your ping's, so each parry that comes up on
+-- its first tap measures it (parry, parry_melee): 0.03-0.05 s in one match, 0.20-0.31 s in another
+-- (9 of 9, 2026-11-28). Never under the 0.05 it was fixed at, nor over 0.35
+local PARRY_LAG = 0.05
 local COUNTER_WINDOW = 0.8 -- seconds a Counterspell parry blocks (vdata SpellParryDuration), if the item doesn't say
 local COUNTER_COOLDOWN = 23 -- seconds Counterspell is down after a block (vdata AbilityCooldown), if the item doesn't say
 
@@ -522,7 +525,15 @@ local function walk_speed()
     local slow = mv and tonumber(U.try(S.me, "get_sum_modifier_value", mv.MODIFIER_VALUE_MOVEMENT_SPEED_SLOW_PERCENT, 0)) or 0
     if slow > 1 then slow = slow / 100 end
     slow = math.min(math.max(slow, 0), 0.9)
-    return speed_stat("EMaxMoveSpeed", WALK_SPEED) * (1 - slow), slow
+    local v = speed_stat("EMaxMoveSpeed", WALK_SPEED) * (1 - slow)
+    -- Your own cast or channel holds you to a crawl no slow reads: 36 of 122 looks at a dodge under way
+    -- had you under 2 m/s in one (Power Slash's wind-up 1.3-1.6 m/s, Shadow Transformation 0), each
+    -- planned at 8.2 m/s: "walking takes 0.97 s" at 1.3 m/s (2026-11-28). So in one it is the speed
+    -- E.steer measured (S.crawl), and `true` for Debug Mode's walk line
+    -- shortcut: known only once you have moved 0.25 s in that cast, so a plan made sooner is at full speed
+    local c = S.crawl
+    if c and c.v and abs(S.now - c.at) < 0.1 and c.v < v then return c.v, slow, true end
+    return v, slow
 end
 
 -- seconds until area `zn` hits you at `o`: nil when it doesn't say (a danger for as long as it is
@@ -541,8 +552,9 @@ local function time_left(zn, o)
     -- due now. Timed at 0, Counterspell went on Lightning Ball each time it was up, 1.3 s apart, while
     -- the ball sat on you (2026-11-11)
     if zn.around and d < zn.r then return false end
-    -- its front reaches you `r` before its centre does; a wind-up's shot leaves after `delay`
-    return (zn.delay or 0) + math.max(0, d - zn.r) / zn.speed
+    -- its front reaches you `r` before its centre does, and `ahead` sooner when it strikes that far in
+    -- front of its caster (Boot Kick); a wind-up's shot leaves after `delay`
+    return (zn.delay or 0) + math.max(0, d - zn.r - (zn.ahead or 0)) / zn.speed
 end
 
 -- whether an area still threatens you at `o`, and the seconds until the soonest one hits (nil: none says)
@@ -1087,14 +1099,21 @@ function E.update()
     if shield then
         for _, zn in ipairs(zones) do if not zn.at and not zn.speed then zn.at = shield end end
     end
+    local o = S.me and (ui.sp_dodge:Get() or ui.sp_dodge_debug:Get()) and U.try(S.me, "get_origin")
     for _, zn in ipairs(zones) do
         if zn.kind == "cone" or zn.kind == "lane" then
             local yaw = zn.kind == "cone" and zn.yaw or atan(zn.by - zn.y, zn.bx - zn.x)
-            local fresh = not last_area or last_area.zn.kind ~= zn.kind or S.rt - last_area.rt > 0.3
-            last_area = { zn = zn, rt = S.rt, yaw = yaw, yaw0 = fresh and yaw or last_area.yaw0 }
+            local was = last_area and last_area.zn.kind == zn.kind and S.rt - last_area.rt <= 0.3 and last_area
+            local hit = o and inside(zn, o.x, o.y, o.z)
+            -- of several in a frame the one you stand in is kept, and `inn` is when you last stood in it:
+            -- the last one drawn, whoever's, was reported at every loss of health, 470 lines a match for
+            -- lanes up to 60 m off (2026-11-28)
+            if hit or not (was and was.rt == S.rt and was.hit) then
+                last_area = { zn = zn, rt = S.rt, yaw = yaw, yaw0 = was and was.yaw0 or yaw, hit = hit,
+                              inn = hit and S.rt or was and was.inn }
+            end
         end
     end
-    local o = S.me and (ui.sp_dodge:Get() or ui.sp_dodge_debug:Get()) and U.try(S.me, "get_origin")
     -- your run, from where you were 0.1 s ago (none after a gap: a respawn or a reload)
     if o and (not track or S.rt - track.rt >= 0.1) then
         local dt = track and S.rt - track.rt
@@ -1147,19 +1166,22 @@ function E.update()
             if #seen > 0 then U.log("  before it, from enemies: %s", table.concat(seen, ", ")) end
         end
         -- in a cone or lane that was just up: how deep in it you stood, and whether its caster turned it
-        local c = o and last_area and S.rt - last_area.rt < 0.3 and last_area
+        -- only one you stood in (Safety Margin and all) within the last 0.3 s
+        local c = o and last_area and last_area.inn and S.rt - last_area.inn < 0.3 and last_area
         if c then
             local zn, m = c.zn, CFG.UNITS_PER_M
             local dx, dy = o.x - zn.x, o.y - zn.y
             local function deg(a) return math.deg(abs((a + pi) % (2 * pi) - pi)) end
             if zn.kind == "cone" then
-                U.log("  cone: you %.1f m from its caster (reach %.1f), %.0f deg off its aim (half %.0f); it turned %.0f deg since first seen",
-                    sqrt(dx * dx + dy * dy) / m, zn.r / m, deg(atan(dy, dx) - zn.yaw), math.deg(zn.half), deg(c.yaw - c.yaw0))
+                U.log("  %s cone: you %.1f m from its caster (reach %.1f), %.0f deg off its aim (half %.0f); it turned %.0f deg since first seen",
+                    zn.name or "a", sqrt(dx * dx + dy * dy) / m, zn.r / m, deg(atan(dy, dx) - zn.yaw), math.deg(zn.half), deg(c.yaw - c.yaw0))
             else
                 local ex, ey = zn.bx - zn.x, zn.by - zn.y
                 local len = math.max(1, sqrt(ex * ex + ey * ey))
-                U.log("  lane: you %.1f m off its middle (half-width %.1f), %.1f m along it of %.1f; it turned %.0f deg since first seen",
-                    abs(dx * ey - dy * ex) / len / m, zn.r / m, (dx * ex + dy * ey) / len / m, len / m, deg(c.yaw - c.yaw0))
+                -- the margin said too: read without it, a hit 0.8 m off a 0.6 m lane looked like one outside it
+                U.log("  %s lane: you %.1f m off its middle (half-width %.1f, dodged to %.1f), %.1f m along it of %.1f; it turned %.0f deg since first seen",
+                    zn.name or "a", abs(dx * ey - dy * ex) / len / m, zn.r / m, (zn.r + MARGIN) / m,
+                    (dx * ex + dy * ey) / len / m, len / m, deg(c.yaw - c.yaw0))
             end
         end
     end
@@ -1218,6 +1240,17 @@ function E.update()
         return
     end
     if not hot then
+        -- Debug Mode: how the dodge went against its first plan (`run`), which the plan lines alone
+        -- don't say: a match's 57 walks couldn't be told made from missed (2026-11-28). The health is
+        -- all you lost meanwhile, bullets too
+        local r = S.dodge and S.dodge.run
+        if r and o and ui.sp_debug:Get() then
+            U.log("dodge over after %.2f s, %s, %.1f m from where it began; first plan %s%s, hit due in %s; %d plan(s), the last %s%s",
+                S.now - r.at, #zones > 0 and ("%d area(s) still up, none on you"):format(#zones) or "its areas gone",
+                sqrt((o.x - r.x) ^ 2 + (o.y - r.y) ^ 2) / CFG.UNITS_PER_M, r.mode,
+                r.plan and " out in " .. secs(r.plan) or "", secs(r.t), r.n, S.dodge.mode,
+                hp and r.hp and (", %.0f health lost"):format(math.max(0, r.hp - hp)) or "")
+        end
         -- a plan that sent nothing ("none") was no dodge: no interval after it
         if S.dodge and S.dodge.mode ~= "none" then dodge_ended = S.now end
         S.dodge = nil
@@ -1249,12 +1282,13 @@ function E.update()
     local prev = p
     pick_hazards(o)
     pick_lean(o, prev)
-    local slow, hold
+    local slow, hold, crawl
     -- the walk, dash or escape out of the areas in `zones`, the soonest of them hitting in `t`
     local function plan_once(t, tz, urgent)
         local p = search(o)
         local speed
-        speed, slow = walk_speed()
+        speed, slow, crawl = walk_speed()
+        crawl = crawl and speed
         hold = pinned()
         local walk_ok = not hold and p.goal and select(2, way_out(o, p.path, speed))
         p.t = t
@@ -1414,6 +1448,10 @@ function E.update()
             sp and ("its spot moved %.1f m"):format(sqrt((sp.x - prev.spell.x) ^ 2 + (sp.y - prev.spell.y) ^ 2) / CFG.UNITS_PER_M)
             or ("now " .. p.mode), p.changes)
     end
+    -- the dodge from its first plan on, for the "dodge over" line: carried from plan to plan
+    p.run = prev and prev.run or { at = S.now, x = o.x, y = o.y, mode = p.mode, t = t, hp = hp, n = 0,
+        plan = p.mode == "walk" and p.walk or p.mode == "dash" and p.dash.time or nil }
+    p.run.n = p.run.n + 1
     S.dodge = p
     if ui.sp_debug:Get() and (abs(S.now - logged_at) > 0.5 or p.mode ~= logged_mode) then
         logged_at, logged_mode = S.now, p.mode
@@ -1424,6 +1462,7 @@ function E.update()
         elseif EModifierState and U.try(S.me, "has_modifier_state", EModifierState.MODIFIER_STATE_SLOWED) == true then
             walk = walk .. " (slowed, amount unread)"
         end
+        if crawl then walk = walk .. (" (your cast holds you to %.1f m/s)"):format(crawl / CFG.UNITS_PER_M) end
         if hold then walk = walk .. ", you are " .. hold end
         -- the turrets and enemy heroes near enough to weigh in, and whether the move ends clear of them
         local near = {}
@@ -1462,6 +1501,22 @@ function E.update()
             round = round .. ("; momentum: ends %.1f m on the way you were going"):format(
                 ((p.goal.x - o.x) * lean.x + (p.goal.y - o.y) * lean.y) / CFG.UNITS_PER_M)
         end
+        -- what it answers: the spells cast at you and those whose areas you stand in. Unnamed, a
+        -- match's plans had to be matched to spells by the lines near them (2026-11-28)
+        local vs, had = {}, {}
+        for _, list in ipairs({ targets, zones }) do
+            for _, zn in ipairs(list) do
+                if zn.name and not had[zn.name] and (list == targets or inside(zn, o.x, o.y, o.z)) then
+                    had[zn.name], vs[#vs + 1] = true, zn.name
+                end
+            end
+        end
+        vs = #vs > 0 and "; against " .. table.concat(vs, ", ") or ""
+        -- a walk's length against the straight line to its end: how far round walls and areas it goes
+        if p.mode == "walk" and p.goal then
+            round = round .. ("; %.1f m straight"):format(sqrt((p.goal.x - o.x) ^ 2 + (p.goal.y - o.y) ^ 2) / CFG.UNITS_PER_M)
+        end
+        round = round .. vs
         if p.mode == "walk" then
             U.log("dodge: walk %.1f m, %s, hits in %s%s", path_length(p.path) / CFG.UNITS_PER_M, walk, secs(t), round)
             if p.first and p.goal ~= p.first and p.goal.score then
@@ -1478,7 +1533,7 @@ function E.update()
                     secs(p.dash.time), secs(p.dash.over.time)))
             end
         elseif p.mode == "spell" and p.spell.block then
-            U.log("dodge: %s, timed to the hit, hits in %s (%s, %s)", p.spell.name, secs(t), walk, p.why)
+            U.log("dodge: %s, timed to the hit, hits in %s (%s, %s)%s", p.spell.name, secs(t), walk, p.why, vs)
         elseif p.mode == "spell" then
             U.log("dodge: %s to a spot %.1f m off, flies in %s, hits in %s (%s, %s)%s", p.spell.name,
                 sqrt((p.spell.x - o.x) ^ 2 + (p.spell.y - o.y) ^ 2) / CFG.UNITS_PER_M, secs(p.spell.cast),
@@ -1487,10 +1542,10 @@ function E.update()
                 log_weights(p.spell, p.spell.over, p.spell.name .. " to a spot other than the one it takes with every weight at 0")
             end
         elseif p.mode == "counterspell" then
-            U.log("dodge: counterspell, parry %s before the hit%s, hits in %s (%s, %s)", secs(p.lead or COUNTER_LEAD),
-                p.path and ", walking away until then" or "", secs(t), walk, p.why)
+            U.log("dodge: counterspell, parry %s before the hit%s, hits in %s (%s, %s)%s", secs(p.lead or COUNTER_LEAD),
+                p.path and ", walking away until then" or "", secs(t), walk, p.why, vs)
         else
-            U.log("dodge: no escape, hits in %s: %s, %s", secs(t), walk, p.why)
+            U.log("dodge: no escape, hits in %s: %s, %s%s", secs(t), walk, p.why, vs)
         end
     end
 end
@@ -1694,8 +1749,14 @@ local function parry(cmd, p)
     -- click (its AbilityCastDelay) gave no parry, 16 of 41 (2026-11-11, replay 21-55), each of them
     -- 0.07-0.10 s after the click; from 0.12 s on it came up, 25 of 25
     if p.parried then
-        p.up = p.up or parry_up()
-        if p.up or p.taps >= PARRY_TAPS or S.now - p.tap_at < PARRY_AGAIN or S.now - p.at > p.t + 0.05 then return end
+        if not p.up and parry_up() then
+            p.up = true
+            if p.taps == 1 then PARRY_LAG = math.max(0.05, math.min(0.35, S.now - p.tap_at)) end
+            if ui.sp_debug:Get() then U.log("dodge: parry up %s after its tap (%d)", secs(S.now - p.tap_at), p.taps) end
+        end
+        -- not again before the first has had its lag: one went out 0.03 s before the first tap's parry showed
+        if p.up or p.taps >= PARRY_TAPS or S.now - p.tap_at < math.max(PARRY_AGAIN, PARRY_LAG + 0.05)
+            or S.now - p.at > p.t + 0.05 then return end
     end
     -- gone on cooldown since it was planned (a heavy melee's parry): told. After a tap, that tap took
     local down, detail = parry_down()
@@ -1719,9 +1780,10 @@ local function parry(cmd, p)
     if held ~= 0 then cmd:release(held) end
     cmd:tap(PARRY_KEY)
     S.evade_cmd = cmd
+    local waited = p.tap_at and S.now - p.tap_at
     p.taps, p.tap_at = (p.taps or 0) + 1, S.now
     if p.parried then
-        if ui.sp_debug:Get() then U.log("dodge: parry not up %s after its tap, tapped again (%d)", secs(PARRY_AGAIN), p.taps) end
+        if ui.sp_debug:Get() then U.log("dodge: parry not up %s after its tap, tapped again (%d)", secs(waited), p.taps) end
         return
     end
     p.parried, p.parry_until = true, S.now + p.counterspell.window
@@ -1792,9 +1854,12 @@ local function parry_melee(cmd)
             -- Dodge Arc, as for a spell: not from behind or beside you; once in view it stays as you turn
             local fov = ui.sp_fov and ui.sp_fov:Get()
             m.in_view = m.in_view or not fov or fov >= 360 or U.in_view(m.ent, fov)
-            m.up = m.up or (m.taps or near and at_me) and parry_up()
+            if not m.up and (m.taps or near and at_me) and parry_up() then
+                m.up = true
+                if m.taps == 1 then PARRY_LAG = math.max(0.05, math.min(0.35, S.now - m.tap_at)) end -- as `parry` measures it
+            end
             if m.in_view and at_me and reach and (m.taps or near and left <= lead) and not m.up and (m.taps or 0) < PARRY_TAPS
-                and (not m.tap_at or S.now - m.tap_at >= PARRY_AGAIN) then
+                and (not m.tap_at or S.now - m.tap_at >= math.max(PARRY_AGAIN, PARRY_LAG + 0.05)) then
                 local down, detail = parry_down()
                 if down then -- a tap would bring nothing up; told once a melee, and not when it is your own tap that took
                     if ui.sp_debug:Get() and not m.taps and not m.cd_told then
@@ -1940,6 +2005,7 @@ local function own_spells(cmd, p)
     local down = cur | raw
     local new = down & ~spell_seen
     spell_seen = down
+    if new ~= 0 then S.spell_key_at = S.now end -- for E.steer's dash: busy after it
     if ui.sp_debug:Get() then
         if S.cast_probe and S.now >= S.cast_probe then
             S.cast_probe = nil
@@ -2002,6 +2068,26 @@ function E.steer(cmd)
     -- a charge being let go for this dodge: the dash or escape spell waits until it is over
     local charging = own_spells(cmd, S.dodge)
     charging = charging and charging .. ", being let go"
+    -- busy after a spell key of yours (the dash below waits on it)
+    local st = EModifierState
+    local acting = abs(S.now - (S.spell_key_at or -math.huge)) < 2 and st
+        and U.try(S.me, "has_modifier_state", st.MODIFIER_STATE_BUSY_WITH_ACTION) == true
+        and "busy after your spell key"
+    -- The speed your own cast holds you to, for walk_speed: your run as E.update samples it, 0.1 s
+    -- apart, once a movement key (yours or the dodge's) has been down 0.25 s of it, so no sample has
+    -- your standing start in it. The faster of the last two, as a turn in the walk dips one
+    -- shortcut: a wall you are held against reads as a crawl too
+    if acting or winding() or channeling() then
+        local c = S.crawl
+        if not c or abs(S.now - c.at) > 0.1 then c = {} S.crawl = c end -- a new cast
+        c.at = S.now
+        local moving = held or (math.tointeger(cmd:get_buttons_down_mask()) or 0) & MOVE_KEYS ~= 0
+        c.since = moving and (c.since or S.now) or nil
+        if c.since and S.now - c.since >= 0.25 and motion and track and c.rt ~= track.rt then
+            local v = sqrt(motion.x ^ 2 + motion.y ^ 2)
+            c.rt, c.v, c.last = track.rt, math.max(20, v, c.last or 0), v -- 20: never 0, walks are timed by it
+        end
+    end
     -- Stunned, nothing you press goes out: no parry, dash or spell is spent on it, and each is tried
     -- once it lets go if still in time. Parry was tapped 4 times into a stun, none came up (2026-11-18)
     if pinned() == "stunned" then
@@ -2068,7 +2154,13 @@ function E.steer(cmd)
         rooted = rooted or abs(S.now - melee_tap) < PARRY_ROOT
         -- nor while a root holds you: a dash planned just before it landed was still tapped
         -- nor into your cast (`casting`): the direction keys are still held, so you walk
-        local busy = was_held == keys and not rooted and (charging or casting(cmd, p.dire))
+        -- nor while the game still reads you busy after a spell key of yours, whatever the menu says: a
+        -- dash tapped then never goes. No ability said "cast delay" in 75 of 241 reads 0.3 s after a
+        -- key while this state held, and 10 dashes tapped up to 0.6 s after `casting` let go moved you
+        -- under 1.7 m, each retried 0.16 s on (2026-11-28). Not for a parry: its tap ends a cast (`casting`)
+        -- shortcut: only within 2 s of your own spell key, as what else sets the state (a melee, a
+        -- reload) is unmeasured; drop the window once Debug Mode's "cast state" line has shown it
+        local busy = was_held == keys and not rooted and (charging or casting(cmd, p.dire) or acting)
         if busy and ui.sp_debug:Get() and not p.cast_told then
             U.log("dodge: dash not tapped, you are casting (%s)", busy)
         end

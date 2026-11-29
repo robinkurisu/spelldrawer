@@ -8424,3 +8424,111 @@ print("OK: auto update compares versions number by number")
     ui.sp_release.v, switch_off.sp_fog, ui.sp_dispel, S.dodge, S.parry, S.evade_cmd = was_rel, was_fog, was_dispel, nil, nil, nil
     print("OK: audit fixes 1, 2, 3 and 5 verified")
 end)()
+
+-- regression tests for the match audit of 2026-11-28: no dash tapped while busy after a spell key, and
+-- a lane that strikes `ahead` of its caster timed that much sooner
+;(function()
+    local E = require("spelldrawer_evade")
+    local was_me, was_lib, was_trace, was_all, was_st = S.me, HERO_LIB, trace.line, entity_list.get_all, EModifierState
+    local busy, pos = false, 0
+    local me = {
+        valid = function() return true end, get_handle = function() return 9901 end,
+        get_class_name = function() return "C_CitadelPlayerPawn" end,
+        get_origin = function() return Vector(pos, 0, 0) end,
+        get_abilities = function() return {} end, get_modifiers = function() return {} end,
+        get_scaling_stat = function() return nil end, get_starting_stat = function() return nil end,
+        has_modifier_state = function(_, s) return busy and s == 99 end,
+        m_angEyeAngles = { pitch = 0, yaw = 0 },
+    }
+    HERO_LIB = setmetatable({
+        is_ability_in_cast_delay = function() return false end,
+        is_channeling_ability = function() return false end,
+        is_channeling_any_ability = function() return false end,
+        is_on_ground = function() return true end, is_any_dashing = function() return false end,
+        get_stamina = function() return 3 end, get_health_percent = function() return 1 end,
+        is_same_team = function() return false end,
+    }, { __index = was_lib })
+    EModifierState = setmetatable({ MODIFIER_STATE_BUSY_WITH_ACTION = 99 }, { __index = was_st })
+    trace.line = function(a, b) return { fraction = b.z < 0 and a.z / (a.z - b.z) or 1 } end
+    entity_list.get_all = function() return { me } end
+    local mask, dashes = 0, 0
+    local cmd = { get_buttons_down_mask = function() return mask end, get_orig_buttons_down_mask = function() return 0 end,
+        press = function() end, release = function() end, viewangles = { yaw = 0 },
+        tap = function(_, key) if key == 17592186044416 then dashes = dashes + 1 end end } -- IN_INNATE_1, the dash
+    local function at(t) S.now, S.rt = t, t end
+
+    -- the lane first: Boot Kick's ball is 2.5 m ahead of her
+    local function lane(ahead)
+        at(S.now + 5)
+        S.me, S.dodge, S.parry = me, nil, nil
+        S.zones = { { kind = "lane", x = -600, y = 0, z = 0, bx = 600, by = 0, bz = 0, r = 67, px = -400, py = 0,
+                      speed = 1270, ahead = ahead, danger = 3 } }
+        E.update()
+        return S.dodge and S.dodge.t
+    end
+    at(9900)
+    local t0, t1 = lane(nil), lane(2.5 * UPM)
+    assert(t0 and t1 and math.abs(t0 - t1 - 2.5 * UPM / 1270) < 0.005,
+        ("ahead: a lane striking 2.5 m in front not timed 0.08 s sooner, got %s and %s"):format(tostring(t0), tostring(t1)))
+
+    -- a spell key of yours, then a blast only a dash gets out of
+    at(9950)
+    S.zones, S.dodge = {}, nil
+    E.update()
+    mask = 8589934592 -- IN_ABILITY1
+    E.steer(cmd)
+    assert(S.spell_key_at == 9950, "busy: your spell key's time not kept")
+    mask = 0
+    at(9950.3)
+    S.zones = { { kind = "circle", x = 0, y = 0, z = 0, r = 120, at = S.now + 0.6, danger = 3 } }
+    E.update()
+    assert(S.dodge and S.dodge.mode == "dash", "busy: test setup planned no dash, got " .. tostring(S.dodge and S.dodge.mode))
+    busy = true
+    for i = 1, 4 do at(9950.3 + i * 0.016) E.steer(cmd) end
+    assert(dashes == 0, "busy: a dash tapped while busy after your spell key, " .. dashes .. " time(s)")
+    busy = false
+    for i = 5, 7 do at(9950.3 + i * 0.016) E.steer(cmd) end
+    assert(dashes == 1, "busy: the dash not tapped once the busy state let go, " .. dashes .. " tap(s)")
+
+    -- your own cast holds you to a crawl: 51 u/s with W down, busy after a spell key
+    at(9960)
+    S.zones, S.dodge, busy = {}, nil, true
+    E.update()
+    mask = 8589934592 | 8 -- IN_ABILITY1 and IN_FORWARD
+    E.steer(cmd)
+    mask = 8
+    for i = 1, 40 do
+        at(9960 + i * 0.016)
+        pos = pos + 51 * 0.016
+        E.update()
+        E.steer(cmd)
+    end
+    assert(S.crawl and S.crawl.v and math.abs(S.crawl.v - 51) < 5,
+        "crawl: your speed in a cast not measured, got " .. tostring(S.crawl and S.crawl.v))
+    -- a 1 m blast 1 s off: 2 m of walking, 0.4 s at full speed, 1.7 s at the crawl
+    local function blast()
+        S.dodge, S.zones = nil, { { kind = "circle", x = pos, y = 0, z = 0, r = 40, at = S.now + 1, danger = 3 } }
+        E.update()
+        return S.dodge and S.dodge.mode
+    end
+    local crawling = blast()
+    assert(crawling ~= "walk", "crawl: a walk planned at full speed in your cast, got " .. tostring(crawling))
+    -- the cast over: walked, and the dodge's end told
+    busy = false
+    at(S.now + 0.5)
+    E.steer(cmd)
+    local walked = blast()
+    assert(walked == "walk", "crawl: not walked once the cast is over, got " .. tostring(walked))
+    local out, real_print = {}, print
+    print = function(s) out[#out + 1] = tostring(s) end
+    at(S.now + 0.3)
+    S.zones = {}
+    E.update()
+    print = real_print
+    assert(table.concat(out, " | "):find("dodge over after 0.30 s, its areas gone", 1, true) and not S.dodge,
+        "dodge over: the end of a dodge not told: " .. table.concat(out, " | "))
+
+    S.me, HERO_LIB, trace.line, entity_list.get_all, EModifierState = was_me, was_lib, was_trace, was_all, was_st
+    S.dodge, S.parry, S.evade_cmd, S.zones, S.spell_key_at, S.crawl = nil, nil, nil, {}, nil, nil
+    print("OK: match audit 2026-11-28 fixes verified")
+end)()

@@ -195,6 +195,8 @@
 --   range_prop    ability property holding the max travel distance
 --   range         max travel distance in meters when range_prop is missing
 --   width         lane half-width in meters, drawn around the flight path
+--   ahead         for a dash that strikes in front of its caster (Boot Kick): meters ahead of him its
+--                 hit is centred, so it is timed that much sooner than his reaching you
 --   lunge_prop    for a stab he dashes into (Flawless Advance): ability property holding that dash's
 --                 length, or `lunge` in meters when it is missing. The stab's `range` counts from
 --                 where the dash ends and its round tip is a `width` past that: the lane is his
@@ -2356,6 +2358,9 @@ return {
         -- `range_prop`, as AbilityCastRange alone would cut the reach short
         range = 13.1,
         width = 1.7,                                  -- LeapRadius
+        -- timed to the kick's ball, not to her: it landed 0.04-0.12 s before a hit timed to her did,
+        -- 7 of 9, which is 2.5 m at her speed (2026-11-28)
+        ahead = 2.5,                                  -- LeapForwardOffset
     },
     {
         id = "silver_entangling_bola",

@@ -8,6 +8,12 @@ local ui = M.ui
 
 -- shown in the changelog panel (Changelog switch, General), newest first: add a version's lines here when you bump VERSION
 local CHANGELOG = {
+    { "1.5.3", {
+        "A dash is no longer tapped while your hero is still busy with a spell you just cast: it waits until the dash can go, not 0.15 s more for each tap that didn't.",
+        "Silver's Boot Kick is timed to the kick, 2.5 m in front of her, not to her reaching you: its hit reads about 0.08 s sooner.",
+        "The parry's delay is measured from your own parries, not taken as 0.05 s: a second tap waits for it, so it no longer goes out just before the first one comes up.",
+        "While you cast or channel, a walk is planned at the speed the cast holds you to, not your full speed: one that can't make it gives way to a dash or parry sooner.",
+    } },
     { "1.5.2", {
         "Victor's Pain Battery is drawn and parried: a narrow cone along his aim from his cast, timed to the bolts 0.4 s later.",
         "Victor's Shocking Reanimation is drawn and dodged: an 18 m ring on him as he dies, timed to its stun 3 s later.",
