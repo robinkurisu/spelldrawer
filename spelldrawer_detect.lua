@@ -2028,6 +2028,15 @@ function X.track_particle(d)
             end
         end
     end
+    -- the burst a wind-up ends in (`release_particle`): it is over, the release clip or not (Enchanter's
+    -- Satchel cut short plays jump_ground, not its exit clip, and its ring stayed up past the burst)
+    for _, s in ipairs(CHARGE_SPELLS) do
+        if s.release_particle and low:find(s.release_particle, 1, true) then
+            local pawn = valid(owner) and owner or known_caster(s)
+            local g = valid(pawn) and S.groups[s.id .. ":mod" .. tostring(handle(pawn))]
+            if g and g.charge_until then g.strike_at, g.charge_until = nil, nil end
+        end
+    end
     -- a held dash's charge (`charge_particle`): his lane along his aim, untimed, until he lunges
     for _, s in ipairs(CHARGE_SPELLS) do
         if s.charge_particle and s.ui and s.ui:Get(s.name) and low:find(s.charge_particle, 1, true) then

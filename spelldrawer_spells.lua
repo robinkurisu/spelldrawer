@@ -219,6 +219,8 @@
 --                 of; from then on Evade leaves it the fastest way, a dash first
 --   release_anim  Lua pattern for the animation clip he lets go with: it ends the charge, and his
 --                 speed then does not (a dash of his own as he starts to charge)
+--   release_particle  particle substring of the burst a charge ends in (Enchanter's Satchel's detonation): it
+--                 ends the charge as `release_anim` does, for a cast cut short that never plays that clip
 --   strike        seconds from that clip to the hit, all along the lane at once: the lane stays on
 --                 his aim until then, timed to it (so Counterspell can answer it), and is gone after
 --   hit_modifier  modifier substring the spell puts on you once it has hit (a charge's drag): while
@@ -2104,7 +2106,7 @@ return {
     },
 
     -- Pocket is hero_synth (heroes.vdata, build 6860). His slots are synth_barrage, _plasma_flux (Flying
-    -- Cloak), _pulse (Enchanter's Satchel) and _affliction; the cloak and the satchel are left out
+    -- Cloak), _pulse (Enchanter's Satchel) and _affliction; the cloak is left out
     {
         id = "pocket_barrage",
         name = "Barrage",
@@ -2146,6 +2148,34 @@ return {
         lingers = false,                              -- over once it hits
         radius_prop = "Radius",                       -- 9 m in vdata, scales with spirit range
         radius = 9,
+    },
+    {
+        id = "pocket_enchanters_satchel",
+        name = "Enchanter's Satchel",
+        danger = 3, -- 1 (the default) to 5: escape spells with a `danger` floor answer it at low health
+        hero = "Pocket",
+        image = "panorama/images/hud/abilities/synth/synth_pulse_psd.vtex_c", -- m_strAbilityImage
+        ability = "synth_pulse",
+        -- Cast on himself (AbilityCastDelay 0.15 s): he hides in his satchel for AbilityChannelTime 1.5 s,
+        -- creeping at ChannelMoveSpeed 1.3 m/s, then bursts out for Damage 65 to every enemy within Radius
+        -- 12 m. His clip ability_enchant_satchel_start starts the ring on him, timed to the burst as he
+        -- climbs out (ability_enchant_satchel_exit): against a bot Pocket (2026-11-28) the exit came
+        -- 1.67-1.69 s after the start, 3 of 3. Its m_RadiusParticle (pocket_satchel_ring_telegraph) is
+        -- only made on his own client: never seen off an enemy
+        -- shortcut: the channel scales with spirit duration items, the burst then later than drawn; its
+        -- end still ends the ring, so raise charge_max if the burst comes once it is gone
+        motion = "aura",
+        charge_anim = "ability_enchant_satchel_start",
+        charge_max = 1.8,                             -- to past the slowest exit
+        release = 1.67,                               -- cast delay 0.15 + AbilityChannelTime 1.5, and the bot's
+        release_anim = "^ability_enchant_satchel_exit", -- he climbs out: the burst
+        -- m_AoEParticle, no owner, 0.03 s before the damage (2026-11-28 22-21): cut short, he jumps out
+        -- (jump_ground) with no exit clip, and the ring stayed up past the burst
+        release_particle = "pocket_satchel_detonation",
+        lingers = false,                              -- over once it bursts
+        drift = 1.3,                                  -- ChannelMoveSpeed: he creeps it after you
+        radius_prop = "Radius",                       -- 12 m in vdata, scales with spirit range
+        radius = 12,
     },
 
     -- Rat King is hero_ratking (heroes.vdata, build 6860). His slots are ability_ratking_scrap_grenade,

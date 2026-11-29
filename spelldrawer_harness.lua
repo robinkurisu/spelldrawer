@@ -2481,6 +2481,47 @@ end, function(spell)
     assert(count_groups(spell) == 0, "affliction: its area taken for the cast")
 end)
 
+-- Enchanter's Satchel: his satchel_start clip starts a 12 m ring on him, timed to his burst 1.67 s later,
+-- as far out again as he creeps it (ChannelMoveSpeed 1.3 m/s); his exit clip or the burst ends it
+entry("pocket_enchanters_satchel", function(spell)
+    local pocket = actor(466, 9600, 0, 0, "synth_pulse", { Radius = 12 })
+    local w = world(spell, pocket)
+    step(w)
+    X.track_animation(pocket, { name = "ability_enchant_satchel_start", duration = 2.33 })
+    local cast = S.now
+    S.zones = {}
+    step(w)
+    local ring = zones_of("circle")[1]
+    -- 12 m, plus the 1.3 m/s he can creep it over the time left
+    assert(ring and math.abs(ring.r - (12 + 1.3 * (cast + 1.67 - S.now)) * UPM) < 0.05 * UPM and math.abs(ring.x - 9600) < 1,
+        "satchel: no 12 m ring on him, reaching as far as he can creep it")
+    assert(ring.at and math.abs(ring.at - (cast + 1.67)) < 1e-6 and not ring.lingers,
+        "satchel: the ring not timed to his burst 1.67 s after his clip")
+    run(w, 1)
+    X.track_animation(pocket, { name = "ability_enchant_satchel_exit", duration = 0.4 })
+    S.zones = {}
+    step(w)
+    assert(#zones_of("circle") == 0, "satchel: the ring still up once he climbed out")
+    -- cut short he jumps out, no exit clip: the burst's own ownerless particle ends it
+    X.track_animation(pocket, { name = "ability_enchant_satchel_start", duration = 2.33 })
+    run(w, 0.3)
+    X.track_particle({ name = "particles/abilities/pocket/pocket_satchel_detonation.vpcf", index = 1426 })
+    S.zones = {}
+    step(w)
+    assert(#zones_of("circle") == 0, "satchel: the ring still up after an early burst")
+    run(w, 2)
+    X.track_animation(pocket, { name = "ability_enchant_satchel_start", duration = 2.33 })
+    step(w)
+end, function(spell)
+    -- his telegraph particle, his burst and his exit clip alone are not a cast
+    local pocket = actor(467, 9600, 0, 0, "synth_pulse", {})
+    local w = world(spell, pocket)
+    X.track_particle({ name = "particles/abilities/pocket/pocket_satchel_detonation.vpcf", entity = pocket, index = 1425 })
+    X.track_animation(pocket, { name = "ability_enchant_satchel_exit", duration = 0.4 })
+    run(w, 0.4)
+    assert(count_groups(spell) == 0, "satchel: its burst or exit taken for the cast")
+end)
+
 end
 
 do -- Seven's, in a block of their own: the main chunk is at Lua's 200 locals
