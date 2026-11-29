@@ -1119,8 +1119,8 @@ local function blood_bomb_positive(spell)
         assert(_ < 60, "blood bomb: no landing predicted")
     end
 
-    -- Its fuse starts when it lands (ArmingDuration 0.65 s, PBF_StartDetonateTimeOnHitWorld). In flight
-    -- it blows 0.65 s after the landing, not as it lands: timed to the landing, Counterspell went at
+    -- Its fuse starts when it lands (ArmingDuration 0.8 s, PBF_StartDetonateTimeOnHitWorld). In flight
+    -- it blows 0.8 s after the landing, not as it lands: timed to the landing, Counterspell went at
     -- once on a blast a walk or dash got out of. Lying there its area is on it and the time holds;
     -- gone as it blows
     local bomb2, _, pos2 = mkproj(206, 1400, 0, 400, "particles/abilities/ghost/ghost_blood_bomb_projectile.vpcf")
@@ -1137,7 +1137,7 @@ local function blood_bomb_positive(spell)
         local zn = S.zones[1]
         if z2 > 0 and g and g.path then
             flew = true
-            assert(zn and math.abs(zn.at - (g.lands_at + 0.65)) < 1e-6, "blood bomb: in flight, not timed 0.65 s past its landing")
+            assert(zn and math.abs(zn.at - (g.lands_at + 0.8)) < 1e-6, "blood bomb: in flight, not timed 0.8 s past its landing")
             assert(math.abs(g.lands_at - 0.63) < 0.06, ("blood bomb: lands at %.2f s, wanted 0.63"):format(g.lands_at))
         elseif landed and i / 60 > landed + 0.15 then
             assert(zn and not g.path, "blood bomb: no area while it lies there armed")
@@ -1146,7 +1146,7 @@ local function blood_bomb_positive(spell)
             assert(zn.at == blast, "blood bomb: its blast time moves while it lies there")
         end
     end
-    assert(flew and blast and math.abs(blast - (landed + 0.65)) < 0.08,
+    assert(flew and blast and math.abs(blast - (landed + 0.8)) < 0.08,
         ("blood bomb: blast at %s, landed at %s"):format(tostring(blast), tostring(landed)))
     bomb2.valid = function() return false end
     S.zones = {}
@@ -1158,7 +1158,7 @@ local function blood_bomb_positive(spell)
     local g3
     for i = 1, 12 do pos3[1], pos3[3] = 1400 + 400 * i / 60, 400 - 400 * i / 60; g3 = step(w3) end
     -- you under its arc: it touches you and its fuse starts there (PBF_StartDetonateTimeOnHitTarget),
-    -- so its area is on you, 0.65 s past reaching you, not where it would have landed
+    -- so its area is on you, 0.8 s past reaching you, not where it would have landed
     local k = math.floor(#g3.path / 2)
     local p = g3.path[k]
     S.me = mkpawn(209, { p.x, p.y, p.z - 40 }, nil, { mods = {}, particles = {} })
@@ -1166,10 +1166,10 @@ local function blood_bomb_positive(spell)
     g3 = step(w3)
     local zn = S.zones[1]
     -- reached where your body (1 m round) begins, up to 40 u, 0.1 s at its 400 u/s, short of the point over you
-    assert(zn and math.abs(zn.x - p.x) < 60 and zn.at < g3.lands_at + 0.65 - 0.05
-        and math.abs(zn.at - (S.now + (k - 1) * U.CFG.ARC_DT + 0.65)) < 0.15,
+    assert(zn and math.abs(zn.x - p.x) < 60 and zn.at < g3.lands_at + 0.8 - 0.05
+        and math.abs(zn.at - (S.now + (k - 1) * U.CFG.ARC_DT + 0.8)) < 0.15,
         ("blood bomb: not burst on you in its way, its fuse started there (%s)"):format(zn and
-        ("%.0f u short, %.2f s off"):format(p.x - zn.x, zn.at - (S.now + (k - 1) * U.CFG.ARC_DT + 0.65)) or "none"))
+        ("%.0f u short, %.2f s off"):format(p.x - zn.x, zn.at - (S.now + (k - 1) * U.CFG.ARC_DT + 0.8)) or "none"))
     S.me = viewer
 end
 

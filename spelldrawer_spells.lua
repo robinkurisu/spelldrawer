@@ -1407,9 +1407,9 @@ return {
         -- "deals damage after a brief arm time": its timer starts when it hits something
         -- (PBF_StartDetonateTimeOnHitWorld | OnHitTarget), so it blows ArmingDuration after it lands.
         -- Timed to the landing itself, Evade read "hits in 0.05-0.15 s" and spent Counterspell at
-        -- once on 6 bombs of 13 (2026-11-09); the one it then blocked blew 0.65 s after it landed
+        -- once on 6 bombs of 13 (2026-11-09); the one it then blocked blew 0.65 s after it landed (a patch since raised ArmingDuration to 0.8 s)
         arm_prop = "ArmingDuration",
-        arm = 0.65,
+        arm = 0.8,
         blocked_by = { "ally" },                      -- m_nAbilityTargetTypes ALL_ENEMY
         hit_arm = true,                               -- PBF_StartDetonateTimeOnHitTarget: a hero starts its fuse too
     },
