@@ -276,6 +276,7 @@ local stack_logged = {}
 -- time a level 3 has left
 local function read(ent)
     local levels, names, seen, short = {}, {}, {}, nil
+    local stacks -- Debug Mode: the most stacks of each name this read, and how many it takes
     local mods = U.try(ent, "get_modifiers")
     for _, m in ipairs(type(mods) == "table" and mods or {}) do
         local name = U.try(m, "get_name")
@@ -288,9 +289,11 @@ local function read(ent)
             if ok and row[3] then
                 local n, max = tonumber(U.field(m, "m_iStackCount")), tonumber(U.field(m, "m_iMaxStackCount"))
                 ok = D.maxed(n, max, row[3])
-                if ent == S.me and ui.sp_debug:Get() and stack_logged[name] ~= n then -- yours only: allies' would flood it
-                    stack_logged[name] = n
-                    U.log("dispel: %s at %s of %s stacks", name, tostring(n), tostring(max and max > 1 and max or row[3]))
+                if ent == S.me and ui.sp_debug:Get() then -- yours only: allies' would flood it
+                    stacks = stacks or {}
+                    local s = stacks[name] or { 0 }
+                    s[1], s[2] = math.max(s[1], n or 0), max and max > 1 and max or row[3]
+                    stacks[name] = s
                 end
             end
             if ok then
@@ -298,6 +301,14 @@ local function read(ent)
                 if row[2] >= 3 and left > 0 and (not short or left < short) then short = left end
                 levels[#levels + 1], names[#names + 1] = row[2], ("%s (%d, %.1f s left)"):format(name, row[2], left)
             end
+        end
+    end
+    -- said by the most of a name, once it changes: two Escalating Exposures on you, at 5 and 8, each
+    -- said the other's count every read, 119 lines a match (2026-11-28)
+    for name, s in pairs(stacks or {}) do
+        if stack_logged[name] ~= s[1] then
+            stack_logged[name] = s[1]
+            U.log("dispel: %s at %.0f of %s stacks", name, s[1], tostring(s[2]))
         end
     end
     return levels, names, short
@@ -472,7 +483,9 @@ local function scan()
         held_logged = same
         if ok and item then
             mine = { why = why .. ": " .. on, short = short, low = low }
-        elseif ok and ui.sp_debug:Get() and (told ~= "cd" .. same or math.abs(S.now - told_at) > 1) then
+        -- once a second, whatever is on you: an aura's debuff coming and going made each read a new
+        -- list, 115 lines a match 0.1 s apart (2026-11-28)
+        elseif ok and ui.sp_debug:Get() and (told ~= "cd" .. same and math.abs(S.now - (told_at or -math.huge)) > 1) then
             U.log("dispel: wanted, but %s isn't ready, %s: %s", it, why, on)
             told, told_at = "cd" .. same, S.now
         end
