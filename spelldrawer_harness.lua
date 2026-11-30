@@ -5,8 +5,7 @@ if callback then return end -- Umbrella runs every .lua in this folder: this one
 -- the game. Run it from the repo root: lua spelldrawer_harness.lua
 package.path = "./?.lua;" .. package.path
 local files = { "spelldrawer.lua",
-                "spelldrawer_menu.lua", "spelldrawer_spells.lua", "spelldrawer_util.lua", 
-                "spelldrawer_sim.lua",
+                "spelldrawer_menu.lua", "spelldrawer_spells.lua", "spelldrawer_util.lua",
                 "detect/handlers.lua", "detect/scan.lua", "detect/modifiers.lua", "detect/track.lua",
                 "detect/particles.lua", "detect/clips.lua", "detect/bullets.lua", "detect/casts.lua",
                 "detect/groups.lua", "detect/caster.lua", "detect/predict.lua", "detect/debuglog.lua",
@@ -15,7 +14,8 @@ local files = { "spelldrawer.lua",
                 "draw/cone.lua", "draw/wall.lua", "draw/target.lua", "draw/dodge.lua", "draw/handlers.lua",
                 "evade/common.lua", "evade/zones.lua", "evade/hero.lua", "evade/keys.lua", "evade/casting.lua", "evade/spellkeys.lua", "evade/hazards.lua", "evade/search.lua",
                 "evade/parry.lua", "evade/escape.lua", "evade/guard.lua", "evade/debuglog.lua", "evade/plan.lua", "evade/steer.lua", "evade/handlers.lua",
-                "dispel/debuffs.lua", "dispel/rules.lua", "dispel/scan.lua", "dispel/press.lua", "dispel/handlers.lua" }
+                "dispel/debuffs.lua", "dispel/rules.lua", "dispel/scan.lua", "dispel/press.lua", "dispel/handlers.lua",
+                "sim/common.lua", "sim/line.lua", "sim/arc.lua", "sim/hero.lua", "sim/target.lua", "sim/wall.lua", "sim/handlers.lua" }
 local ok = true
 for _, f in ipairs(files) do
   local fn, err = loadfile(f)
@@ -6262,7 +6262,7 @@ print("OK: dodge finds the nearest walkable safe spot for circles, lanes and fan
 -- ---- Spell Simulator: registry spells cast at you, drawn like real ones, dodged by the dodge ----
 -- (its own function: the main chunk is at Lua's 200-locals limit)
 ;(function()
-local SIM = require("spelldrawer_sim")
+local SIM = require("sim.handlers")
 math.randomseed(7)
 ui.sp_sim.on = true
 hero_pos[1], hero_pos[2] = -3000, 0 -- well clear of the wall at x >= 120
@@ -7519,7 +7519,7 @@ E.steer(cmd)
 assert(S.dodge == nil and not cmd.taps, "release: mid-dash counterspell parried after the danger cleared")
 
 -- and in the simulator: a 6 m blast on a 0.9 s fuse, out of reach of walking and dashing, parried
-local SIM = require("spelldrawer_sim")
+local SIM = require("sim.handlers")
 local blast6 = { id = "test_blast6", name = "Test Blast", motion = "arc", radius = 6.5, duration = 0.9, gravity_scale = 0 }
 ui.sp_sim.on = true
 local countered = SIM.score.countered
@@ -8024,7 +8024,7 @@ for _, z in ipairs(S.zones) do if z.kind == "lane" then lane = z end end
 assert(lane and lane.delay and math.abs(lane.delay - (0.1 - 1 / 60)) < 0.01,
   ("leaping slash: wind-up left %s s, wanted ~0.083"):format(tostring(lane and lane.delay)))
 
-local SIM = require("spelldrawer_sim")
+local SIM = require("sim.handlers")
 hero_pos[1], hero_pos[2] = -3000, 0
 S.me = mkpawn(950, hero_pos, nil, { mods = {}, particles = {} })
 local o = S.me:get_origin()
@@ -8105,7 +8105,7 @@ print("OK: aimed landings: Abrams' crash marked where he aims and timed, not his
 
 -- the simulator: nothing is drawn or dodged while Danny hovers, only his dive, timed. Abrams isn't
 -- marked while he hovers either, only as he crashes, timed
-local SIM = require("spelldrawer_sim")
+local SIM = require("sim.handlers")
 ui.sp_sim.on = true
 hero_pos[1], hero_pos[2] = -3000, 0
 S.me = mkpawn(950, hero_pos, nil, { mods = {}, particles = {} })

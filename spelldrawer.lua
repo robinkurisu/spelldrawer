@@ -7,7 +7,7 @@
 --   detect/                 detection, particle tracking, landing prediction (detect/handlers.lua)
 --   draw/                   world-space drawing (draw/handlers.lua)
 --   evade/                  the dodge: its plan and its keys (evade/handlers.lua)
---   spelldrawer_sim.lua     spell simulator: casts registry spells at you to test the dodge
+--   sim/                    spell simulator: casts registry spells at you to test the dodge (sim/handlers.lua)
 --   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
@@ -55,7 +55,13 @@ local MODULES = {
   "evade.plan",
   "evade.steer",
   "evade.handlers",
-  "spelldrawer_sim",
+  "sim.common",
+  "sim.line",
+  "sim.arc",
+  "sim.hero",
+  "sim.target",
+  "sim.wall",
+  "sim.handlers",
   "dispel.debuffs",
   "dispel.rules",
   "dispel.scan",
@@ -72,7 +78,7 @@ local menu = require("spelldrawer_menu")
 local detect = require("detect.handlers")
 local draw = require("draw.handlers")
 local evade = require("evade.handlers")
-local sim = require("spelldrawer_sim")
+local sim = require("sim.handlers")
 local dispel = require("dispel.handlers")
 
 menu.build(SPELLS)
