@@ -6,8 +6,7 @@
 --   spelldrawer_menu.lua    menu controls
 --   detect/                 detection, particle tracking, landing prediction (detect/handlers.lua)
 --   draw/                   world-space drawing (draw/handlers.lua)
---   spelldrawer_evade.lua   dodge: safe-spot search and the plan (walk, dash, escape spell or parry)
---   spelldrawer_steer.lua   dodge: the plan's inputs, your own keys during it (evade.lua loads it)
+--   evade/                  the dodge: its plan and its keys (evade/handlers.lua)
 --   spelldrawer_sim.lua     spell simulator: casts registry spells at you to test the dodge
 --   spelldrawer_dispel.lua  Dispel Magic: the debuffs it removes, and when it is pressed
 
@@ -41,8 +40,21 @@ local MODULES = {
   "draw.target",
   "draw.dodge",
   "draw.handlers",
-  "spelldrawer_evade",
-  "spelldrawer_steer",
+  "evade.common",
+  "evade.zones",
+  "evade.hero",
+  "evade.keys",
+  "evade.casting",
+  "evade.spellkeys",
+  "evade.hazards",
+  "evade.search",
+  "evade.parry",
+  "evade.escape",
+  "evade.guard",
+  "evade.debuglog",
+  "evade.plan",
+  "evade.steer",
+  "evade.handlers",
   "spelldrawer_sim",
   "spelldrawer_dispel" 
 }
@@ -55,7 +67,7 @@ local SPELLS = require("spelldrawer_spells")
 local menu = require("spelldrawer_menu")
 local detect = require("detect.handlers")
 local draw = require("draw.handlers")
-local evade = require("spelldrawer_evade")
+local evade = require("evade.handlers")
 local sim = require("spelldrawer_sim")
 local dispel = require("spelldrawer_dispel")
 

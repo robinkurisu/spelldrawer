@@ -1,0 +1,544 @@
+-- The ways out of the areas you stand in: how long a walk takes to leave each before it hits; a
+-- dash in one of the 8 key directions; your hero's escape spell cast at a clear spot (planned here,
+-- and pressed here too, aimed silently).
+
+local U = require("spelldrawer_util")
+local ui = require("spelldrawer_menu").ui
+
+local CFG = U.CFG
+local S = U.state
+local abs = math.abs
+local sqrt = math.sqrt
+local pi = math.pi
+
+local CELL = require("evade.common").CELL
+local KNEE = require("evade.common").KNEE
+local HULL = require("evade.common").HULL
+local tuning = require("evade.common").tuning
+local frame = require("evade.common").frame
+local secs = require("evade.common").secs
+local fraction = require("evade.common").fraction
+local inside = require("evade.zones").inside
+local danger = require("evade.zones").danger
+local level = require("evade.zones").level
+local time_left = require("evade.zones").time_left
+local camera_yaw = require("evade.hero").camera_yaw
+local stat = require("evade.hero").stat
+local speed_stat = require("evade.hero").speed_stat
+local pinned = require("evade.hero").pinned
+local airborne = require("evade.hero").airborne
+local CLICK_KEY = require("evade.keys").CLICK_KEY
+local hazard = require("evade.hazards").hazard
+local spot_score = require("evade.hazards").spot_score
+local floor_at = require("evade.search").floor_at
+local counter_down = require("evade.parry").counter_down
+
+local DASH_DIST = 5 -- meters of a ground dash, when its stats don't read
+local DASH_TIME = 0.25 -- seconds of it
+local AIR_DASH_DIST = 8 -- meters of an air dash (hero_base EAirDashDistanceInMeters)
+local AIR_DASH_TIME = 0.47 -- seconds of it (EAirDashDuration)
+local DASH_MIN = 0.5 -- share of a dash's length a wall may leave of it; cut shorter, it isn't taken
+local DASH_SLACK = 0.05 -- seconds a dash must beat the hit by for the weights to pick it
+local CUT = 1e9 -- added to the score of a dash a wall cuts short: past any score, so a whole one comes first
+local TIGHT = 1e6 -- added to one that doesn't beat the hit by DASH_SLACK: past any score and under CUT
+local BLINK_DIRS = 16 -- ways round you an escape spell's spot is looked for
+
+-- a path's length on the map
+local function path_length(path)
+  local len = 0
+  for i = 2, #path do
+    len = len + sqrt((path[i].x - path[i - 1].x) ^ 2 + (path[i].y - path[i - 1].y) ^ 2)
+  end
+
+  return len
+end
+
+-- How far along `pts` you are out of area `zn` for good (0 when never in it). Each leg in 5 unit
+-- steps: held to the cell centres, a walk left an area up to a cell late.
+local function exit_along(zn, pts)
+  local d, exit, pending = 0, 0, false
+  for i, p in ipairs(pts) do
+    local q = pts[i - 1] or p
+    local leg = sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2)
+    local n = math.max(1, math.ceil(leg / 5))
+    for s = 1, n do
+      local f = s / n
+      if inside(zn, q.x + (p.x - q.x) * f, q.y + (p.y - q.y) * f, q.z + (p.z - q.z) * f) then
+        pending = true
+      elseif pending then
+        exit, pending = d + leg * f, false
+      end
+    end
+
+    d = d + leg
+  end
+
+  if pending then
+    exit = d
+  end
+
+  return exit
+end
+
+-- Moving from `o` along `pts` (o first) at `v` units/s, `react` from now: the seconds until you are
+-- out of every area for good; whether each one is left before it hits, each by its own time, not
+-- the soonest (a wave, `grow`, is left by the time it is at its edge); and the least any hit is
+-- beaten by (huge if none says when).
+local function way_out(o, pts, v)
+  local react = tuning.react
+  local out, gain, fail = react, false, false
+  local slack = math.huge
+  for _, zn in ipairs(frame.zones) do
+    local t = time_left(zn, o)
+    local exit = exit_along(zn, pts)
+    -- t false: a shot already past you
+    if exit > 0 and t ~= false then
+      local time = react + exit / v
+      out = math.max(out, time)
+      if zn.grow then
+        t = zn.at - S.now
+      end
+
+      -- one that has gone off already (t < 0) is no deadline left to meet, nor one to move for
+      if not t or t >= 0 and time <= t then
+        gain = true
+      elseif t >= 0 then
+        fail = true
+      end
+
+      if t and t >= 0 then
+        slack = math.min(slack, t - time)
+      end
+    end
+  end
+
+  return out, gain and not fail, slack
+end
+
+-- the way from `o` straight to (x, y) in 5 unit steps, counted back from its end
+local function straight(o, x, y)
+  local dx, dy = x - o.x, y - o.y
+  local len = sqrt(dx * dx + dy * dy)
+  local pts = { o }
+  if len < 1 then
+    return pts
+  end
+
+  for s = len % 5, len + 0.01, 5 do
+    table.insert(pts, { x = o.x + dx / len * s, y = o.y + dy / len * s, z = o.z })
+  end
+
+  return pts
+end
+
+-- your dash as your stats say: its length, how long it lasts (~0.7 s, but you are out as soon as
+-- you cross the edge), and its speed; the air dash in the air
+local function dash_stats(air)
+  local dist = (air and stat("EAirDashDistanceInMeters", AIR_DASH_DIST)
+    or stat("EGroundDashDistanceInMeters", DASH_DIST)) * CFG.UNITS_PER_M
+  local dur = air and stat("EAirDashDuration", AIR_DASH_TIME)
+    or stat("EGroundDashDuration", DASH_TIME)
+  local v = stat("EDashSpeedInMeters", nil) and speed_stat("EDashSpeedInMeters", 0) or dist / dur
+  return dist, dur, v
+end
+
+-- how much of a dash along (ux, uy) is clear: three traces, your middle and HULL to each side, as
+-- one down the middle passes a corner you'd clip
+local function dash_clear(o, ux, uy, dist)
+  local f = 1
+  for side = -1, 1 do
+    local sx, sy = o.x - uy * HULL * side, o.y + ux * HULL * side
+    local from = Vector(sx, sy, o.z + KNEE)
+    local to = Vector(sx + ux * dist, sy + uy * dist, o.z + KNEE)
+    f = math.min(f, fraction(from, to))
+  end
+
+  return f
+end
+
+-- Weighs the dash at angle `a` into `c`, the candidates so far: one late (out after its hit), one
+-- ending in a hazard, and those clear (the best by spot_score, and the one out soonest). A dash a
+-- wall cuts short at all comes after every one that runs its length; one out with under DASH_SLACK
+-- to spare isn't the weights' to pick, the soonest out first; of equals, the one ending nearest
+-- `goal`.
+local function weigh_dash(c, o, a, goal, dist, dur, v, air)
+  local ux, uy = math.cos(a), math.sin(a)
+  local f = dash_clear(o, ux, uy, dist)
+  local len = f >= 1 and dist or math.max(0, f * dist - CELL / 2) -- stopped short of a wall
+  local x, y = o.x + ux * len, o.y + uy * len
+  -- a dash a wall cuts under DASH_MIN of its length is one into the wall: not taken. In the air it
+  -- is level at your height (the air dash holds you up while it lasts)
+  local z = len >= dist * DASH_MIN and (air and o.z or floor_at(x, y, o.z))
+  if not z or danger(x, y, z) then
+    return
+  end
+
+  local time, ok, slack = way_out(o, straight(o, x, y), v)
+  local cut = f < 1 and CUT or 0
+  local d = cut + (slack < DASH_SLACK and TIGHT + time or spot_score({ x = x, y = y, z = z })
+    + 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len))
+  local h = hazard(x, y)
+  local spot = { x = x, y = y, z = z, time = time, dur = dur, v = v, air = air }
+  if not ok then
+    if not c.late or time < c.late then
+      spot.late = true
+      c.late, c.late_best = time, spot
+    end
+  elseif h > 0 then
+    -- by a turret or enemy hero: only if no dash ends clear of them
+    if not c.risky_h or h < c.risky_h then
+      spot.haz = h
+      c.risky, c.risky_h = spot, h
+    end
+  else
+    -- `soon`: the one out soonest, to set the one taken against (Debug Mode)
+    if not c.soon_t or time + cut < c.soon_t then
+      c.soon, c.soon_t = spot, time + cut
+    end
+
+    if not c.best_d or d < c.best_d then
+      c.best, c.best_d = spot, d
+    end
+  end
+end
+
+-- A dash that gets you clear in time: of the 8 key directions round the camera, cut short at a
+-- wall, the best ending outside every area and crossing out of each before it hits; else nil and
+-- why not.
+local function dash_out(o, _, goal)
+  local h = pinned()
+  if h then
+    return nil, "you are " .. h
+  end
+
+  local ok, stamina = pcall(HERO_LIB.get_stamina, S.me)
+  if ok and tonumber(stamina) and tonumber(stamina) < 1 then
+    return nil, "no stamina"
+  end
+
+  local air = airborne()
+  local dist, dur, v = dash_stats(air)
+  local yaw = math.rad(camera_yaw() or 0)
+  local c = {}
+  for k = 0, 7 do
+    weigh_dash(c, o, yaw + k * pi / 4, goal, dist, dur, v, air)
+  end
+
+  if c.best then
+    c.best.over = c.soon ~= c.best and c.soon or nil
+    return c.best
+  end
+
+  if c.risky then
+    return c.risky
+  end
+
+  -- a parry holding off an area that will take you when it ends: the soonest dash out goes even if
+  -- it may be late, as standing there is sure to be caught
+  if c.late_best and frame.shielded then
+    return c.late_best
+  end
+
+  local kind = air and "air dash" or "dash"
+  if c.late then
+    return nil, ("a%s %s gets out in %.2f s at the soonest"):format(air and "n" or "", kind, c.late)
+  end
+
+  return nil, ("no %.1f m %s ends clear of it"):format(dist / CFG.UNITS_PER_M, kind)
+end
+
+-- why an escape spell can't go now: its switch in the Escape Spells card off (one that doesn't read
+-- counts as on), or not ready (in Debug Mode, with every reading of it, to tell a cooldown from a
+-- wrong reading); nil when it can
+local function spell_unready(sp, ab)
+  local ok, on = pcall(function() return sp.ui:Get(sp.name) end)
+  if ok and on == false then
+    return sp.name .. " off"
+  end
+
+  local okr, ready = pcall(HERO_LIB.is_ability_ready, ab)
+  if okr and ready == true then
+    return nil
+  end
+
+  if not ui.sp_debug:Get() then
+    return sp.name .. " not ready"
+  end
+
+  local readings = select(2, counter_down(ab))
+  local found_as = tostring(U.try(ab, "get_name"))
+  return ("%s not ready (%s, found as %s)"):format(sp.name, readings, found_as)
+end
+
+-- Why an escape spell is kept for worse: one with a `danger` floor goes only against spells of that
+-- level or worse (an area you stand in, or `targeted`, a spell cast at you), and one with `cc`
+-- (Unstoppable) only against spells that stun, sleep, root, silence or disarm. nil when it may go.
+local function kept_for_worse(sp, o, targeted)
+  if not sp.danger then
+    return nil
+  end
+
+  for _, zn in ipairs(targeted and frame.targets or frame.zones) do
+    local here = targeted or inside(zn, o.x, o.y, o.z)
+    if level(zn) >= sp.danger and (not sp.cc or zn.cc) and here then
+      return nil
+    end
+  end
+
+  return ("%s kept for danger %d+ %sspells"):format(sp.name, sp.danger,
+    sp.cc and "crowd control " or "")
+end
+
+-- one that blocks (`block`) is cast where you stand, if the soonest hit `t` has a time and comes
+-- after its cast (and your wind-up's let go)
+local function block_spot(sp, o, t)
+  if not t then
+    return nil, "no hit time for " .. sp.name
+  end
+
+  if t < sp.cast + frame.wind then
+    return nil, "too late for " .. sp.name
+  end
+
+  return {
+    x = o.x, y = o.y, z = o.z,
+    key = sp.key,
+    name = sp.name,
+    cast = sp.cast,
+    dur = sp.dur,
+    block = true,
+    up = sp.up,
+    cc = sp.cc,
+  }
+end
+
+-- Why a flight would come too late (an area you stand in hits before it starts), or there is
+-- nothing left to fly from (an area that has gone off, drawn a moment longer); nil when it is in
+-- time.
+local function flight_late(sp, o, targeted)
+  local lead = sp.cast + frame.wind
+  local due = targeted
+  for _, zn in ipairs(frame.zones) do
+    local t = inside(zn, o.x, o.y, o.z) and time_left(zn, o)
+    if t and t >= 0 and t < lead then
+      return ("%s flies in %.2f s at the soonest"):format(sp.name, lead)
+    end
+
+    due = due or t == nil or t and t >= 0
+  end
+
+  if not due then
+    return sp.name .. ": nothing left to fly from"
+  end
+
+  return nil
+end
+
+-- Weighs the escape spell's spot at angle `a`, `dist` out, cut short at a wall, into `c`: the best
+-- clear of hazards by spot_score (of equals, the one nearest `goal`), the one taken with every
+-- weight at 0 (`plain`, Debug Mode), and one ending in a hazard.
+local function weigh_blink(c, sp, o, goal, dist, a)
+  local ux, uy = math.cos(a), math.sin(a)
+  local from = Vector(o.x, o.y, o.z + KNEE)
+  local f = fraction(from, Vector(o.x + ux * dist, o.y + uy * dist, o.z + KNEE))
+  local len = f >= 1 and dist or math.max(0, f * dist - CELL / 2) -- stopped short of a wall
+  local x, y = o.x + ux * len, o.y + uy * len
+  local z = floor_at(x, y, o.z)
+  if not z or danger(x, y, z) then
+    return
+  end
+
+  local spot = {
+    x = x, y = y, z = z,
+    key = sp.key,
+    name = sp.name,
+    cast = sp.cast,
+    dur = sp.dur,
+    click = sp.click,
+  }
+  local tie = 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len)
+  local d = spot_score(spot) + tie
+  local h = hazard(x, y)
+  if h > 0 then
+    -- by a turret or enemy hero: only if no spot is clear of them
+    if not c.risky_h or h < c.risky_h then
+      c.risky, c.risky_h, spot.haz = spot, h, h
+    end
+
+    return
+  end
+
+  if not c.plain_d or tie < c.plain_d then
+    c.plain, c.plain_d = spot, tie
+  end
+
+  if not c.best_d or d < c.best_d then
+    c.best, c.best_d = spot, d
+  end
+end
+
+-- the escape spell's spot, of BLINK_DIRS ways round you at its range (5% short, so the spot aimed
+-- at is in range; one that goes its whole range whatever is aimed at, `solid`, is checked where it
+-- ends)
+local function blink_spot(sp, o, goal)
+  local dist = sp.range * CFG.UNITS_PER_M * (sp.solid and 1 or 0.95)
+  local c = {}
+  for k = 0, BLINK_DIRS - 1 do
+    weigh_blink(c, sp, o, goal, dist, k * 2 * pi / BLINK_DIRS)
+  end
+
+  if c.best then
+    c.best.over = c.plain ~= c.best and c.plain or nil
+  end
+
+  if c.best or c.risky then
+    return c.best or c.risky
+  end
+
+  return nil, ("no %s spot within %.1f m is clear of it"):format(sp.name, dist / CFG.UNITS_PER_M)
+end
+
+-- Your hero's escape spell `sp` (ability `ab`) cast at a spot clear of every area. Every area you
+-- stand in has to hit after the flight starts: you are untargetable from then, and at the clear
+-- spot after. Else nil and why not. `targeted`: against a spell cast at you.
+local function spell_out(sp, ab, o, t, goal, targeted)
+  local why = spell_unready(sp, ab) or kept_for_worse(sp, o, targeted)
+  if why then
+    return nil, why
+  end
+
+  if sp.up then
+    -- flying up loses no spell that follows you, and its key again ends it
+    if targeted then
+      return nil, sp.name .. " loses no spell cast at you"
+    end
+
+    if U.has_modifier(S.me, sp.key) then
+      return nil, sp.name .. " already up"
+    end
+  end
+
+  -- a flight goes nowhere while you are held; one that blocks where you stand still goes when
+  -- rooted
+  local h = pinned()
+  if h == "stunned" or h and not sp.block then
+    return nil, ("%s: you are %s"):format(sp.name, h)
+  end
+
+  if sp.block then
+    return block_spot(sp, o, t)
+  end
+
+  -- one that leaves you targetable (`solid`: Warp Stone) loses no spell that follows you
+  if targeted and sp.solid then
+    return nil, sp.name .. " loses no spell cast at you"
+  end
+
+  why = flight_late(sp, o, targeted)
+  if why then
+    return nil, why
+  end
+
+  return blink_spot(sp, o, goal)
+end
+
+-- Each escape spell you own (U.EVADE_SPELLS, your hero's before an item), until one gets out.
+-- Against an area they come in two passes, Counterspell between them: those kept for last (`late`
+-- rows: Ethereal Shift, the longer cooldown) only with `late`. Against a spell cast at you, all.
+local function blink_out(o, t, goal, targeted, late)
+  local whys = {}
+  for _, sp in ipairs(U.EVADE_SPELLS) do
+    local ab = (targeted or (sp.late or false) == (late or false)) and U.find_ability(S.me, sp.key)
+    if ab then
+      local spot, why = spell_out(sp, ab, o, t, goal, targeted)
+      if spot then
+        return spot
+      end
+
+      whys[#whys + 1] = why
+    end
+  end
+
+  if late and #whys == 0 then
+    return nil -- none kept for last: nothing to say
+  end
+
+  return nil, #whys > 0 and table.concat(whys, ", ") or "no evade spell"
+end
+
+-- An escape spell plan's press: aimed at its spot silently (the command looks there, your camera
+-- doesn't) and pressed once, when the aim is on it; aimed on through the cast time.
+local function cast(cmd, p)
+  local sp = p.spell
+  local ab = U.find_ability(S.me, sp.key)
+  if not ab then
+    return
+  end
+
+  if p.cast_at and abs(S.now - p.cast_at) > sp.cast then
+    return
+  end
+
+  -- Against a spell cast at you it waits for the hit: pressed so the hit lands Hit Buffer into the
+  -- flight (no later than halfway through it). One that blocks waits so against an area too, and is
+  -- pressed where you look. One that takes you up (Flight) is pressed at once: the higher by the
+  -- hit
+  if (p.targeted or sp.block) and not sp.up and not p.cast_at
+    and p.t - (S.now - p.at) > sp.cast + math.min(tuning.counter_lead, sp.dur / 2) then
+    return
+  end
+
+  if sp.block then
+    if p.cast_at then
+      return
+    end
+
+    p.cast_at, S.evade_cmd = S.now, cmd
+    HERO_LIB.cast_ability(cmd, S.me, ab)
+    if ui.sp_debug:Get() then
+      U.log("dodge: %s pressed, %s before the hit", sp.name, secs(p.t - (S.now - p.at)))
+    end
+
+    return
+  end
+
+  -- one whose key only brings up its marker (`click`) is confirmed with a left click after its key,
+  -- on every other command until `cast` is up, so that click comes before the game takes one
+  if sp.click and p.cast_at then
+    p.clicks = (p.clicks or 0) + 1
+    if p.clicks % 2 == 1 then
+      cmd:press(CLICK_KEY) -- held this command only: a fresh click each time
+    end
+  end
+
+  -- Debug Mode, once a plan: a press the aim has held up
+  if ui.sp_debug:Get() and not p.cast_at and not p.slow and S.now - p.at > 0.05 then
+    p.slow = true
+    U.log("dodge: %s not pressed %.2f s after its plan: its aim isn't on the spot yet", sp.name,
+      S.now - p.at)
+  end
+
+  S.evade_cmd = cmd
+  cmd:aim({ aim_pos = Vector(sp.x, sp.y, sp.z), ability_ent = ab,
+    aim_type = aim and aim.type.SILENT or 2,
+    on_aimed_callback = function()
+      if p.cast_at then
+        return
+      end
+
+      p.cast_at = S.now -- before the press: one that fails isn't pressed again every command
+      HERO_LIB.cast_ability(cmd, S.me, ab)
+      if ui.sp_debug:Get() then
+        U.log("dodge: %s pressed, aimed silently", sp.name)
+      end
+    end })
+end
+
+return {
+  path_length = path_length,
+  way_out = way_out,
+  straight = straight,
+  dash_out = dash_out,
+  blink_out = blink_out,
+  cast = cast,
+}

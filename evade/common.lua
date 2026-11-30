@@ -1,0 +1,74 @@
+-- Shared state of the dodge: the Tuning sliders as read this frame, what this frame found (the
+-- areas, your run, your modifiers), the grid's size, and small helpers both sides use.
+
+local U = require("spelldrawer_util")
+local ui = require("spelldrawer_menu").ui
+
+local CFG = U.CFG
+
+local CELL = 40 -- grid step, units (about a metre)
+local REACH = 14 -- cells searched each way, so a safe spot at most ~14 m off
+local KNEE = 40 -- wall traces run this far above the floor, over steps and curbs
+local HULL = 20 -- units: about half a hero's width
+local WALK_SPEED = 7 -- m/s, when your hero's EMaxMoveSpeed doesn't read
+
+local tuning = { -- the Tuning card's sliders (Evade tab), read once a frame by plan.update:
+  margin = CFG.DEFAULTS.sp_margin * CFG.UNITS_PER_M, -- units kept from an area's edge: your half-width and some slack
+  react = CFG.DEFAULTS.sp_react, -- seconds from deciding to the move taking hold, plus `frame.wind`
+  replan = CFG.DEFAULTS.sp_replan, -- seconds between searches while dodging, as the areas move (Path Refresh)
+  dodge_gap = CFG.DEFAULTS.sp_dodge_gap, -- seconds after a dodge ends before another starts (Dodge Interval)
+  counter_lead = CFG.DEFAULTS.sp_parry_lead, -- seconds before the hit the parry is tapped: inside its window
+  parry_lag = 0.05, -- seconds from a parry tap to its modifier on you: your ping's, measured by each parry (0.05-0.35)
+}
+
+local frame = { -- what this frame found:
+  zones = {}, -- the drawn areas to leave (S.zones less the spells cast at you)
+  targets = {}, -- the spells cast at you ("target"): no spot is out of those, only a block helps
+  low_health = false, -- whether your health is low enough for the level below DANGEROUS to count
+  wind = 0, -- seconds a wind-up of yours still takes to let go (Release Spells), counted into `react`
+  shielded = nil, -- while a parry holds: when it lets an area with no hit time of its own take you
+  motion = nil, -- your run, from where you were ~0.1 s ago (get_velocity reads in local space)
+  track = nil, -- where you were then
+  last_dash = nil, -- where the last dash was tapped from and to, until it is checked
+  mods = nil, -- your modifiers, as steer read them for the command it is on
+  melee_tap = -math.huge, -- when a heavy melee's parry was last tapped: it roots you as a Counterspell parry does
+}
+
+-- whether `item` is ticked in the multi-select `menu` (its ui key); an unreadable setting counts as
+-- on
+local function ticked(menu, item)
+  local ok, on = pcall(function() return ui[menu]:Get(item) end)
+  return not ok or on ~= false
+end
+
+-- a Tuning slider's value, or `default` when it doesn't read
+local function tuned(k, default)
+  local ok, v = pcall(function() return ui[k]:Get() end)
+  return ok and tonumber(v) or default
+end
+
+-- seconds as text for Debug Mode's lines
+local function secs(t)
+  return t and ("%.2f s"):format(t) or "no hit time"
+end
+
+-- how much of the way from `a` to `b` a trace clears; a failed trace counts as blocked (0)
+local function fraction(a, b, world)
+  local tr = U.trace_line(a, b, nil, world)
+  local f = tr and U.field(tr, "fraction")
+  return type(f) == "number" and f or 0
+end
+
+return {
+  CELL = CELL,
+  REACH = REACH,
+  KNEE = KNEE,
+  HULL = HULL,
+  WALK_SPEED = WALK_SPEED,
+  tuning = tuning,
+  frame = frame,
+  ticked = ticked,
+  tuned = tuned,
+  secs = secs,
+  fraction = fraction,
+}
