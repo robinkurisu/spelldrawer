@@ -2288,6 +2288,8 @@ return {
     -- near you (its 5 m stun reaches you too) is not drawn. Debug Mode's "modifier on you" lines
     -- give the real name and time if it parries early or late
     mark_modifier = "staticcharge",
+    -- cleansed (Dispel Magic) the stun never comes: the target only while you wear it
+    mark_only = true,
     motion = "target",
     range_prop = "AbilityCastRange",              -- 15 m in vdata, +5 m with the second upgrade
     range = 15,
@@ -2813,10 +2815,12 @@ return {
     -- sits on the target for EscapeTime 2.8 s, then immobilizes him for ImmobilizeDuration 1.75 s and
     -- deals Damage 110, unless he gets EscapeRange 20 m from Warden first. As Static Charge's charge,
     -- the mark is the tell, cast at you and timed EscapeTime on, so only Counterspell answers it.
-    -- shortcut: running 20 m off is not planned (no dodge reads a range from the caster), and a mark
-    -- you escaped still holds you as its target to the hit. hit_delay is EscapeTime as vdata has it,
-    -- not timed in game: Debug Mode's "modifier on you" lines give the real name and the root's time
+    -- shortcut: running 20 m off is not planned (no dodge reads a range from the caster). hit_delay
+    -- is EscapeTime as vdata has it, not timed in game: Debug Mode's "modifier on you" lines give
+    -- the real name and the root's time
     mark_modifier = "lockdown_debuff",
+    -- cleansed (Dispel Magic) or escaped past 20 m, the root never comes: the target only while worn
+    mark_only = true,
     motion = "target",
     range_prop = "AbilityCastRange",              -- 15 m in vdata
     range = 15,

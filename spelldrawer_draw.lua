@@ -856,7 +856,10 @@ local function draw_target(rec, owner, spell, color)
     local due = rec.first + (spell.hit_delay or 0) - CFG.TAIL_GRACE
     local thrown = spell.modifier and spell.speed and S.now >= due
     local cancelled = spell.modifier and rec.mod_at and S.now - rec.mod_at > CFG.SCAN_EVERY * 1.5 and S.now < due
-    rec.at_me = not cancelled and (sim or thrown and rec.at_me or on_me(spell.mark_modifier)
+    local worn_now = on_me(spell.mark_modifier)
+    -- a mark_only spell reappearing after being cleansed starts its own fuse even if drawn before on_add_modifier
+    if not sim and spell.mark_only and not rec.at_me and worn_now then rec.first = S.now end
+    rec.at_me = not cancelled and (sim or thrown and rec.at_me or worn_now
       or not spell.modifier and not spell.mark_only and rec.at_me)
   -- from a cast clip (`cast_anim`) the look lasts 0.2 s: a bot is still turning to you as it starts
   elseif not rec.at_me and (marked or S.now <= rec.first + (spell.hit_delay or 0) + (spell.cast_anim and 0.2 or 0.05)) then
@@ -1075,9 +1078,10 @@ function D.draw_entity(rec, lp)
   if handle(owner) == handle(lp) or HERO_LIB.is_same_team(lp, owner) == true then return end
   -- Visible Only: not from a caster you can't see. Once he has been in sight during it, it stays: a
   -- jar thrown in view still lands after he steps behind cover
-  -- a mark you wear (`mark_only`: Hotel Guest's timer) is on you wherever its caster is: in the hotel
-  -- he is out of sight and past Max Distance, and both dropped it before its hit (2026-11-17)
-  local worn = spell.mark_only and rec.at_me
+  -- a mark you wear (`mark_modifier`: Hotel Guest, Static Charge, Death Slam, Chain Gang, etc.) is on
+  -- you wherever its caster is: in the hotel or behind a wall, outside Dodge Arc or past Max Distance,
+  -- it still hits (2026-11-17)
+  local worn = spell.mark_modifier and (rec.at_me or on_me(spell.mark_modifier))
   -- a carried ring (`carried`) is seen where its carrier is: a Gravestone skeleton runs at you far from Graves
   local seen_by = spell.carried and valid(rec.caster) and rec.caster or owner
   if worn then -- none of the three filters below

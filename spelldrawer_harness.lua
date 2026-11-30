@@ -2620,7 +2620,8 @@ end, function(spell)
   assert(count_groups(spell) == 0, "lightning ball: its zap, screen, blast or another clip taken for the ball")
 end)
 
--- Static Charge: cast at you from the moment the charge comes on you, timed ShockDelay 3.5 s on
+-- Static Charge: cast at you from the moment the charge comes on you, timed ShockDelay 3.5 s on;
+-- cleansed (Dispel Magic), no longer cast at you
 entry("seven_static_charge", function(spell)
   local seven = actor(496, 3000, 0, 0, "citadel_ability_static_charge", { AbilityCastRange = 15 })
   local w = world(spell, seven)
@@ -2636,6 +2637,13 @@ entry("seven_static_charge", function(spell)
   local z = zones_of("target")[1]
   assert(z and math.abs(z.at - (t0 + 3.5)) < 1e-6, "static charge: not cast at you, timed 3.5 s on, once charged")
 end, function(spell)
+  -- cleansed before the stun: no longer cast at you
+  local w0 = world(spell, actor(495, 3000, 0, 0, "citadel_ability_static_charge", { AbilityCastRange = 15 }))
+  step(w0)
+  X.track_modifier_add(mod("citadel_ability_static_charge/modifier_citadel_staticcharge"), viewer)
+  S.zones = {}
+  run(w0, 0.5)
+  assert(#zones_of("target") == 0, "static charge: still cast at you after it was cleansed")
   -- his charge on another hero is not on you
   local victim = actor(497, 300, -100, 0, nil, {})
   local seven = actor(498, 300, 0, 0, "citadel_ability_static_charge", {})
@@ -3996,6 +4004,17 @@ entry("item_knockdown", function(spell)
   step(w)
   local z = zones_of("target")[1]
   assert(z and math.abs(z.at - (t0 + 2.0)) < 1e-6, "knockdown: not cast at you, timed 2.0 s on, once marked")
+  -- a second one after the first was cleansed (while its old group is still kept): timed from its own mark
+  viewer.get_modifiers = mods
+  run(w, 0.8) -- cleansed: g.at_me becomes false, g still kept until t0 + 2.5
+  viewer.get_modifiers = function() return { mark } end
+  X.track_modifier_add(mark, viewer)
+  local t_re = S.now
+  S.zones = {}
+  step(w)
+  z = zones_of("target")[1]
+  assert(z and math.abs(z.at - (t_re + 2.0)) < 1e-6,
+    "knockdown: a second one after a dispel reused the dispelled mark's timer")
   -- a second one once the first has hit, its group still kept (another enemy's shares it): timed from
   -- its own mark. On the first one's clock it was past due as it came, and never parried
   run(w, 2.2)
@@ -5516,8 +5535,8 @@ end, function(spell)
   assert(count_groups(spell) == 0, "alchemical flask: his cast or burst effect taken for the flask")
 end)
 
--- Binding Word: cast at you from the moment its debuff comes on you, timed EscapeTime 2.8 s on, and
--- still once the debuff is gone, up to the root
+-- Binding Word: cast at you from the moment its debuff comes on you, timed EscapeTime 2.8 s on;
+-- cleansed (Dispel Magic) or escaped past 20 m, no longer cast at you
 entry("warden_binding_word", function(spell)
   local warden = actor(615, 3000, 0, 0, "ability_warden_lock_down", { AbilityCastRange = 15 })
   local w = world(spell, warden)
@@ -5531,13 +5550,20 @@ entry("warden_binding_word", function(spell)
   step(w)
   local z = zones_of("target")[1]
   assert(z and math.abs(z.at - (t0 + 2.8)) < 1e-6, "binding word: not cast at you, timed 2.8 s on, once marked")
-  viewer.get_modifiers = mods
-  while S.now < t0 + 2.6 do step(w) end
+  while S.now < t0 + 1.0 do step(w) end
   S.zones = {}
   step(w)
+  viewer.get_modifiers = mods
   z = zones_of("target")[1]
-  assert(z and math.abs(z.at - (t0 + 2.8)) < 1e-6, "binding word: dropped before its root")
+  assert(z and math.abs(z.at - (t0 + 2.8)) < 1e-6, "binding word: dropped while its mark is still on you")
 end, function(spell)
+  -- mark gone (dispelled or escaped past 20 m): no longer cast at you
+  local w0 = world(spell, actor(614, 3000, 0, 0, "ability_warden_lock_down", { AbilityCastRange = 15 }))
+  step(w0)
+  X.track_modifier_add(mod("ability_warden_lock_down/modifier_warden_lockdown_debuff"), viewer)
+  S.zones = {}
+  run(w0, 0.5)
+  assert(#zones_of("target") == 0, "binding word: still cast at you after its mark was cleansed or escaped")
   -- his mark on another hero, or the root itself on you: nothing
   local victim = actor(616, 300, -600, 0, nil, {})
   local warden = actor(617, 300, 0, 0, "ability_warden_lock_down", {})
@@ -8594,4 +8620,58 @@ end)()
   S.me, HERO_LIB, trace.line, entity_list.get_all, EModifierState = was_me, was_lib, was_trace, was_all, was_st
   S.dodge, S.parry, S.evade_cmd, S.zones, S.spell_key_at, S.crawl = nil, nil, nil, {}, nil, nil
   print("OK: match audit 2026-11-28 fixes verified")
+end)()
+
+-- regression test: any mark_modifier worn on you bypasses Visible Only, Dodge Arc and Max Distance
+;(function()
+  local was_me, was_lib, was_trace, was_fog, was_fov, was_dist, was_utils =
+    S.me, HERO_LIB, trace.line, switch_off.sp_fog, nums.sp_fov, nums.sp_dist, utils
+  local by_id = {}
+  for _, s in ipairs(SPELLS) do by_id[s.id] = s end
+  local worn_mods = {}
+  local me = {
+    valid = function() return true end, get_handle = function() return 9951 end,
+    get_class_name = function() return "C_CitadelPlayerPawn" end,
+    get_origin = function() return Vector(0, 0, 0) end,
+    get_modifiers = function() return worn_mods end,
+  }
+  local function foe(h)
+    return {
+      valid = function() return true end, get_handle = function() return h end,
+      get_class_name = function() return "C_CitadelPlayerPawn" end,
+      get_origin = function() return Vector(-5000, 0, 0) end, -- behind you, past Max Distance
+      is_visible = function() return false end, is_dormant = function() return false end,
+    }
+  end
+  HERO_LIB = setmetatable({ is_same_team = function() return false end }, { __index = was_lib })
+  trace.line = function() return { fraction = 0.5 } end -- wall between you and caster
+  utils = { get_camera_angles = function() return { pitch = 0, yaw = 0 } end } -- facing +x
+  switch_off.sp_fog, nums.sp_fov, nums.sp_dist = nil, 180, 60
+  S.me, S.now, S.rt = me, 10000, 10000
+  local function mkmod(n) return { get_name = function() return n end } end
+  -- Static Charge (mark_only), Death Slam (ultimate mark_modifier) and Chain Gang (modifier + mark_modifier)
+  for i, case in ipairs({
+    { id = "seven_static_charge", mod = "citadel_ability_static_charge/modifier_citadel_staticcharge", at_me = true },
+    { id = "lash_death_slam", mod = "citadel_ability_lash_ultimate/lockon", at_me = true },
+    { id = "billy_chain_gang", mod = "ability_punkgoat_tether/tether", at_me = nil },
+  }) do
+    local caster = foe(9960 + i)
+    worn_mods = { mkmod(case.mod) }
+    S.zones = {}
+    D.draw_entity({ spell = by_id[case.id], owner = caster, caster = caster, first = S.now, mod_at = S.now,
+      at_me = case.at_me, particles = {}, seen = {} }, me)
+    assert(#S.zones == 1 and S.zones[1].kind == "target",
+      case.id .. ": mark worn on you was hidden by Visible Only / Dodge Arc / Max Distance")
+  end
+  -- Chain Gang on someone else (not worn by you): still filtered out behind a wall
+  worn_mods = {}
+  local billy = foe(9970)
+  S.zones = {}
+  D.draw_entity({ spell = by_id["billy_chain_gang"], owner = billy, caster = billy, first = S.now, mod_at = S.now,
+    particles = {}, seen = {} }, me)
+  assert(#S.zones == 0, "billy_chain_gang: cast on someone else bypassed Visible Only")
+  S.me, HERO_LIB, trace.line, switch_off.sp_fog, nums.sp_fov, nums.sp_dist, utils =
+    was_me, was_lib, was_trace, was_fog, was_fov, was_dist, was_utils
+  S.zones = {}
+  print("OK: worn mark_modifier spells bypass caster filters, and dispelled marks reset on recast")
 end)()

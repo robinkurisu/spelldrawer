@@ -1556,9 +1556,10 @@ local function cast_at_me(s, why)
     -- and its flight to you (`speed`): Still Life's stun was dropped as it was thrown
     local a, b = try(caster, "get_origin"), try(S.me, "get_origin")
     local fly = s.speed and a and b and dist(a, b, true) / s.speed or 0
-    -- a mark after the last one's hit is a new cast on its own clock: on the old one (two enemies'
-    -- Knockdowns share a group) it was past due as it came, and never parried
-    if S.now > g.first + (s.hit_delay or 0) + fly then g.first = S.now end
+    -- a mark after the last one's hit, or after the last was cleansed (`not g.at_me`), is a new cast
+    -- on its own clock: on the old one (two enemies' Knockdowns, or a recast Sticky Bomb after a
+    -- dispel) it kept the old fuse and parried early or was past due as it came
+    if not g.at_me or S.now > g.first + (s.hit_delay or 0) + fly then g.first = S.now end
     g.caster, g.at_me, g.last = caster, true, S.now + (s.hit_delay or 0) + fly
     S.list = S.groups
   end

@@ -11,6 +11,7 @@ local CHANGELOG = {
   { "1.5.4", {
     "Yamato's Crimson Slash is drawn and dodged: a 13 m fan in front of her as she swings, timed to the slash 0.3 s later.",
     "Lady Geist's Blood Bomb goes off 0.8 s after it lands, not 0.65 s, after the patch that made it arm slower.",
+    "A cleansed Static Charge or Binding Word no longer spends Counterspell, a recast mark after a dispel keeps its own timer, and any mark on you is parried even if its caster hides.",
   } },
   { "1.5.3", {
     "Pocket's Enchanter's Satchel is drawn and dodged: a 12 m ring on him as he hides, timed to his burst as he climbs out 1.67 s later.",
