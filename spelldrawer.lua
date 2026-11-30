@@ -5,7 +5,7 @@
 --   spelldrawer_util.lua    config, shared state, safe-access helpers
 --   spelldrawer_menu.lua    menu controls
 --   detect/                 detection, particle tracking, landing prediction (detect/handlers.lua)
---   spelldrawer_draw.lua    world-space drawing
+--   draw/                   world-space drawing (draw/handlers.lua)
 --   spelldrawer_evade.lua   dodge: safe-spot search and the plan (walk, dash, escape spell or parry)
 --   spelldrawer_steer.lua   dodge: the plan's inputs, your own keys during it (evade.lua loads it)
 --   spelldrawer_sim.lua     spell simulator: casts registry spells at you to test the dodge
@@ -30,7 +30,17 @@ local MODULES = {
   "detect.bullets",
   "detect.clips",
   "detect.handlers",
-  "spelldrawer_draw",                 
+  "draw.common",
+  "draw.shapes",
+  "draw.marker",
+  "draw.line",
+  "draw.arc",
+  "draw.aura",
+  "draw.cone",
+  "draw.wall",
+  "draw.target",
+  "draw.dodge",
+  "draw.handlers",
   "spelldrawer_evade",
   "spelldrawer_steer",
   "spelldrawer_sim",
@@ -44,7 +54,7 @@ local U = require("spelldrawer_util")
 local SPELLS = require("spelldrawer_spells")
 local menu = require("spelldrawer_menu")
 local detect = require("detect.handlers")
-local draw = require("spelldrawer_draw")
+local draw = require("draw.handlers")
 local evade = require("spelldrawer_evade")
 local sim = require("spelldrawer_sim")
 local dispel = require("spelldrawer_dispel")

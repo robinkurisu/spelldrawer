@@ -4,13 +4,15 @@ if callback then return end -- Umbrella runs every .lua in this folder: this one
 -- dives, dashes, lobs, bullets and the Debug Mode measurements can be checked without launching
 -- the game. Run it from the repo root: lua spelldrawer_harness.lua
 package.path = "./?.lua;" .. package.path
-local files = { "spelldrawer.lua", "spelldrawer_draw.lua",
+local files = { "spelldrawer.lua",
                 "spelldrawer_menu.lua", "spelldrawer_spells.lua", "spelldrawer_util.lua", "spelldrawer_evade.lua",
                 "spelldrawer_steer.lua", "spelldrawer_sim.lua", "spelldrawer_dispel.lua",
                 "detect/handlers.lua", "detect/scan.lua", "detect/modifiers.lua", "detect/track.lua",
                 "detect/particles.lua", "detect/clips.lua", "detect/bullets.lua", "detect/casts.lua",
                 "detect/groups.lua", "detect/caster.lua", "detect/predict.lua", "detect/debuglog.lua",
-                "detect/common.lua" }
+                "detect/common.lua",
+                "draw/common.lua", "draw/shapes.lua", "draw/marker.lua", "draw/line.lua", "draw/arc.lua", "draw/aura.lua",
+                "draw/cone.lua", "draw/wall.lua", "draw/target.lua", "draw/dodge.lua", "draw/handlers.lua" }
 local ok = true
 for _, f in ipairs(files) do
   local fn, err = loadfile(f)
@@ -84,7 +86,7 @@ local U = require("spelldrawer_util")
 U.CFG.HERO_KEEP = 0 -- no room kept from enemy heroes, but where a test sets it: the casters here stand where they like
 local SPELLS = require("spelldrawer_spells")
 local X = require("detect.handlers")
-local D = require("spelldrawer_draw")
+local D = require("draw.handlers")
 local S = U.state
 
 -- the changelog popup's line split: at spaces, never past the width unless one word is longer
