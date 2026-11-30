@@ -3126,7 +3126,7 @@ return {
     hit_delay = 2.6,                              -- AbilityChannelTime
   },
   -- Yamato is hero_yamato (heroes.vdata, build 6860). Power Slash is citadel_ability_power_slash (her
-  -- ESlot_Signature_1)
+  -- ESlot_Signature_1), Crimson Slash citadel_ability_healing_slash
   {
     id = "yamato_power_slash",
     name = "Power Slash",
@@ -3158,6 +3158,26 @@ return {
     -- shortcut: SlashRadius 41 u (1.04 m) taken as each side of its middle, though her slash looks
     -- wider; Debug Mode's "let go ... m off it" line at each slash says where you stood
     width = 1.04,
+  },
+  {
+    id = "yamato_crimson_slash",
+    name = "Crimson Slash",
+    danger = 2, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
+    hero = "Yamato",
+    image = "panorama/images/hud/abilities/yamato/yamato_crimson_slash_psd.vtex_c", -- m_strAbilityImage
+    ability = "citadel_ability_healing_slash",
+    -- A slash in front of her after AbilityCastDelay 0.3 s: Damage 55 within Radius 13 m and a
+    -- FireRateSlow 30 for 4 s. Her clip is models/heroes_wip/yamato/clips/ability_healingslash_cast
+    -- shortcut: the clip name is the file's, never logged in game; Debug Mode's anim log names it
+    charge_anim = { ability_healingslash_cast = 0.3 }, -- AbilityCastDelay
+    charge_max = 0.4,
+    cone_time = 0.3,
+    motion = "cone",
+    range_prop = "Radius",                        -- 13 m in vdata, scales with spirit range
+    range = 13,
+    -- shortcut: m_flMaxAttackAngle 65 taken as a half angle (m_flTargetingConeAngle 25 is only its
+    -- preview); if hits land from outside the fan, widen it
+    angle = 130,
   },
   -- Items (`item`): cast by whoever bought them, listed in the menu's Items card
   {

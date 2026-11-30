@@ -2152,6 +2152,27 @@ end, function(spell)
   assert(count_groups(spell) == 0, "power slash: drawn without her charge clip")
 end)
 
+-- Crimson Slash: her clip starts a Radius 13 m, 130 deg fan, timed to the slash 0.3 s on
+entry("yamato_crimson_slash", function(spell)
+  local yamato = actor(474, 6000, 0, 0, "citadel_ability_healing_slash", { Radius = 13 })
+  local w = world(spell, yamato)
+  step(w)
+  X.track_animation(yamato, { name = "ability_healingslash_cast", duration = 0.7 })
+  local t0 = S.now
+  S.zones = {}
+  step(w)
+  local z = zones_of("cone")[1]
+  assert(z and math.abs(z.at - (t0 + 0.3)) < 1e-6 and math.abs(z.r - 13 * UPM) < 1
+    and math.abs(z.half - math.rad(65)) < 1e-6, "crimson slash: no 13 m, 130 deg fan timed 0.3 s after her clip")
+end, function(spell)
+  local yamato = actor(475, 6000, 0, 0, "citadel_ability_healing_slash", {})
+  local w = world(spell, yamato)
+  step(w)
+  X.track_animation(yamato, { name = "ability_powerslash_cast", duration = 0.7 })
+  run(w, 0.4)
+  assert(count_groups(spell) == 0, "crimson slash: drawn without its clip")
+end)
+
 -- Singularity: a 7 m ring (VacuumRadius) on him while m_VacuumAuraModifier is, untimed: it pulls in
 -- whoever is inside for the whole channel
 local function singularity_positive(spell)
@@ -5574,6 +5595,7 @@ end, function(spell)
   run(world(spell, vis, { goo }), 0.4)
   assert(count_groups(spell) == 0, "splatter: its debuff particle detected")
 end)
+
 end
 
 do -- Vyper's: each a lane off its bullet, and her gun's bullets are neither

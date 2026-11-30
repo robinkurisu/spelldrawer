@@ -8,6 +8,10 @@ local ui = M.ui
 
 -- shown in the changelog panel (Changelog switch, General), newest first: add a version's lines here when you bump VERSION
 local CHANGELOG = {
+  { "1.5.4", {
+    "Yamato's Crimson Slash is drawn and dodged: a 13 m fan in front of her as she swings, timed to the slash 0.3 s later.",
+    "Lady Geist's Blood Bomb goes off 0.8 s after it lands, not 0.65 s, after the patch that made it arm slower.",
+  } },
   { "1.5.3", {
     "Pocket's Enchanter's Satchel is drawn and dodged: a 12 m ring on him as he hides, timed to his burst as he climbs out 1.67 s later.",
     "A dash is no longer tapped while your hero is still busy with a spell you just cast: it waits until the dash can go, not 0.15 s more for each tap that didn't.",

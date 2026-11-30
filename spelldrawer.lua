@@ -11,7 +11,7 @@
 --   spelldrawer_dispel.lua  Dispel Magic: the debuffs it removes, and when it is pressed
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
-local VERSION = "1.5.3"
+local VERSION = "1.5.4"
 local MODULES = { 
   "spelldrawer_util", 
   "spelldrawer_spells", 
