@@ -2127,23 +2127,33 @@ function X.lay_echoes()
   end
 end
 
+-- weapon name -> the entries its bullets can be, in registry order: worked out once, as a particle
+-- name's are. Each bullet walked the whole registry, and most are plain gunfire that is no spell's
+local bullet_matches = {}
+
 function X.track_bullet(d)
   if not d or type(d.weapon_name) ~= "string" or not d.start_pos or not d.direction then return end
-  local wname = d.weapon_name:lower()
-  local spell
-  for _, s in ipairs(SPELLS) do
-    local key = s.bullet or s.ability
-    if (s.motion == "line" or s.motion == "arc" and s.speed) and key and s.ui and s.ui:Get(s.name)
-      and wname:find(key:lower(), 1, true) then
-      spell = s
-      break
+  local list = bullet_matches[d.weapon_name]
+  if not list then
+    list = {}
+    local wname = d.weapon_name:lower()
+    for _, s in ipairs(SPELLS) do
+      local key = s.bullet or s.ability
+      if (s.motion == "line" or s.motion == "arc" and s.speed) and key and wname:find(key:lower(), 1, true) then
+        list[#list + 1] = s
+      end
     end
+    bullet_matches[d.weapon_name] = list
+  end
+  local spell
+  for _, s in ipairs(list) do
+    if s.ui and s.ui:Get(s.name) then spell = s break end
   end
   if not spell then
     if not ui.sp_debug:Get() then return end
     -- Debug Mode: name each of your own unmatched bullet weapons once, to fill in `bullet`
-    if S.me and handle(d.shooter) == handle(S.me) and not unmatched_bullets[wname] then
-      unmatched_bullets[wname] = true
+    if S.me and handle(d.shooter) == handle(S.me) and not unmatched_bullets[d.weapon_name] then
+      unmatched_bullets[d.weapon_name] = true
       log("bullet from %s matches no line spell", d.weapon_name)
     end
     -- an enemy's, for what a big hit lists before it (her gun's shots too, by name)

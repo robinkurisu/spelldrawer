@@ -1,12 +1,12 @@
 if callback then return end -- Umbrella runs every .lua in this folder: this one is run by hand
--- headless harness: loads all nine files, then drives the real detect and draw code with fake
+-- headless harness: loads all ten files, then drives the real detect and draw code with fake
 -- heroes, projectiles and particles built from the game's own vdata numbers, so cones, auras,
 -- dives, dashes, lobs, bullets and the Debug Mode measurements can be checked without launching
 -- the game. Run it from the repo root: lua spelldrawer_harness.lua
 package.path = "./?.lua;" .. package.path
 local files = { "spelldrawer.lua", "spelldrawer_detect.lua", "spelldrawer_draw.lua",
                 "spelldrawer_menu.lua", "spelldrawer_spells.lua", "spelldrawer_util.lua", "spelldrawer_evade.lua",
-                "spelldrawer_sim.lua", "spelldrawer_dispel.lua" }
+                "spelldrawer_steer.lua", "spelldrawer_sim.lua", "spelldrawer_dispel.lua" }
 local ok = true
 for _, f in ipairs(files) do
   local fn, err = loadfile(f)
@@ -8694,4 +8694,39 @@ end)()
     was_me, was_lib, was_trace, was_fog, was_fov, was_dist, was_utils
   S.zones = {}
   print("OK: worn mark_modifier spells bypass caster filters, and dispelled marks reset on recast")
+end)()
+
+-- a weapon's entries are kept per weapon name, each spell's switch still read per bullet; and with
+-- no dodge planned a command reads your modifiers once (`channeling` and `pinned` each read them)
+;(function()
+  local E = require("spelldrawer_evade")
+  local was_me, was_dodge, was_melee = S.me, S.dodge, S.melee
+  local spell
+  for _, s in ipairs(SPELLS) do if s.id == "vyper_screwjab_dagger" then spell = s end end
+  local was_ui, on = spell.ui, true
+  spell.ui = { Get = function() return on end }
+  local vyper = { valid = function() return true end, get_handle = function() return 9981 end,
+    get_class_name = function() return "C_CitadelPlayerPawn" end, get_origin = function() return Vector(0, 0, 0) end }
+  local function fired()
+    local n = 0
+    for _, g in pairs(S.groups) do if g.shot and g.spell == spell and g.owner == vyper then n = n + 1 end end
+    X.track_bullet({ weapon_name = spell.ability, shooter = vyper, start_pos = Vector(0, 0, 100), direction = Vector(1, 0, 0) })
+    for _, g in pairs(S.groups) do if g.shot and g.spell == spell and g.owner == vyper then n = n - 1 end end
+    return -n
+  end
+  assert(fired() == 1, "bullet cache: a matching bullet made no lane")
+  on = false
+  assert(fired() == 0, "bullet cache: a spell switched off still took its weapon's bullets")
+  on = true
+  assert(fired() == 1, "bullet cache: a spell switched back on no longer took them")
+  spell.ui, spell.bullet_owners[9981] = was_ui, nil
+
+  local reads = 0
+  S.me = { valid = function() return true end, get_handle = function() return 9982 end,
+    get_modifiers = function() reads = reads + 1 return {} end }
+  S.dodge, S.melee = nil, nil
+  E.steer({ get_buttons_down_mask = function() return 0 end })
+  assert(reads == 1, "steer: your modifiers read " .. reads .. " times in a command with no dodge planned")
+  S.me, S.dodge, S.melee = was_me, was_dodge, was_melee
+  print("OK: a weapon's entries kept per weapon name; your modifiers read once a command")
 end)()

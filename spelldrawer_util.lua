@@ -267,6 +267,16 @@ end
 function U.valid(e) return e ~= nil and U.try(e, "valid") == true end
 function U.handle(e) return e and U.try(e, "get_handle") end
 
+-- whether `e` wears a modifier whose name, lower-cased, contains `key`
+function U.has_modifier(e, key)
+  local mods = e and U.try(e, "get_modifiers")
+  for _, m in ipairs(type(mods) == "table" and mods or {}) do
+    local n = U.try(m, "get_name")
+    if n and n:lower():find(key, 1, true) then return true end
+  end
+  return false
+end
+
 -- Whether `hero` can be seen, all three agreeing: the game calls him visible (player_pawn:is_visible,
 -- when it answers), he is still sent (not dormant: out of your team's sight it stops), and no wall
 -- stands between your eyes and his chest or head. The game's flag can say visible with a wall

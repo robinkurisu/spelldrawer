@@ -6,7 +6,8 @@
 --   spelldrawer_menu.lua    menu controls
 --   spelldrawer_detect.lua  detection, particle tracking, landing prediction
 --   spelldrawer_draw.lua    world-space drawing
---   spelldrawer_evade.lua   dodge: safe-spot search, path and move input
+--   spelldrawer_evade.lua   dodge: safe-spot search and the plan (walk, dash, escape spell or parry)
+--   spelldrawer_steer.lua   dodge: the plan's inputs, your own keys during it (evade.lua loads it)
 --   spelldrawer_sim.lua     spell simulator: casts registry spells at you to test the dodge
 --   spelldrawer_dispel.lua  Dispel Magic: the debuffs it removes, and when it is pressed
 
@@ -18,8 +19,9 @@ local MODULES = {
   "spelldrawer_menu", 
   "spelldrawer_detect", 
   "spelldrawer_draw",                 
-  "spelldrawer_evade", 
-  "spelldrawer_sim", 
+  "spelldrawer_evade",
+  "spelldrawer_steer",
+  "spelldrawer_sim",
   "spelldrawer_dispel" 
 }
 

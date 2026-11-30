@@ -232,14 +232,7 @@ local BOX_DRAW_MAX = 80 -- meters; a lane's rails are drawn this far from its st
 local BOX_HALF_HEIGHT = 40 -- units; a projectile's box is at most this far above and below its path
 local HERO_BOX_BELOW = 0.5 -- meters; a hero's lane reaches this far under his feet, like his hitbox
 -- whether you wear a modifier whose name contains `key`
-local function on_me(key)
-  local mods = S.me and try(S.me, "get_modifiers")
-  for _, m in ipairs(type(mods) == "table" and mods or {}) do
-    local n = try(m, "get_name")
-    if n and n:lower():find(key, 1, true) then return true end
-  end
-  return false
-end
+local function on_me(key) return U.has_modifier(S.me, key) end
 
 local HERO_BOX_HEIGHT = 2.5 -- meters above his feet, for spells without a `height`
 local SCAN_SPEED = 0.7 -- box scan slice, box lengths per second, for spells without a `speed`
