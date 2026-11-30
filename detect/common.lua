@@ -1,6 +1,6 @@
 -- Small helpers every detect module uses: menu switches, Debug Mode, who a hero is to you.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local S = U.state

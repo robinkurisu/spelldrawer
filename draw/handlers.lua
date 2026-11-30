@@ -18,7 +18,7 @@
 --   shapes.lua    drawing tools: points on screen, lines, rings, fans, text
 --   common.lua    the spell being drawn, the Draw switches, and the danger areas for Evade
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

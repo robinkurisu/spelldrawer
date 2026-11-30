@@ -4,7 +4,7 @@
 -- No hit time: a danger for as long as it is up, and the guard keeps your keys from walking you
 -- over it.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

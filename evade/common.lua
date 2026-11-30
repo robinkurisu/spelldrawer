@@ -1,7 +1,7 @@
 -- Shared state of the dodge: the Tuning sliders as read this frame, what this frame found (the
 -- areas, your run, your modifiers), the grid's size, and small helpers both sides use.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

@@ -1,7 +1,7 @@
 -- Debug Mode: the measurements and history it logs (cast probe, what enemies did lately,
 -- where a shot or dive really landed against where it was drawn).
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local SPELLS = require("spelldrawer_spells")
 local P = require("detect.predict")
 

@@ -1,7 +1,7 @@
 -- Groups: one per cast, holding what is known of it (its particles, owner, warning,
 -- landing). Drawing and Evade read them from S.list.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local P = require("detect.predict")
 
 local CFG = U.CFG

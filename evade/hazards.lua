@@ -11,7 +11,7 @@
 --   Cover: COVER for each enemy hero within SIGHT who sees the spot
 --   Momentum: units gained along `lean`, the way you were going
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

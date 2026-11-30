@@ -8,7 +8,7 @@
 -- shortcut: which of the three cast readings reads true for a given spell isn't measured; Debug
 -- Mode logs the one that held a parry
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local S = U.state

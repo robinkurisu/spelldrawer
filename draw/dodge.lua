@@ -1,7 +1,7 @@
 -- Evade Path, a debug view: every cell the dodge's search looked at, the path it chose, the safe
 -- spot, and what it decided (walk, dash, parry or nothing) with the times.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 
 local S = U.state
 local fmt = U.fmt

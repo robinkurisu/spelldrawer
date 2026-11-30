@@ -13,7 +13,7 @@
 --   wall.lua      "wall": a line of hands laid across your way
 --   common.lua    where a spell is cast from and aimed at, the stand-in caster, distances
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local SPELLS = require("spelldrawer_spells")
 local ui = require("spelldrawer_menu").ui
 

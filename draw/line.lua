@@ -2,7 +2,7 @@
 -- unit in its way (Unit Collision), and the area it may end in; and an aura dash's lane on the
 -- floor.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

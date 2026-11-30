@@ -4,7 +4,7 @@
 -- your hero's escape spell is cast at a clear spot; failing that, with Counterspell, it parries the
 -- hit. If nothing works it sends nothing (mode "none"): an input that can't save you is wasted.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

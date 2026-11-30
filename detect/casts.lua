@@ -2,7 +2,7 @@
 -- on you. Thrown, lobbed and wall casts get a group of their own; targeted ones start on
 -- their caster.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local P = require("detect.predict")
 local debug_log = require("detect.debuglog")
 

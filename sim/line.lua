@@ -2,7 +2,7 @@
 -- at chest height. A wind-up or held charge first, then the shot flies, swept each frame so a fast
 -- shot can't skip past you; a lane that ends in an area hits there too.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 
 local CFG = U.CFG
 local S = U.state

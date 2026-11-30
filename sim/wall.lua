@@ -1,7 +1,7 @@
 -- A simulated "wall" spell: a line of hands laid across your way from its caster, you on it up to
 -- its width off its middle. It takes you if you are still on it as its hands pop, WALL_TIME on.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 
 local S = U.state
 local sqrt = math.sqrt

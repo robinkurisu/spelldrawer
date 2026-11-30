@@ -1,0 +1,71 @@
+-- U.CFG: units and sizes, timings, the trace mask, and every menu setting's default (DEFAULTS).
+
+local U = require("util.base")
+
+U.CFG = {
+  UNITS_PER_M = 39.37,
+  HEAD = 70,
+  BODY_Z = 36, -- a hero tracked as a projectile is followed this far above his feet
+  HERO_KEEP = 6, -- m from enemy heroes a dodge prefers to end, out of melee range (0: off). Hero Distance's slider until 2026-11-17
+  SCAN_EVERY = 0.25,
+  CLEAR_DELAY = 0.5,
+  TAIL_GRACE = 0.15, -- seconds a delayed effect's drawn tail keeps going past the moment it fires:
+                     -- the scan only sees a modifier every 0.25 s, so a tail cut exactly at the
+                     -- effect's duration can end up to that long early
+  MERGE_DIST = 250, -- units; a warning this close to a projectile's predicted landing is that projectile's
+  MAX_CP = 24,
+  VEL_SAMPLE = 0.05, -- seconds between projectile position samples used to measure its velocity
+  ARC_DT = 0.02, -- seconds between points of a predicted arc, so a path's length is its flight time
+  GRAVITY_FALLBACK = 800,
+  WALK_FRAMES = 24, -- frames the walk over every entity on the map is spread over (1: all at once)
+  WALK_QUIET = 50,  -- looks in a row with nothing on it before a class is passed over by the walk
+  WALK_PROBE = 20,  -- every this many rounds the walk looks at the passed-over classes too
+  UNITS_KEEP = 0.25, --seconds the list of units on the map is kept; one that spawns is seen that late
+  AB_KEEP = 1, --seconds a hero's ability, once looked up, is kept before it is searched for again
+  TRACE = { with = 0x1C1003, exclude = 0, as = 0, object_set = 7, group = 4 },
+  DEFAULTS = {
+    sp_enable = true,
+    sp_boxes = false,
+    sp_points = false,
+    sp_labels = false,
+    sp_land = false,
+    sp_arc = false,
+    sp_debug = false,
+    sp_size = 4,
+    sp_dist = 60,        -- a 20 m area still fits; the scan's +20 m sees a 89 m/s projectile ~0.7 s out
+    sp_dodge = true,
+    sp_melee = { "Heroes", "Guardians" }, -- Auto Parry: whose melee is parried (a hero's heavy melee by his clips, a guardian's by its sound)
+    -- Input Control: what a dodge does with your own spells (evade.lua's own_spells), each
+    -- 0 None, 1 Only Dangerous (spells of danger 4 and over), 2 Everything
+    sp_block = 1,   -- Block Presses: a spell key pressed during a dodge is swallowed
+    sp_melee_cast = true, -- Release Spells for Melee: a heavy melee's parry goes through your cast
+    sp_release = 1, -- Release Spells: a held spell key is let go, and a parry, dash or escape spell goes through your cast
+    sp_dispel = { "Dispel Magic", "Divine Barrier" }, -- Debuff Removal: those pressed by themselves against the debuffs on you (dispel.lua)
+    sp_guard = { "Lines" }, -- Block Entering: area shapes your keys may not walk you into
+    sp_fog = false,      -- Visible Only: no spell from a caster never in sight during it
+    sp_fov = 360,       -- Dodge Arc: degrees around where you look a caster must be in (360: all)
+    sp_collide = false,  -- Unit Collision: a shot's lane ends at the first unit it would stop on
+    sp_turrets = { "Guardians", "Walkers", "Patron" }, -- Avoid Turrets: enemy turrets dodges keep out of
+    -- Evade Weights, 0 to 1: how much each counts when a dodge picks between ways out (evade.lua's
+    -- spot_score; 0: off). Retreat and Cover as the user set them (2026-11-17, after test runs);
+    -- tune them from Debug Mode's "retreat / team / cover" figures on each dodge
+    sp_retreat = 0.3,    -- Retreat: ending back toward your base. Counts more at low health and outnumbered
+    sp_team = 0.3,       -- Team: ending near an ally hero or your walker. Kept low: an ally may be as badly placed as you
+    sp_cover = 0.5,      -- Cover: ending out of enemy heroes' sight
+    sp_momentum = 0.3,   -- Momentum: ending the way you were running
+    sp_escape_mode = 0,  -- Tuning, Escape Spells: 0 Undodgeable (no walk or dash out), 1 Activation Time
+    sp_escape_time = 0.5, -- Activation Time: a hit this many seconds off or sooner gets the escape spell first
+    sp_dodge_debug = false,
+    sp_sim = false,
+    sp_sim_gap = 1.5,
+    sp_sim_cd = false,   -- Simulator: a simulated block puts Counterspell down for its cooldown
+    sp_react = 0.15,     -- Tuning: seconds from deciding to the move taking hold
+    sp_margin = 1.0,     -- Tuning: meters kept from an area's edge
+    -- In a match the parry was up 0.14-0.24 s after its tap (18 parries, 2026-11-13): at 0.25 s 4
+    -- of 9 blocked and 4 lost by 0.02-0.06 s. Its 0.8 s window leaves 0.35 s for a hit that comes
+    -- late
+    sp_parry_lead = 0.4,  -- Tuning: seconds before the hit the parry (Counterspell or Auto Parry) is tapped
+    sp_dodge_gap = 0.25, -- Tuning: seconds after a dodge ends before Evade starts another
+    sp_replan = 0.15,    -- Tuning: seconds between Evade's searches for the way out while you dodge
+  },
+}

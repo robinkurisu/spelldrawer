@@ -5,7 +5,7 @@ if callback then return end -- Umbrella runs every .lua in this folder: this one
 -- the game. Run it from the repo root: lua spelldrawer_harness.lua
 package.path = "./?.lua;" .. package.path
 local files = { "spelldrawer.lua",
-                "spelldrawer_menu.lua", "spelldrawer_spells.lua", "spelldrawer_util.lua",
+                "spelldrawer_menu.lua", "spelldrawer_spells.lua",
                 "detect/handlers.lua", "detect/scan.lua", "detect/modifiers.lua", "detect/track.lua",
                 "detect/particles.lua", "detect/clips.lua", "detect/bullets.lua", "detect/casts.lua",
                 "detect/groups.lua", "detect/caster.lua", "detect/predict.lua", "detect/debuglog.lua",
@@ -15,7 +15,8 @@ local files = { "spelldrawer.lua",
                 "evade/common.lua", "evade/zones.lua", "evade/hero.lua", "evade/keys.lua", "evade/casting.lua", "evade/spellkeys.lua", "evade/hazards.lua", "evade/search.lua",
                 "evade/parry.lua", "evade/escape.lua", "evade/guard.lua", "evade/debuglog.lua", "evade/plan.lua", "evade/steer.lua", "evade/handlers.lua",
                 "dispel/debuffs.lua", "dispel/rules.lua", "dispel/scan.lua", "dispel/press.lua", "dispel/handlers.lua",
-                "sim/common.lua", "sim/line.lua", "sim/arc.lua", "sim/hero.lua", "sim/target.lua", "sim/wall.lua", "sim/handlers.lua" }
+                "sim/common.lua", "sim/line.lua", "sim/arc.lua", "sim/hero.lua", "sim/target.lua", "sim/wall.lua", "sim/handlers.lua",
+                "util/base.lua", "util/config.lua", "util/items.lua", "util/state.lua", "util/access.lua", "util/text.lua", "util/world.lua", "util/abilities.lua", "util/units.lua", "util/all.lua" }
 local ok = true
 for _, f in ipairs(files) do
   local fn, err = loadfile(f)
@@ -85,7 +86,7 @@ HERO_LIB = {
   get_hero_id = function(p) return p._hero_id end, -- a fixture hero carries its m_HeroID here
 }
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 U.CFG.HERO_KEEP = 0 -- no room kept from enemy heroes, but where a test sets it: the casters here stand where they like
 local SPELLS = require("spelldrawer_spells")
 local X = require("detect.handlers")
@@ -7100,7 +7101,7 @@ do
   stamina = 0
   p = later(0.03)
   assert(p.mode ~= "spell" and p.why:find("flies in", 1, true), "evade spell: cast at a hit due before it flies: " .. tostring(p.why))
-  local card = require("spelldrawer_util").EVADE_SPELLS[1]
+  local card = require("util.all").EVADE_SPELLS[1]
   card.ui = { Get = function(_, name) return name ~= "Sanguine Retreat" end }
   assert(later(1.0).mode ~= "spell", "evade spell: cast with it unticked in the Escape Spells card")
   card.ui = nil

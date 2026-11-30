@@ -15,7 +15,7 @@
 -- shortcut: its facing isn't read (no eye angles on an NPC), so a swing at a trooper beside you is
 -- parried too
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

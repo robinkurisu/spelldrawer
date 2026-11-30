@@ -2,7 +2,7 @@
 --
 -- Entry point: loads the modules and wires the game callbacks.
 --   spelldrawer_spells.lua  spell registry (add new spells here)
---   spelldrawer_util.lua    config, shared state, safe-access helpers
+--   util/                   config, shared state, safe-access helpers (util/all.lua)
 --   spelldrawer_menu.lua    menu controls
 --   detect/                 detection, particle tracking, landing prediction (detect/handlers.lua)
 --   draw/                   world-space drawing (draw/handlers.lua)
@@ -13,7 +13,16 @@
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
 local VERSION = "1.5.5"
 local MODULES = { 
-  "spelldrawer_util", 
+  "util.base",
+  "util.config",
+  "util.items",
+  "util.state",
+  "util.access",
+  "util.text",
+  "util.world",
+  "util.abilities",
+  "util.units",
+  "util.all",
   "spelldrawer_spells", 
   "spelldrawer_menu", 
   "detect.common",
@@ -72,7 +81,7 @@ local MODULES = {
 -- require caches modules; without this a script reload would keep the old code and menu handles
 for _, name in ipairs(MODULES) do package.loaded[name] = nil end
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local SPELLS = require("spelldrawer_spells")
 local menu = require("spelldrawer_menu")
 local detect = require("detect.handlers")

@@ -7,7 +7,7 @@
 -- keys are held for it: press holds for this tick, so it is called every tick, and every other
 -- movement key is let go, yours included. A plan that can't escape sends nothing.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local S = U.state

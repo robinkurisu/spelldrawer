@@ -1,7 +1,7 @@
 -- "arc" spells: a lob's or leap's glowing path, cut where it bursts on a hero in its way, and the
 -- landing marker where it comes down, timed by its fuse or its flight.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

@@ -1,7 +1,7 @@
 -- Landing prediction: where a projectile, dash or dive goes from its position, velocity or its
 -- caster's aim. Pure geometry over wall traces; the other detect modules decide what to predict.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 
 local CFG = U.CFG
 local try = U.try

@@ -1,7 +1,7 @@
 -- Your hero as the dodge reads it: the camera's yaw, your stats and walking speed, what holds you
 -- (stunned or rooted), whether you are in the air; and a notice when an escape item goes bad.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 
 local CFG = U.CFG
 local S = U.state

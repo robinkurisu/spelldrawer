@@ -1,7 +1,7 @@
 -- The periodic scan: rebuilds the groups from the heroes, the entities that carry a spell
 -- (found by a walk over the map, a share per frame) and the particle events.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 local P = require("detect.predict")
 

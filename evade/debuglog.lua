@@ -2,7 +2,7 @@
 -- weighed in), each loss of health with what got through, how a dash or escape spell went, and how
 -- a dodge went against its first plan.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

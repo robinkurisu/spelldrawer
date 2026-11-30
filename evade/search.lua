@@ -2,7 +2,7 @@
 -- with its floor traced (steps walked up, ledges and walls not), for the nearest cell out of every
 -- area, and the path there.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 
 local CFG = U.CFG
 local S = U.state

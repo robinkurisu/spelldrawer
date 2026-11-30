@@ -1,7 +1,7 @@
 -- The particle and modifier callbacks: a spell's particle opens an event the next scan
 -- reads; a dash, charge or targeted tell starts its cast at once.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local SPELLS = require("spelldrawer_spells")
 local P = require("detect.predict")
 local debug_log = require("detect.debuglog")

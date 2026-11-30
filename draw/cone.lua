@@ -1,7 +1,7 @@
 -- "cone" spells: a fan on the ground in front of the hero, turning with his aim while he winds up,
 -- with a wave rolling out to its reach as it hits.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

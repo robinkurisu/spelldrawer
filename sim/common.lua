@@ -2,7 +2,7 @@
 -- drawing code reads, and the distances that score it.
 -- shortcut: casters stand on your floor and spells pass through walls; trace them to make it exact
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 
 local CFG = U.CFG
 local S = U.state

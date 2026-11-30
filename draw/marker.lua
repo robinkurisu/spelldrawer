@@ -1,7 +1,7 @@
 -- The landing marker: the ring where a spell lands, a countdown filling it until it goes off; and
 -- the shockwave some roll out from there.
 
-local U = require("spelldrawer_util")
+local U = require("util.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG
