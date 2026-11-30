@@ -36,7 +36,7 @@ jobs:
         run: |
           curl --fail --ssl-reqd -T release/evade.lua --user "$FTP_USER:$FTP_PASS" "ftp://$FTP_HOST/$FTP_DIR/evade.lua"
           curl --fail --ssl-reqd -T release/version.txt --user "$FTP_USER:$FTP_PASS" "ftp://$FTP_HOST/$FTP_DIR/version.txt"
-      # a GitHub release per version: its CHANGELOG lines (spelldrawer_menu.lua), the commits since the last release, evade.lua attached
+      # a GitHub release per version: its CHANGELOG lines (menu/changelog.lua), the commits since the last release, evade.lua attached
       - name: github release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,7 +47,7 @@ jobs:
           prev=$(git describe --tags --abbrev=0 2>/dev/null || git log -2 --format=%H -- release/evade.lua | sed -n 2p)
           {
             echo "## Changes"
-            sed -n "/{ \"$v\", {/,/} },/p" spelldrawer_menu.lua | sed -n 's/^ *"\(.*\)",$/- \1/p'
+            sed -n "/{ \"$v\", {/,/} },/p" menu/changelog.lua | sed -n 's/^ *"\(.*\)",$/- \1/p'
             echo; echo "## Commits"
             git log --format='- %h %s' ${prev:+$prev..}HEAD
           } > notes.md

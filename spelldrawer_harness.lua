@@ -5,7 +5,8 @@ if callback then return end -- Umbrella runs every .lua in this folder: this one
 -- the game. Run it from the repo root: lua spelldrawer_harness.lua
 package.path = "./?.lua;" .. package.path
 local files = { "spelldrawer.lua",
-                "spelldrawer_menu.lua", "spelldrawer_spells.lua",
+                "menu/controls.lua", "menu/changelog.lua", "menu/panel.lua",
+                "spelldrawer_spells.lua",
                 "detect/handlers.lua", "detect/scan.lua", "detect/modifiers.lua", "detect/track.lua",
                 "detect/particles.lua", "detect/clips.lua", "detect/bullets.lua", "detect/casts.lua",
                 "detect/groups.lua", "detect/caster.lua", "detect/predict.lua", "detect/debuglog.lua",
@@ -50,7 +51,7 @@ ui.sp_block = { v = 2, Get = function(self) return self.v end }
 ui.sp_release = { v = 0, Get = ui.sp_block.Get }
 ui.sp_melee_cast = { v = false, Get = ui.sp_block.Get } -- Release Spells for Melee, off for the tests
 Enum = { FontCreate = { FONTFLAG_ANTIALIAS = 16 } }
-package.loaded["spelldrawer_menu"] = { ui = ui }
+package.loaded["menu.controls"] = { ui = ui }
 
 local draws = 0
 Vector = function(x, y, z) return { x = x, y = y, z = z } end
@@ -95,7 +96,7 @@ local S = U.state
 
 -- the changelog popup's line split: at spaces, never past the width unless one word is longer
 do
-  local wrap = dofile("spelldrawer_menu.lua").wrap
+  local wrap = dofile("menu/panel.lua").wrap
   local w = wrap("Lobs followed in flight are timed to their landing", 20)
   assert(#w == 3 and w[1] == "Lobs followed in" and w[3] == "their landing", "wrap: " .. table.concat(w, "|"))
   for _, l in ipairs(w) do assert(#l <= 20, "wrap: line past the width: " .. l) end

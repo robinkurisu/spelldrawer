@@ -2,7 +2,7 @@
 -- landing marker where it comes down, timed by its fuse or its flight.
 
 local U = require("utils.all")
-local ui = require("spelldrawer_menu").ui
+local ui = require("menu.controls").ui
 
 local CFG = U.CFG
 local S = U.state

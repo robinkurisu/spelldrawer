@@ -2,7 +2,7 @@
 -- (found by a walk over the map, a share per frame) and the particle events.
 
 local U = require("utils.all")
-local ui = require("spelldrawer_menu").ui
+local ui = require("menu.controls").ui
 local P = require("detect.predict")
 
 local CFG = U.CFG

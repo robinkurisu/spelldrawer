@@ -3,7 +3,7 @@
 -- Sets the two tracks, ME and ALLY, each with its own wait, for press.lua.
 
 local U = require("utils.all")
-local ui = require("spelldrawer_menu").ui
+local ui = require("menu.controls").ui
 
 local CFG = U.CFG
 local S = U.state

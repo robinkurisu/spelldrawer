@@ -2,7 +2,7 @@
 -- with a wave rolling out to its reach as it hits.
 
 local U = require("utils.all")
-local ui = require("spelldrawer_menu").ui
+local ui = require("menu.controls").ui
 
 local CFG = U.CFG
 local S = U.state

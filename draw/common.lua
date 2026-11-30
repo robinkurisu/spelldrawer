@@ -2,7 +2,7 @@
 -- and the danger areas handed to Evade.
 
 local U = require("utils.all")
-local ui = require("spelldrawer_menu").ui
+local ui = require("menu.controls").ui
 
 local S = U.state
 

@@ -8,7 +8,7 @@
 -- movement key is let go, yours included. A plan that can't escape sends nothing.
 
 local U = require("utils.all")
-local ui = require("spelldrawer_menu").ui
+local ui = require("menu.controls").ui
 
 local S = U.state
 local abs = math.abs

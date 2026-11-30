@@ -3,7 +3,7 @@
 -- the flight at `speed`. A target once picked stays picked.
 
 local U = require("utils.all")
-local ui = require("spelldrawer_menu").ui
+local ui = require("menu.controls").ui
 
 local CFG = U.CFG
 local S = U.state

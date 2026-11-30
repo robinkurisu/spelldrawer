@@ -176,7 +176,7 @@ function U.ability_value(owner, spell, prop, default_m)
   end
 
   local out = v or default_m * U.CFG.UNITS_PER_M * k
-  local menu = package.loaded["spelldrawer_menu"]
+  local menu = package.loaded["menu.controls"]
   local h = owner and U.handle(owner)
   local debug = h and menu and menu.ui.sp_debug and menu.ui.sp_debug:Get()
   if debug and not (U.state.me and HERO_LIB

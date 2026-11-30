@@ -15,7 +15,7 @@
 
 local U = require("utils.all")
 local SPELLS = require("spelldrawer_spells")
-local ui = require("spelldrawer_menu").ui
+local ui = require("menu.controls").ui
 
 local S = U.state
 local sqrt = math.sqrt

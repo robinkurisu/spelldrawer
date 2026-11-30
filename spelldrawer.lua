@@ -3,7 +3,7 @@
 -- Entry point: loads the modules and wires the game callbacks.
 --   spelldrawer_spells.lua  spell registry (add new spells here)
 --   utils/                  config, shared state, safe-access helpers (utils/all.lua)
---   spelldrawer_menu.lua    menu controls
+--   menu/                   menu controls and the Changelog panel (menu/controls.lua)
 --   detect/                 detection, particle tracking, landing prediction (detect/handlers.lua)
 --   draw/                   world-space drawing (draw/handlers.lua)
 --   evade/                  the dodge: its plan and its keys (evade/handlers.lua)
@@ -24,7 +24,9 @@ local MODULES = {
   "utils.units",
   "utils.all",
   "spelldrawer_spells", 
-  "spelldrawer_menu", 
+  "menu.controls",
+  "menu.changelog",
+  "menu.panel",
   "detect.common",
   "detect.predict",
   "detect.caster",
@@ -83,7 +85,8 @@ for _, name in ipairs(MODULES) do package.loaded[name] = nil end
 
 local U = require("utils.all")
 local SPELLS = require("spelldrawer_spells")
-local menu = require("spelldrawer_menu")
+local menu = require("menu.controls")
+local panel = require("menu.panel")
 local detect = require("detect.handlers")
 local draw = require("draw.handlers")
 local evade = require("evade.handlers")
@@ -162,7 +165,7 @@ end)
 
 callback.on_draw:set(function()
   S.zones = {} -- the drawing below fills it again; the dodge plans on it next frame
-  draw.report(pcall(menu.draw_changelog)) -- before the returns: the menu is open outside a match too
+  draw.report(pcall(panel.draw_changelog)) -- before the returns: the menu is open outside a match too
   if not ui.sp_enable:Get() or not HERO_LIB then return end
   local lp = S.me
   if not valid(lp) then return end
