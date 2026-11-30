@@ -6,7 +6,7 @@ if callback then return end -- Umbrella runs every .lua in this folder: this one
 package.path = "./?.lua;" .. package.path
 local files = { "spelldrawer.lua",
                 "spelldrawer_menu.lua", "spelldrawer_spells.lua", "spelldrawer_util.lua", 
-                "spelldrawer_sim.lua", "spelldrawer_dispel.lua",
+                "spelldrawer_sim.lua",
                 "detect/handlers.lua", "detect/scan.lua", "detect/modifiers.lua", "detect/track.lua",
                 "detect/particles.lua", "detect/clips.lua", "detect/bullets.lua", "detect/casts.lua",
                 "detect/groups.lua", "detect/caster.lua", "detect/predict.lua", "detect/debuglog.lua",
@@ -14,7 +14,8 @@ local files = { "spelldrawer.lua",
                 "draw/common.lua", "draw/shapes.lua", "draw/marker.lua", "draw/line.lua", "draw/arc.lua", "draw/aura.lua",
                 "draw/cone.lua", "draw/wall.lua", "draw/target.lua", "draw/dodge.lua", "draw/handlers.lua",
                 "evade/common.lua", "evade/zones.lua", "evade/hero.lua", "evade/keys.lua", "evade/casting.lua", "evade/spellkeys.lua", "evade/hazards.lua", "evade/search.lua",
-                "evade/parry.lua", "evade/escape.lua", "evade/guard.lua", "evade/debuglog.lua", "evade/plan.lua", "evade/steer.lua", "evade/handlers.lua" }
+                "evade/parry.lua", "evade/escape.lua", "evade/guard.lua", "evade/debuglog.lua", "evade/plan.lua", "evade/steer.lua", "evade/handlers.lua",
+                "dispel/debuffs.lua", "dispel/rules.lua", "dispel/scan.lua", "dispel/press.lua", "dispel/handlers.lua" }
 local ok = true
 for _, f in ipairs(files) do
   local fn, err = loadfile(f)
@@ -8344,7 +8345,7 @@ end)()
 
 -- Dispel Magic: which modifiers are debuffs, the stack rule, and when it is pressed
 ;(function() -- the semicolon: else it reads as a call of the block above
-  local DP = require("spelldrawer_dispel")
+  local DP = require("dispel.handlers")
   local function lvl(name) local r = DP.find(name) return r and r[2] end
   assert(lvl("upgrade_target_stun/modifier_citadel_delayed_stun") == 3, "dispel: Knockdown's mark isn't level 3")
   assert(lvl("ability_werewolf_netshot/bonusdebuff") == 1 and lvl("ability_werewolf_netshot/debuff") == 3, "dispel: a modifier took another's row")
@@ -8404,7 +8405,7 @@ print("OK: auto update compares versions number by number")
 -- regression tests for audit fixes 1, 2, 3 and 5
 ;(function()
   local E = require("evade.handlers")
-  local DP = require("spelldrawer_dispel")
+  local DP = require("dispel.handlers")
   local was_me, was_lib, was_trace, was_all, was_by_class = S.me, HERO_LIB, trace.line, entity_list.get_all, entity_list.by_class_name
   local was_rel, was_fog, was_dispel = ui.sp_release.v, switch_off.sp_fog, ui.sp_dispel
 

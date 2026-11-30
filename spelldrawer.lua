@@ -8,7 +8,7 @@
 --   draw/                   world-space drawing (draw/handlers.lua)
 --   evade/                  the dodge: its plan and its keys (evade/handlers.lua)
 --   spelldrawer_sim.lua     spell simulator: casts registry spells at you to test the dodge
---   spelldrawer_dispel.lua  Dispel Magic: the debuffs it removes, and when it is pressed
+--   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
 local VERSION = "1.5.5"
@@ -56,7 +56,11 @@ local MODULES = {
   "evade.steer",
   "evade.handlers",
   "spelldrawer_sim",
-  "spelldrawer_dispel" 
+  "dispel.debuffs",
+  "dispel.rules",
+  "dispel.scan",
+  "dispel.press",
+  "dispel.handlers",
 }
 
 -- require caches modules; without this a script reload would keep the old code and menu handles
@@ -69,7 +73,7 @@ local detect = require("detect.handlers")
 local draw = require("draw.handlers")
 local evade = require("evade.handlers")
 local sim = require("spelldrawer_sim")
-local dispel = require("spelldrawer_dispel")
+local dispel = require("dispel.handlers")
 
 menu.build(SPELLS)
 
