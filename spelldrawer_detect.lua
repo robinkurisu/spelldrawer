@@ -2117,7 +2117,7 @@ function X.lay_echoes()
           path[i + 1] = Vector(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + z + (b.z - a.z) * f)
         end
         local leaves = e.t + s.echo
-        local g = add_shot(s, e.pawn, path[#path], path, leaves + len / s.speed)
+        local g = add_shot(s, e.pawn, path[#path], path, leaves + len / s.speed, nil, S.rt + (leaves - S.now))
         g.fires_at = leaves
         if ui.sp_debug:Get() then
           log("%s: its echo laid, %.1f m, leaves in %.2f s", s.name, len / CFG.UNITS_PER_M, leaves - S.now)

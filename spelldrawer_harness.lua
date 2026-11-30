@@ -5343,18 +5343,21 @@ entry("shiv_slice_and_dice", function(spell)
     for _, l in ipairs(lanes()) do if l.delay and l.delay > 0.2 then echo = l end end
   end
   -- to where he was as it was laid, 0.3 s in: the dash's 480 u, less 0.1 s of walking back
-  assert(echo and math.abs(echo.x - 1200) < 1 and math.abs(echo.bx - 1650) < 1 and echo.speed == 2400,
-    "slice and dice: no echo along the dash's path")
+  assert(echo and math.abs(echo.x - 1200) < 1 and math.abs(echo.bx - 1650) < 1 and echo.speed == 2400
+    and math.abs(echo.px - 1200) < 1, "slice and dice: no echo along the dash's path")
   while S.now < dashed + 0.75 do step(w2) end
   X.track_particle({ name = DASH, entity = shiv2, index = 7082 })
+  local moved_echo = false
   for _ = 1, 30 do -- past when an echo of it would be laid, from his walk
     pos2[1] = pos2[1] - 300 / 60
     S.zones = {}
     step(w2)
     for _, l in ipairs(lanes()) do
       assert(l.bx > l.x, "slice and dice: the echo particle drawn as a dash the way he walks")
+      if l.px and l.px > 1350 then moved_echo = true end
     end
   end
+  assert(moved_echo, "slice and dice: echo front never moved along its lane once it left")
 
   -- a new map: the clock starts over, and his dash late in the last one holds off no echo on this one
   local function dash_echo(w, index) -- a dash from 1200; the echo laid from it, or nil
@@ -7488,6 +7491,23 @@ E.update()
 cmd = mkcmd(0)
 E.steer(cmd)
 assert(S.dodge == p and cmd.taps == 1 and cmd.tapped == 4398046511104, "release: not parried mid-dash")
+-- mid-dash Counterspell when the danger clears before the parry fires: plan clears, no phantom parry
+S.dodge, S.parry, S.now = nil, nil, S.now + 5
+stab.at, stab.urgent = nil, true
+p = plan({ stab })
+cmd = mkcmd(0)
+E.steer(cmd)
+cmd = mkcmd(cmd.down)
+E.steer(cmd)
+assert(p.mode == "dash" and cmd.taps == 1, "release: no dash for phantom parry test")
+stab.at, stab.urgent = S.now + 0.08, nil
+E.update()
+assert(S.dodge == p and p.mode == "counterspell", "release: mid-dash did not switch to counterspell")
+S.zones = {}
+E.update()
+cmd = mkcmd(0)
+E.steer(cmd)
+assert(S.dodge == nil and not cmd.taps, "release: mid-dash counterspell parried after the danger cleared")
 
 -- and in the simulator: a 6 m blast on a 0.9 s fuse, out of reach of walking and dashing, parried
 local SIM = require("spelldrawer_sim")

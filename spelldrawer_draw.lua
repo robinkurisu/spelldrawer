@@ -271,6 +271,8 @@ local function draw_box(rec, w, color, body, cap, spell)
     local p = live or a
     if rec.rt0 and spell.speed then
       local u = math.min(1, (S.rt - rec.rt0) * spell.speed / len3)
+      -- a shot with `fires_at` (Slice and Dice's echo) waits at `a` until it leaves, then advances
+      if rec.fires_at then u = math.max(0, u) end
       p = Vector(a.x + dx * u, a.y + dy * u, a.z + dz * u)
     end
     -- a shot still winding up leaves `delay` from now, from the caster; a dash still being charged

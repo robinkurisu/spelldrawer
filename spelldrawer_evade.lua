@@ -1235,6 +1235,7 @@ function E.update()
     local cs = hot and t and not p.parried and not made and counterspell(o, t)
     if cs then
       p.mode, p.counterspell, p.t, p.at = "counterspell", cs, t, S.now
+      p.dashed, p.dash_until, p.goal, p.path = nil, nil, nil, nil
       if ui.sp_debug:Get() then U.log("dodge: counterspell mid-dash, hits in %s", secs(t)) end
     end
     return
