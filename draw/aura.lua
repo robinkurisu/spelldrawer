@@ -1,7 +1,7 @@
 -- "aura" spells: a self buff, drawn as a pulsing double ring round the hero while its modifier is
 -- on; for a dash (`dash_range`), with the rest of its lane on the floor.
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

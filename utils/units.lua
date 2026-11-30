@@ -1,7 +1,7 @@
 -- The units on the map, asked for by class once in a while: heroes, turrets and troopers, each with
 -- its side; and of them, those that would stop a shot (Unit Collision).
 
-local U = require("util.base")
+local U = require("utils.base")
 
 -- The unit classes and what each is taken for. Asked by exact name: picking any class with
 -- "Trooper" in it took the minimap's marker for a trooper.

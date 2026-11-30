@@ -1,4 +1,4 @@
--- The shared table every util file adds to (U, returned by util/all.lua), and what everything logs
+-- The shared table every utils file adds to (U, returned by utils/all.lua), and what everything logs
 -- and times with. The util files call each other through U, so one replaced on it (as the harness
 -- does) is the one they all use.
 

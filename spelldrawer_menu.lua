@@ -1,6 +1,6 @@
 -- Spell Drawer | menu. build() creates the controls; ui holds them by id.
 
-local U = require("util.all")
+local U = require("utils.all")
 
 local CFG = U.CFG
 local M = { ui = {} }

@@ -2,7 +2,7 @@
 -- item ready that can be cast on someone else (Divine Barrier), your allies in reach and sight.
 -- Sets the two tracks, ME and ALLY, each with its own wait, for press.lua.
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

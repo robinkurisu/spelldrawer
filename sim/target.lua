@@ -1,7 +1,7 @@
 -- A simulated "target" spell: cast at you from inside its range, aimed straight at you. It lands
 -- `hit_delay` later plus its flight, wherever you go, unless parried.
 
-local U = require("util.all")
+local U = require("utils.all")
 
 local S = U.state
 local sqrt = math.sqrt

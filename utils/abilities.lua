@@ -1,7 +1,7 @@
 -- Heroes' abilities and their values: an ability found by name (and kept a moment), a property of
 -- it as the game scales it for him, an Expansion item's range bonus, and a line spell's reach.
 
-local U = require("util.base")
+local U = require("utils.base")
 
 -- Greater Expansion (+30% range and effect radius on all its holder's abilities and items) and
 -- Mystic Expansion (+20% on the one ability it is imbued in), greatest first.

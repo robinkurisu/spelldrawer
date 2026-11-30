@@ -1,7 +1,7 @@
 -- Drawing tools: world points onto the screen, and the lines, rings, fans and text drawn through
 -- them. Every drawer goes through these.
 
-local U = require("util.all")
+local U = require("utils.all")
 
 local CFG = U.CFG
 local S = U.state

@@ -1,7 +1,7 @@
 -- Animation clips and sounds: an enemy's cast delay never reaches the client, so his clips
 -- and sounds are often the earliest tell (throws, melee, item aims, guardians).
 
-local U = require("util.all")
+local U = require("utils.all")
 local SPELLS = require("spelldrawer_spells")
 local debug_log = require("detect.debuglog")
 

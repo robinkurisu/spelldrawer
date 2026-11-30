@@ -1,6 +1,6 @@
 -- U.state: the runtime state every module shares, and tick, which keeps its clock.
 
-local U = require("util.base")
+local U = require("utils.base")
 
 U.state = { -- mutable runtime state shared by every module:
   now = 0, -- this frame's game time

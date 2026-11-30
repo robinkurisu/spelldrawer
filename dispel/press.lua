@@ -2,7 +2,7 @@
 -- reaction time, the item is pressed; at an ally it is aimed at him silently and the cast confirmed
 -- with left clicks. Never through a stun or sleep, and never on a command Evade just used.
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

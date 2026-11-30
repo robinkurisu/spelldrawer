@@ -2,7 +2,7 @@
 -- dash in one of the 8 key directions; your hero's escape spell cast at a clear spot (planned here,
 -- and pressed here too, aimed silently).
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

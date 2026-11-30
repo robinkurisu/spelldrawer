@@ -2,7 +2,7 @@
 -- enough that you are in it, and an aura dash at you (Leaping Slash): she winds up, dashes at where
 -- she aimed, and slashes a ring where she stops.
 
-local U = require("util.all")
+local U = require("utils.all")
 
 local S = U.state
 local sqrt = math.sqrt

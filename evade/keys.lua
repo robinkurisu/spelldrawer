@@ -1,7 +1,7 @@
 -- Your keys as the dodge reads and sends them: the input bits, the keys a command holds, the Input
 -- Control menu, and Debug Mode's names for each key you press.
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

@@ -1,7 +1,7 @@
 -- Spells fired as bullets: the game gives the exact start and direction as one fires, so
 -- its lane is laid at once and needs no tracking.
 
-local U = require("util.all")
+local U = require("utils.all")
 local SPELLS = require("spelldrawer_spells")
 local P = require("detect.predict")
 local debug_log = require("detect.debuglog")

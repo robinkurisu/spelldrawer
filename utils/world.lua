@@ -2,7 +2,7 @@
 -- from you, where a hero aims, whether a caster is in front of you, and a spot further along a
 -- path.
 
-local U = require("util.base")
+local U = require("utils.base")
 
 local sqrt = math.sqrt
 

@@ -1,7 +1,7 @@
 -- Shared state and helpers for the drawing modules: the spell being drawn, the two Draw switches,
 -- and the danger areas handed to Evade.
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local S = U.state

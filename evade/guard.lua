@@ -3,7 +3,7 @@
 -- that lead in within GUARD_LOOK of walking are let go; of a diagonal, the half that stays out is
 -- kept, so you slide along the edge; any other way is yours.
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local S = U.state

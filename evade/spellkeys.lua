@@ -7,7 +7,7 @@
 -- annoys. A wind-up already under way isn't ended by either, and a heavy melee's parry isn't
 -- covered
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local S = U.state

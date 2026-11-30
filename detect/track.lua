@@ -1,7 +1,7 @@
 -- Every frame, after the modifier poll: follows each group's projectile (or dashing hero)
 -- and updates its predicted landing, lane and timing from its measured motion.
 
-local U = require("util.all")
+local U = require("utils.all")
 local P = require("detect.predict")
 local debug_log = require("detect.debuglog")
 

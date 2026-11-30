@@ -1,7 +1,7 @@
 -- The per-frame modifier poll: catches a dash or leap the moment its modifier comes on a
 -- hero, and keeps charges, which have no modifier, alive.
 
-local U = require("util.all")
+local U = require("utils.all")
 local P = require("detect.predict")
 
 local S = U.state

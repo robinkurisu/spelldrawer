@@ -1,6 +1,6 @@
 -- Small text helpers: a particle's short name for the log, and comparing version numbers.
 
-local U = require("util.base")
+local U = require("utils.base")
 
 -- a particle's name without its folder and extension, its last 34 characters at most
 function U.short_name(s)

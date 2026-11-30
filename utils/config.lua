@@ -1,6 +1,6 @@
 -- U.CFG: units and sizes, timings, the trace mask, and every menu setting's default (DEFAULTS).
 
-local U = require("util.base")
+local U = require("utils.base")
 
 U.CFG = {
   UNITS_PER_M = 39.37,

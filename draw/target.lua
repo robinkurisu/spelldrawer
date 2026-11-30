@@ -2,7 +2,7 @@
 -- caster to you and a ring closing in on you, timed to the hit: `hit_delay` after the tell, plus
 -- the flight at `speed`. A target once picked stays picked.
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

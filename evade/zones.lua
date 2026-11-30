@@ -2,7 +2,7 @@
 -- leave and the spells cast at you, less those you walked into yourself with Block Entering off;
 -- each area's danger level, and when it hits you.
 
-local U = require("util.all")
+local U = require("utils.all")
 local ui = require("spelldrawer_menu").ui
 
 local CFG = U.CFG

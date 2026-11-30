@@ -2,7 +2,7 @@
 -- (Seismic Impact, Chimera Mk1): he rises, hovers aiming at you, then dives along his aim, nothing
 -- marked while he hovers.
 
-local U = require("util.all")
+local U = require("utils.all")
 
 local CFG = U.CFG
 local S = U.state

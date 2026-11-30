@@ -1,7 +1,7 @@
 -- The escape spells and items the dodge casts (U.EVADE_SPELLS), Counterspell, and the items that
 -- remove debuffs (U.DISPEL_ITEMS): data the menu pictures and evade/ and dispel/ press.
 
-local U = require("util.base")
+local U = require("utils.base")
 
 -- A hero's own spell that flies you to a spot you aim at, untargetable on the way. `key` is in the
 -- ability's name; `range` m, `cast` s from the plan to the flight, `dur` s of flight. One with

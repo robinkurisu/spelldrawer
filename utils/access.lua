@@ -1,7 +1,7 @@
 -- Safe reads of game objects: a method or field that errors or is missing gives nil instead of
 -- stopping the frame. Also an entity's handle, whether it is valid, and the modifiers it wears.
 
-local U = require("util.base")
+local U = require("utils.base")
 
 U.OWNER_FIELDS = { "m_hOwnerEntity", "m_hOwner", "m_hCaster", "m_hAbilityOwner", "m_hOwnerPawn", "m_nOwner" } -- where an entity names its owner
 U.SLOTS = { -- a hero's four ability slots

@@ -1,8 +1,8 @@
 -- Shared config, runtime state and safe-access helpers, as one table: what every module requires
--- (`local U = require("util.all")`). Each file below adds its part to the table util/base.lua
+-- (`local U = require("utils.all")`). Each file below adds its part to the table utils/base.lua
 -- makes.
 --
--- util/
+-- utils/
 --   all.lua        this file: loads the parts and returns the table
 --   base.lua       the table itself; SCRIPT, fmt, log, the Profile clock
 --   config.lua     U.CFG: units, timings, sizes, menu defaults
@@ -14,14 +14,14 @@
 --   abilities.lua  find_ability, ability_number, expansion, ability_value, line_range
 --   units.lua      the units on the map and their sides: units, blockers
 
-local U = require("util.base")
-require("util.config")
-require("util.items")
-require("util.state")
-require("util.access")
-require("util.text")
-require("util.world")
-require("util.abilities")
-require("util.units")
+local U = require("utils.base")
+require("utils.config")
+require("utils.items")
+require("utils.state")
+require("utils.access")
+require("utils.text")
+require("utils.world")
+require("utils.abilities")
+require("utils.units")
 
 return U

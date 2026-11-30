@@ -1,7 +1,7 @@
 -- Which spell something is, and who cast it: particle, class and ability matching, a
 -- particle's owner, and the hero playing a spell's hero when nothing says.
 
-local U = require("util.all")
+local U = require("utils.all")
 local SPELLS = require("spelldrawer_spells")
 
 local S = U.state
