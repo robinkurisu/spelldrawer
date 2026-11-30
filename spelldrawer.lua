@@ -4,7 +4,7 @@
 --   spelldrawer_spells.lua  spell registry (add new spells here)
 --   spelldrawer_util.lua    config, shared state, safe-access helpers
 --   spelldrawer_menu.lua    menu controls
---   spelldrawer_detect.lua  detection, particle tracking, landing prediction
+--   detect/                 detection, particle tracking, landing prediction (detect/handlers.lua)
 --   spelldrawer_draw.lua    world-space drawing
 --   spelldrawer_evade.lua   dodge: safe-spot search and the plan (walk, dash, escape spell or parry)
 --   spelldrawer_steer.lua   dodge: the plan's inputs, your own keys during it (evade.lua loads it)
@@ -17,7 +17,19 @@ local MODULES = {
   "spelldrawer_util", 
   "spelldrawer_spells", 
   "spelldrawer_menu", 
-  "spelldrawer_detect", 
+  "detect.common",
+  "detect.predict",
+  "detect.caster",
+  "detect.groups",
+  "detect.debuglog",
+  "detect.track",
+  "detect.modifiers",
+  "detect.casts",
+  "detect.scan",
+  "detect.particles",
+  "detect.bullets",
+  "detect.clips",
+  "detect.handlers",
   "spelldrawer_draw",                 
   "spelldrawer_evade",
   "spelldrawer_steer",
@@ -31,7 +43,7 @@ for _, name in ipairs(MODULES) do package.loaded[name] = nil end
 local U = require("spelldrawer_util")
 local SPELLS = require("spelldrawer_spells")
 local menu = require("spelldrawer_menu")
-local detect = require("spelldrawer_detect")
+local detect = require("detect.handlers")
 local draw = require("spelldrawer_draw")
 local evade = require("spelldrawer_evade")
 local sim = require("spelldrawer_sim")

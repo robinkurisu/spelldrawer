@@ -1,12 +1,16 @@
 if callback then return end -- Umbrella runs every .lua in this folder: this one is run by hand
--- headless harness: loads all ten files, then drives the real detect and draw code with fake
+-- headless harness: loads every file, then drives the real detect and draw code with fake
 -- heroes, projectiles and particles built from the game's own vdata numbers, so cones, auras,
 -- dives, dashes, lobs, bullets and the Debug Mode measurements can be checked without launching
 -- the game. Run it from the repo root: lua spelldrawer_harness.lua
 package.path = "./?.lua;" .. package.path
-local files = { "spelldrawer.lua", "spelldrawer_detect.lua", "spelldrawer_draw.lua",
+local files = { "spelldrawer.lua", "spelldrawer_draw.lua",
                 "spelldrawer_menu.lua", "spelldrawer_spells.lua", "spelldrawer_util.lua", "spelldrawer_evade.lua",
-                "spelldrawer_steer.lua", "spelldrawer_sim.lua", "spelldrawer_dispel.lua" }
+                "spelldrawer_steer.lua", "spelldrawer_sim.lua", "spelldrawer_dispel.lua",
+                "detect/handlers.lua", "detect/scan.lua", "detect/modifiers.lua", "detect/track.lua",
+                "detect/particles.lua", "detect/clips.lua", "detect/bullets.lua", "detect/casts.lua",
+                "detect/groups.lua", "detect/caster.lua", "detect/predict.lua", "detect/debuglog.lua",
+                "detect/common.lua" }
 local ok = true
 for _, f in ipairs(files) do
   local fn, err = loadfile(f)
@@ -79,7 +83,7 @@ HERO_LIB = {
 local U = require("spelldrawer_util")
 U.CFG.HERO_KEEP = 0 -- no room kept from enemy heroes, but where a test sets it: the casters here stand where they like
 local SPELLS = require("spelldrawer_spells")
-local X = require("spelldrawer_detect")
+local X = require("detect.handlers")
 local D = require("spelldrawer_draw")
 local S = U.state
 
