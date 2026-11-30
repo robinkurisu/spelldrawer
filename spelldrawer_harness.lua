@@ -7709,9 +7709,9 @@ assert(p.mode == "walk" and from(p.goal, ex, ey) < calm - 5,
   ("aggressive dodge: ends %.1f m from the enemy hero, %.1f m not held"):format(from(p.goal, ex, ey), calm))
 assert(from(p.goal, ex, ey) >= 2.5, ("aggressive dodge: ends %.1f m from the enemy hero, on top of him"):format(from(p.goal, ex, ey)))
 -- and a dash out goes his way too
-local dd = hplan(118, 0.45, foes()).dash
+local dd = hplan(118, 0.5, foes()).dash
 ui.sp_aggro.down = false
-local dc = hplan(118, 0.45, foes()).dash
+local dc = hplan(118, 0.5, foes()).dash
 assert(dd and dc and from(dd, ex, ey) < from(dc, ex, ey) - 3,
   ("aggressive dodge: the dash ends %.1f m from the enemy hero, %.1f m not held"):format(from(dd, ex, ey), from(dc, ex, ey)))
 -- Out of sight: an enemy hero 20 m out the usual way sees every spot but those 2 m or more the other
@@ -7726,7 +7726,7 @@ do
   local spy = function() return { unit(-3000 + ux * 20 * UPM, uy * 20 * UPM, "C_CitadelPlayerPawn") } end
   p = hplan(120, 2, spy())
   assert(p.mode == "walk" and behind(p.goal), "out of sight: the walk ended in an enemy hero's sight")
-  p = hplan(118, 0.45, spy()) -- and the dash: of its 8 ways, one ending out of his sight
+  p = hplan(118, 0.5, spy()) -- and the dash: of its 8 ways, one ending out of his sight
   assert(p.mode == "dash" and behind(p.dash), "out of sight: the dash ended in an enemy hero's sight")
   -- Cover against Team: an ally hero 12 m out the usual way too, in his sight. The walk ends 6 m
   -- nearer the ally in the open, for 6 m of cover and some 6 m of Retreat: cover. With Cover and
@@ -7756,7 +7756,7 @@ end
 -- way, its full length
 do
   local real_line = trace.line
-  local d0 = hplan(118, 0.45).dash
+  local d0 = hplan(118, 0.5).dash
   local len0 = from(d0, -3000, 0)
   local vx, vy = (d0.x + 3000) / (len0 * UPM), d0.y / (len0 * UPM)
   for _, cut in ipairs({ 0.3, 0.8 }) do
@@ -7766,7 +7766,7 @@ do
       if l > 100 and (dx * vx + dy * vy) / l > 0.9 then return { fraction = cut } end -- a dash's trace that way
       return real_line(a, b)
     end
-    p = hplan(118, 0.45)
+    p = hplan(118, 0.5)
     assert(p.mode == "dash" and from(p.dash, d0.x, d0.y) > 1 and math.abs(from(p.dash, -3000, 0) - len0) < 0.01,
       ("dash: a wall %d%% along it, dashed %.1f m at it"):format(cut * 100, p.dash and from(p.dash, -3000, 0) or -1))
   end
@@ -7790,12 +7790,12 @@ do
     assert(p.mode == "walk" and from(p.goal, ax, ay) < alone - 5,
       ("toward your walker: the walk ends %.1f m from your %s, %.1f m without it"):format(from(p.goal, ax, ay), class, alone))
   end
-  local da = hplan(118, 0.45, { friend("C_NPC_Boss_Tier2") }).dash
+  local da = hplan(118, 0.5, { friend("C_NPC_Boss_Tier2") }).dash
   -- a 5 m dash at it 10 m off ends 5 m from it; any of the other 7 ends 7.4 m or more
   assert(da and from(da, ax, ay) < 5.5, ("toward your walker: the dash ends %.1f m from it"):format(da and from(da, ax, ay) or -1))
-  -- A dash out with under 0.05 s to spare isn't the weights' to pick. A blast centred 30 units toward
+  -- A dash out with under 0.12 s to spare isn't the weights' to pick. A blast centred 30 units toward
   -- the walker: the dash at it is out in 0.39 s, the ones across in 0.35 s, those away sooner. Hit in
-  -- 0.50 s, the weights take the one at the walker; in 0.42 s (0.03 s to spare), one with time to spare
+  -- 0.55 s, the weights take the one at the walker; in 0.48 s (0.09 s to spare), one with time to spare
   local function shifted(t)
     entity_list.get_all = function() return { friend("C_NPC_Boss_Tier2") } end
     nt = nt + 1
@@ -7804,11 +7804,11 @@ do
     E.update()
     return S.dodge
   end
-  p = shifted(0.50)
+  p = shifted(0.55)
   assert(p.mode == "dash" and from(p.dash, ax, ay) < 5.5, "dash slack: with time to spare, the dash didn't go toward your walker")
-  p = shifted(0.42)
-  assert(p.mode == "dash" and from(p.dash, ax, ay) > 6 and p.dash.time <= 0.42 - 0.05,
-    ("dash slack: took a dash out in %.2f s for a hit in 0.42 s, for its place"):format(p.dash and p.dash.time or -1))
+  p = shifted(0.48)
+  assert(p.mode == "dash" and from(p.dash, ax, ay) > 6 and p.dash.time <= 0.48 - 0.12,
+    ("dash slack: took a dash out in %.2f s for a hit in 0.48 s, for its place"):format(p.dash and p.dash.time or -1))
   -- your guardian there too, as the way back (Retreat). Not one 5 m off (you are at it), nor one
   -- ahead of you, further from your Patron than you are: then the Patron, 100 m behind, is the way back
   p = hplan(200, 2, { friend("C_NPC_TrooperBoss") })
