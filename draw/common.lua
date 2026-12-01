@@ -24,6 +24,15 @@ local function paths()
   return state.sim or ui.sp_arc:Get()
 end
 
+-- whether `spell` is ticked in the list its row `key` is in (menu/controls' LISTS); nil when it has
+-- no such row or it doesn't read
+local function tick(spell, key)
+  local ok, on = pcall(function() return spell[key]:Get(spell.name) end)
+  if ok and type(on) == "boolean" then
+    return on
+  end
+end
+
 -- A danger area as drawn, for the dodge: "circle" (x, y, z, radius r), "lane" (centre line from x,
 -- y, z to bx, by, bz, half-width r) or "cone" (from x, y, z, reach r, aim yaw, half angle half).
 -- When it hits, where known: `at`, the S.now it goes off, or for a lane the shot's position now
@@ -31,12 +40,18 @@ end
 -- a danger for as long as it is drawn, and `urgent` when that can be any moment now. A circle with
 -- `grow` (units/s) is a wave rolling out from its centre, at its edge at `at`. Each carries its
 -- spell's `danger` level, 1 to 5 (spells.lua), for escape spells kept for the worst.
+-- Its spell's ticks in the Spells tab's other lists, read here once an area: `items` and `escape`
+-- false when unticked in Items' or Escapes', `marked` the Dangerous list's and `deadly` the
+-- Deadliest list's (nil: unread).
 local function zone(z)
   local spell = state.drawing
   z.danger = spell and spell.danger or 1
   z.low_danger = spell and spell.low_danger
   z.cc = spell and spell.cc -- crowd control, for Unstoppable
   z.name = spell and spell.name -- for Debug Mode's lines: which spell a plan answers, or hit you
+  z.items, z.escape, z.marked = tick(spell, "ui_items"), tick(spell, "ui_escape"),
+    tick(spell, "ui_danger")
+  z.deadly = tick(spell, "ui_deadly")
   table.insert(S.zones, z)
 end
 

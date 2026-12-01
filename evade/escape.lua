@@ -20,7 +20,8 @@ local secs = require("evade.common").secs
 local fraction = require("evade.common").fraction
 local inside = require("evade.zones").inside
 local danger = require("evade.zones").danger
-local level = require("evade.zones").level
+local answers = require("evade.zones").answers
+local use_floor = require("evade.common").use_floor
 local time_left = require("evade.zones").time_left
 local camera_yaw = require("evade.hero").camera_yaw
 local stat = require("evade.hero").stat
@@ -270,22 +271,22 @@ local function spell_unready(sp, ab)
   return ("%s not ready (%s, found as %s)"):format(sp.name, readings, found_as)
 end
 
--- Why an escape spell is kept for worse: one with a `danger` floor goes only against spells of that
--- level or worse (an area you stand in, or `targeted`, a spell cast at you), and one with `cc`
--- (Unstoppable) only against spells that stun, sleep, root, silence or disarm. nil when it may go.
+-- Why an escape spell is kept for worse: it goes only against spells ticked in its list (Items for
+-- an item, Escapes for your hero's own),
+-- of its Use On danger floor or worse (an area you stand in, or `targeted`, a spell cast at you),
+-- and one with `cc` (Unstoppable) only against spells that stun, sleep, root, silence or disarm.
+-- nil when it may go.
 local function kept_for_worse(sp, o, targeted)
-  if not sp.danger then
+  local floor = use_floor(sp)
+  if answers(o, targeted, sp.item and "items" or "escape", floor, sp.cc) then
     return nil
   end
 
-  for _, zn in ipairs(targeted and frame.targets or frame.zones) do
-    local here = targeted or inside(zn, o.x, o.y, o.z)
-    if level(zn) >= sp.danger and (not sp.cc or zn.cc) and here then
-      return nil
-    end
+  if not floor and not sp.cc then
+    return ("%s kept: unticked in the %s list"):format(sp.name, sp.item and "Items" or "Escapes")
   end
 
-  return ("%s kept for danger %d+ %sspells"):format(sp.name, sp.danger,
+  return ("%s kept for %s%sspells"):format(sp.name, floor and ("danger %d+ "):format(floor) or "",
     sp.cc and "crowd control " or "")
 end
 

@@ -95,6 +95,7 @@ callback.on_frame:set(function()
   U.tick(global_vars.curtime())
   local lp = entity_list.local_pawn()
   S.me = (valid(lp) and try(lp, "is_alive") == true) and lp or nil
+  timed("menu", menu.filter, lp) -- the Spells tab: only the heroes and escapes in this match
   if ui.sp_enable:Get() and S.me and HERO_LIB then
     local ok, err = timed("scan", detect.scan)
     if not ok then log("scan error: %s", err) end

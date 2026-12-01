@@ -142,31 +142,76 @@ local function filters_card(tab)
   reset_button(grp, "Reset Filters", keys, "filters", "Reset all filter settings.")
 end
 
+-- The rows the Editing dropdown and the match decide on (refresh, filter): each row of the Spells
+-- card's lists, with its list and hero id, and each escape's row and Use On dropdown, by the ability
+-- that is it
+local list_rows = {} -- { w = widget, list = index in LISTS, hero = hero id (nil: the Items row) }
+local escape_rows = {} -- { key = ability name, rows = { widgets } }
+local enemies = nil -- hero id -> true for the enemy heroes in a real match; nil: list every hero
+local shown = {} -- widget -> what it was last set to show
+
+local function show(w, on)
+  if shown[w] ~= on then
+    shown[w] = on
+    pcall(w.Visible, w, on)
+  end
+end
+
+-- the Spells card's rows: those of the list Editing picks, and of those, in a real match, only the
+-- enemy heroes in it (filter). Rows, not cards: a card hidden once the menu was up stayed in view
+-- in game (2026-11-30)
+local function refresh()
+  local ok, at = pcall(function() return ui.sp_list:Get() end)
+  at = ok and tonumber(at) or 0
+  for _, r in ipairs(list_rows) do
+    show(r.w, r.list == at + 1 and (not r.hero or not enemies or enemies[r.hero] == true))
+  end
+end
+
 -- one pictured list of `spells` (each with a name and image): click an icon to toggle it; each
--- icon names its spell unless `tips` says more. `how` ("Icon" or "Image") sets its `picture`.
--- Sets each spell's s.ui
-local function spell_row(grp, name, spells, tips, how, picture)
+-- icon names its spell unless `tips` says more, and starts ticked unless `on(s)` says no. `how`
+-- ("Icon" or "Image") sets its `picture`. Sets each spell's s[key] (s.ui with no key)
+local function spell_row(grp, name, spells, tips, how, picture, key, on)
   local icons = {}
   tips = tips or {}
   for i, s in ipairs(spells) do
-    icons[i] = { s.name, s.image, true }
+    icons[i] = { s.name, s.image, not on or on(s) }
     tips[s.name] = tips[s.name] or s.name
   end
 
   local select = grp:MultiSelect(name, icons, true)
   if how then pcall(select[how], select, picture) end
   pcall(select.UpdateToolTips, select, tips)
-  for _, s in ipairs(spells) do s.ui = select end
+  for _, s in ipairs(spells) do s[key or "ui"] = select end
+  return select
 end
 
--- The Spells tab: one open list per hero, named and pictured, its ability icons in view. On top,
--- the enemy items Evade answers (`item` entries), whoever bought them
-local function spells_card(grp, spells)
+-- The Spells card's lists of enemy spells, shown one at a time by the Editing dropdown. `key`:
+-- where each spell keeps its row (the dodge reads s.ui, draw/common the others into each area);
+-- `on`, its tick before you change it; `tip`, its icon's tooltip. One card holds them all, so the
+-- rows of all but Dodge's carry the list in their names (shown without it): two rows of one name
+-- in a card would share a saved setting. Dodge's keep theirs, as their ticks are saved under them
+local LISTS = {
+  { label = "Dodge", key = "ui", suffix = "" },
+  { label = "Items", key = "ui_items", suffix = " (Items)" },
+  { label = "Escapes", key = "ui_escape", suffix = " (Escapes)" },
+  { label = "Dangerous", key = "ui_danger", suffix = " (Dangerous)",
+    on = function(s) return (s.danger or 1) >= 4 end, -- evade/zones' DANGEROUS
+    tip = function(s) return ("%s: danger %d of 5 unless you change it"):format(s.name, s.danger or 1) end },
+  { label = "Deadliest", key = "ui_deadly", suffix = " (Deadliest)",
+    on = function(s) return (s.danger or 1) >= 5 end, -- evade/zones' DEADLY
+    tip = function(s) return ("%s: danger %d of 5 unless you change it"):format(s.name, s.danger or 1) end },
+}
+
+-- One list (LISTS[i]): one open row per hero, named and pictured, its ability icons in view. On
+-- top, the enemy items Evade answers (`item` entries), whoever bought them
+local function spells_card(grp, spells, i)
+  local list = LISTS[i]
   local heroes, order, items = {}, {}, {}
   for _, s in ipairs(spells) do
     local h = heroes[s.hero]
     if not h and not s.item then
-      h = { image = s.hero_image or "", spells = {} }
+      h = { image = s.hero_image or "", id = s.hero_id, spells = {} }
       heroes[s.hero], order[#order + 1] = h, s.hero
     end
 
@@ -174,25 +219,62 @@ local function spells_card(grp, spells)
     row[#row + 1] = s
   end
 
+  local function add(name, row, how, picture, hero)
+    local tips = {}
+    for _, s in ipairs(list.tip and row or {}) do tips[s.name] = list.tip(s) end
+    local w = spell_row(grp, name .. list.suffix, row, tips, how, picture, list.key, list.on)
+    if list.suffix ~= "" then pcall(w.ForceLocalization, w, name) end
+    table.insert(list_rows, { w = w, list = i, hero = hero })
+  end
+
   table.sort(order)
-  spell_row(grp, "Items", items, nil, "Icon", "\u{f290}") -- shopping bag
+  add("Items", items, "Icon", "\u{f290}") -- shopping bag
   for _, name in ipairs(order) do
     local h = heroes[name]
-    spell_row(grp, name, h.spells, nil, h.image ~= "" and "Image", h.image)
+    add(name, h.spells, h.image ~= "" and "Image", h.image, h.id or -1) -- no id: never an enemy's
   end
 end
 
--- an escape spell's tooltip: when it is cast, its danger floor, and a warning on those aimed
--- silently (all but the ones that block where you stand)
+-- the Editing dropdown, on top of the Spells card: which list its hero icons are
+local function editing(grp)
+  local labels = {}
+  for i, list in ipairs(LISTS) do labels[i] = list.label end
+  ui.sp_list = grp:Combo("Editing", labels, CFG.DEFAULTS.sp_list)
+  pcall(ui.sp_list.Icon, ui.sp_list, "\u{f0ca}") -- list
+  ui.sp_list:ToolTip("Which list the hero icons below are. Click an icon to tick or untick it.\n"
+    .. "Dodge: spells walked or dashed out of. Unticked, they are not drawn either.\n"
+    .. "Items: spells Counterspell and your escape items may be used on.\n"
+    .. "Escapes: spells your hero's own escape spells may be used on.\n"
+    .. "Dangerous: spells that count as dangerous, for Dodge Only Dangerous, Only Dangerous\n"
+    .. "and Use On. Hover an icon for its danger out of the box.\n"
+    .. "Deadliest: the worst spells, for Use On's Deadliest. They count as dangerous too.")
+end
+
+-- an escape spell's tooltip: when it is cast, and a warning on those aimed silently (all but the
+-- ones that block where you stand)
 local function escape_tip(e)
   return e.name .. ": cast when no walk or dash gets out in time"
-    .. (e.danger and "\nOnly used on the most dangerous spells." or "")
     .. (e.block and "" or "\nWarning: uses silent aim.")
+end
+
+-- Use On, under each escape: the danger it is kept for (evade/common's use_floor), by default the
+-- `danger` it comes with. `list`: the Spells tab's list that picks its spells
+local USE_ON = { "Any Spell", "Dangerous", "Deadliest" }
+local function use_on(grp, s, list)
+  local combo = grp:Combo(s.name, USE_ON, s.danger == 5 and 2 or s.danger and 1 or 0)
+  pcall(combo.Image, combo, s.image)
+  combo:ToolTip(("What %s is kept for.\n"
+    .. "Any Spell: every spell ticked in the %s list.\n"
+    .. "Dangerous: only those also ticked in the Dangerous list.\n"
+    .. "Deadliest: only those also ticked in the Deadliest list.%s"):format(s.name, list,
+    s.cc and "\nOnly ever on spells that stun, root, silence or disarm." or ""))
+  s.use_ui = combo
+  return combo
 end
 
 -- Escape Spells, beside the hero lists: your own hero's escape spells (U.EVADE_SPELLS), one list
 -- per hero as on the left, under one Items list of the items you escape with and Counterspell.
--- Unticked, Evade never casts it
+-- Unticked, Evade never casts it. Each has its Use On dropdown under it
 local function escape_card(tab)
   local grp = tab:Create("Escape Spells", Enum.GroupSide.Right)
   local own = { U.COUNTERSPELL }
@@ -205,6 +287,10 @@ local function escape_card(tab)
   end
 
   spell_row(grp, "Items", own, tips, "Icon", "\u{f290}") -- shopping bag
+  for _, s in ipairs(own) do
+    local combo = use_on(grp, s, "Items")
+    table.insert(escape_rows, { key = s.key or "upgrade_counterspell", rows = { combo } })
+  end
 
   -- then the heroes by name, as on the left (a copy is sorted: the table's order is the order
   -- tried)
@@ -219,6 +305,63 @@ local function escape_card(tab)
     pcall(select.Image, select, s.hero_image)
     pcall(select.UpdateToolTips, select, { [s.name] = escape_tip(s) })
     s.ui = select
+    table.insert(escape_rows, { key = s.key, rows = { select, use_on(grp, s, "Escapes") } })
+  end
+end
+
+local FILTER_FRAMES = 64 -- frames between looks at the match and what you own: about a second
+local match_was -- the match id last looked at, for its log line
+local filter_frames = 0
+
+-- The enemy heroes in a real match (one with a match id: the sandbox, a lobby and the menus have
+-- none, game_rules.match_id 0), by the last scan's heroes; nil outside one, or with none read yet
+local function match_enemies(S)
+  local okm, id = pcall(function() return game_rules.match_id() end)
+  id = okm and tonumber(id) or 0
+  if id ~= match_was then
+    match_was = id
+    U.log("menu: match id %s, %s", tostring(id), id ~= 0 and "only its enemy heroes listed" or "every hero listed")
+  end
+
+  if id == 0 or not S.me then
+    return nil
+  end
+
+  local found, any = {}, false
+  for _, p in ipairs(S.pawns or {}) do
+    local okt, same = pcall(HERO_LIB.is_same_team, S.me, p)
+    local oki, hid = pcall(HERO_LIB.get_hero_id, p)
+    hid = oki and tonumber(hid)
+    if okt and same == false and hid and hid > 0 then
+      found[hid], any = true, true
+    end
+  end
+
+  return any and found or nil
+end
+
+-- Once a frame, from the entry file, with your pawn `lp` (dead or alive). In a real match the
+-- Spells card lists only the enemy heroes in it; elsewhere every hero. In a match the Escape Spells
+-- card lists only the escapes you own; outside one, all of them. While you are dead both are left
+-- as they were. No reload: a hero who joins or swaps, or an item you buy, shows within a second
+local function filter(lp)
+  filter_frames = filter_frames + 1
+  if filter_frames % FILTER_FRAMES ~= 1 then
+    return
+  end
+
+  local S = U.state
+  local in_match = U.valid(lp)
+  if in_match and not S.me then
+    return
+  end
+
+  enemies = match_enemies(S)
+  refresh()
+
+  for _, e in ipairs(escape_rows) do
+    local owned = not in_match or U.find_ability(S.me, e.key) ~= nil
+    for _, w in ipairs(e.rows) do show(w, owned) end
   end
 end
 
@@ -372,8 +515,8 @@ local function debug_cards()
 end
 
 -- Runs from the entry file so the menu is created at a known point, not on require. Tabs line up,
--- and cards stack, in the order they are made: the Evade tab first (General on top), the hero list
--- in its own Spells tab second, as it grows, then Debug last
+-- and cards stack, in the order they are made: the Evade tab first (General on top), the hero lists
+-- in their own Spells tab second, as they grow, then Debug last
 local function build(spells)
   local grp_gen = Menu.Create(U.SCRIPT, "", "Evade", "Evade", "General")
   local tab_main = grp_gen:Parent()
@@ -384,7 +527,9 @@ local function build(spells)
   general_card(grp_gen)
   input_card(tab_main)
   filters_card(tab_main)
-  spells_card(grp_spells, spells)
+  editing(grp_spells)
+  for i in ipairs(LISTS) do spells_card(grp_spells, spells, i) end
+  pcall(ui.sp_list.SetCallback, ui.sp_list, refresh, true)
   escape_card(grp_spells:Parent())
   weights_card(tab_main)
   tuning_card(tab_main)
@@ -394,4 +539,5 @@ end
 return {
   ui = ui,
   build = build,
+  filter = filter,
 }

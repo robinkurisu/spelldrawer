@@ -26,6 +26,8 @@ local tuning = require("evade.common").tuning
 local frame = require("evade.common").frame
 local ticked = require("evade.common").ticked
 local secs = require("evade.common").secs
+local use_floor = require("evade.common").use_floor
+local answers = require("evade.zones").answers
 local PARRY_KEY = require("evade.keys").PARRY_KEY
 local SPELL_KEYS = require("evade.keys").SPELL_KEYS
 local PARRY_CONFLICT = require("evade.keys").PARRY_CONFLICT
@@ -111,10 +113,11 @@ local function log_counter()
   end
 end
 
--- A Counterspell plan, with the item off cooldown and a hit time `t` to aim at; else nil and why
--- not. Tried until the hit itself, not held to the parry's own lag: a parry that blocks nothing
--- costs the parry's ~1 s cooldown, not Counterspell's.
-local function counterspell(_, t)
+-- A Counterspell plan from `o`, with the item off cooldown and a hit time `t` to aim at; else nil
+-- and why not. `targeted`: against a spell cast at you, not an area you stand in. Tried until the
+-- hit itself, not held to the parry's own lag: a parry that blocks nothing costs the parry's ~1 s
+-- cooldown, not Counterspell's.
+local function counterspell(o, t, targeted)
   local item = U.find_ability(S.me, "upgrade_counterspell")
   if not item then
     return nil, "no Counterspell"
@@ -124,6 +127,13 @@ local function counterspell(_, t)
   local ok, on = pcall(function() return U.COUNTERSPELL.ui:Get(U.COUNTERSPELL.name) end)
   if ok and on == false then
     return nil, "Counterspell off"
+  end
+
+  -- the Items list in the Spells tab, and its Use On dropdown
+  local floor = use_floor(U.COUNTERSPELL)
+  if not answers(o, targeted, "items", floor) then
+    return nil, floor and ("Counterspell kept for danger %d+ spells"):format(floor)
+      or "Counterspell kept: unticked in the Items list"
   end
 
   if counter_down(item) then

@@ -34,6 +34,7 @@ U.CFG = {
     sp_size = 4,
     sp_dist = 60,        -- a 20 m area still fits; the scan's +20 m sees a 89 m/s projectile ~0.7 s out
     sp_dodge = true,
+    sp_list = 0,         -- Spells card, Editing: the list its hero icons are (0 Dodge, 1 Items, 2 Escapes, 3 Dangerous, 4 Deadliest)
     sp_melee = { "Heroes", "Guardians" }, -- Auto Parry: whose melee is parried (a hero's heavy melee by his clips, a guardian's by its sound)
     -- Input Control: what a dodge does with your own spells (evade.lua's own_spells), each
     -- 0 None, 1 Only Dangerous (spells of danger 4 and over), 2 Everything

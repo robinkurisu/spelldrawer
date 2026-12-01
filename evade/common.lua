@@ -47,6 +47,21 @@ local function tuned(k, default)
   return ok and tonumber(v) or default
 end
 
+-- the danger floor of each "Use On" choice under an escape in the Escape Spells card, by index:
+-- 0 Any Spell (none), 1 Dangerous, 2 Deadliest
+local USE_ON = { 4, 5 }
+
+-- The danger level escape `sp` (or Counterspell) is kept for: its Use On dropdown, else the
+-- `danger` it comes with (utils/items.lua); nil when it goes on anything
+local function use_floor(sp)
+  local ok, i = pcall(function() return sp.use_ui:Get() end)
+  if ok and tonumber(i) then
+    return USE_ON[tonumber(i)]
+  end
+
+  return sp.danger
+end
+
 -- seconds as text for Debug Mode's lines
 local function secs(t)
   return t and ("%.2f s"):format(t) or "no hit time"
@@ -69,6 +84,7 @@ return {
   frame = frame,
   ticked = ticked,
   tuned = tuned,
+  use_floor = use_floor,
   secs = secs,
   fraction = fraction,
 }

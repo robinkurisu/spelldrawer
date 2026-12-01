@@ -18,6 +18,7 @@ local ticked = require("evade.common").ticked
 
 local HEIGHT = 150 -- an area further than this above or below your feet is on another floor
 local DANGEROUS = 4 -- the danger level (spells.lua) from which a spell counts as dangerous
+local DEADLY = 5 -- the top danger level: Use On's Deadliest
 local LOW_HEALTH = 0.35 -- at or under this share of your health, the level below counts as dangerous too
 local SAME_SPOT = CFG.UNITS_PER_M -- an area's start within this of a cleared one's last frame is that one
 local CLEARED_KEEP = 0.5 -- seconds a cleared spot outlives its area: a frame it isn't drawn
@@ -127,14 +128,48 @@ local function walked_into(zn, o)
 end
 
 -- a spell's danger level as it counts now: while your health is low, its own `low_danger` level, or
--- one a level under DANGEROUS counts as dangerous
+-- one a level under DANGEROUS counts as dangerous. The Dangerous list (`marked`, draw/common) sets it
+-- first: ticked, DANGEROUS at least; unticked, under it, so only low health makes it dangerous. Then
+-- the Deadliest list (`deadly`): ticked, DEADLY, dangerous or not; unticked, under it (a spell
+-- deadly at low health out of the box, `low_danger` 5, still is then)
 local function level(zn)
-  local d = zn.danger or 1
-  if frame.low_health and zn.low_danger then
-    return zn.low_danger
+  local d, low = zn.danger or 1, zn.low_danger
+  if zn.marked == true then
+    d = math.max(d, DANGEROUS)
+    low = low and math.max(low, d)
+  elseif zn.marked == false then
+    d, low = math.min(d, DANGEROUS - 1), nil
+  end
+
+  if zn.deadly == true then
+    d, low = DEADLY, nil
+  elseif zn.deadly == false then
+    d = math.min(d, DEADLY - 1)
+  end
+
+  if frame.low_health and low then
+    return low
   end
 
   return d == DANGEROUS - 1 and frame.low_health and DANGEROUS or d
+end
+
+-- Whether an escape may answer the spells you face: an area you stand in (or, `targeted`, a spell
+-- cast at you) not unticked in its list (`list`: "items" or "escape", from the Spells tab), of
+-- danger `floor` or worse and, with `cc`, one that stuns, roots, silences or disarms. With no such
+-- area to judge by, only an escape kept for nothing may go, as before the lists.
+local function answers(o, targeted, list, floor, cc)
+  local seen = false
+  for _, zn in ipairs(targeted and frame.targets or frame.zones) do
+    if targeted or o and inside(zn, o.x, o.y, o.z) then
+      seen = true
+      if zn[list] ~= false and level(zn) >= (floor or 1) and (not cc or zn.cc) then
+        return true
+      end
+    end
+  end
+
+  return not seen and not floor and not cc
 end
 
 -- how an area stands against another when not both can be left: by its danger level, and of two at
@@ -326,6 +361,7 @@ return {
   inside = inside,
   danger = danger,
   level = level,
+  answers = answers,
   rank = rank,
   less = less,
   pick_zones = pick_zones,

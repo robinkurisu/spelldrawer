@@ -64,7 +64,7 @@ local LINGER_LEAD = 0.1
 local ESCAPES = {
   { mode = "dash", try = dash_out },
   { mode = "spell", try = blink_out },
-  { mode = "counterspell", try = counterspell },
+  { mode = "counterspell", try = function(o, t) return counterspell(o, t) end }, -- an area, not cast at you
   { mode = "spell", try = function(o, t, goal) return blink_out(o, t, goal, false, true) end },
 }
 
@@ -166,7 +166,7 @@ local function plan_block(o, t)
     return
   end
 
-  local cs, why = counterspell(o, t)
+  local cs, why = counterspell(o, t, true)
   local sp, why_sp
   if not cs then
     sp, why_sp = blink_out(o, t, nil, true)
@@ -588,7 +588,7 @@ local function update()
   -- it, an area you stand in is still left
   if tt and not (hot and t and t < tt) then
     local parrying = p and p.targeted and p.parried and S.now < p.parry_until
-    if not hot or parrying or counterspell(o, tt) or blink_out(o, tt, nil, true) then
+    if not hot or parrying or counterspell(o, tt, true) or blink_out(o, tt, nil, true) then
       return plan_block(o, tt)
     end
   end
