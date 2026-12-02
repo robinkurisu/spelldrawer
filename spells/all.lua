@@ -45,6 +45,7 @@
 --                          within `range`, for `wall_delay` s, until its own spots are seen
 --   dodge_off     true for a spell that starts unticked in the Spells card's Dodge list (Reset
 --                 Spells sets it back to that): not walked or dashed out of unless ticked
+--   items_off     the same for the Items list: no Counterspell or item spent on it unless ticked
 --   cc            true for a hit that stuns, sleeps, roots, silences or disarms, or grabs, lifts, pulls or
 --                 tethers you (Death Slam's grab): Unstoppable answers these,
 --                 within its `danger` floor (4)

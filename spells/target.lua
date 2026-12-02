@@ -394,6 +394,7 @@ return {
   {
     id = "item_decay",
     name = "Decay",
+    items_off = true, -- starts unticked in the Items list
     hero = "Items",
     item = true,
     image = "panorama/images/items/spirit/decay_psd.vtex_c", -- m_strShopIconLarge
@@ -444,6 +445,7 @@ return {
   {
     id = "item_slowing_hex",
     name = "Slowing Hex",
+    items_off = true, -- starts unticked in the Items list
     cc = true, -- it silences your movement abilities: Unstoppable answers it
     danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Items",
@@ -477,6 +479,7 @@ return {
   {
     id = "item_spirit_sap",
     name = "Spirit Sap",
+    items_off = true, -- starts unticked in the Items list
     hero = "Items",
     item = true,
     image = "panorama/images/items/spirit/spirit_sap_psd.vtex_c", -- m_strShopIconLarge
@@ -502,6 +505,7 @@ return {
   {
     id = "item_disarming_hex",
     name = "Disarming Hex",
+    items_off = true, -- starts unticked in the Items list
     cc = true, -- it disarms: Unstoppable answers it
     danger = 3, -- as Slowing Hex
     hero = "Items",

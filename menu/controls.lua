@@ -193,10 +193,11 @@ end
 -- in a card would share a saved setting. Dodge's keep theirs, as their ticks are saved under them
 local LISTS = {
   -- a spell cast at you (`target`) is never walked or dashed out of: unticked, not to mislead;
-  -- nor are those with `dodge_off`
+  -- nor are those with `dodge_off`; Items' starts unticked for those with `items_off`
   { label = "Dodge", key = "ui_dodge", suffix = "",
     on = function(s) return s.motion ~= "target" and not s.dodge_off end },
-  { label = "Items", key = "ui_items", suffix = " (Items)" },
+  { label = "Items", key = "ui_items", suffix = " (Items)",
+    on = function(s) return not s.items_off end },
   { label = "Escapes", key = "ui_escape", suffix = " (Escapes)" },
   { label = "Dangerous", key = "ui_danger", suffix = " (Dangerous)",
     on = function(s) return (s.danger or 1) >= 4 end }, -- evade/zones' DANGEROUS
