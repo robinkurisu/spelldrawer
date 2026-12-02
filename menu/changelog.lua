@@ -12,7 +12,6 @@ local CHANGELOG = {
     "Items and Escapes cards: each item, Counterspell and escape spell has one dropdown: Off turns it off, or keep it for Everything, Dangerous or Extreme spells.",
     "Tuning's Escape Spells (Undodgeable or Activation Time) is now Escape Mode, at the top of the Escapes card.",
     "A dash with under 0.12 s to spare is no longer picked over a faster one.",
-    "Itani Lo Sahn is danger 4 by default, and its mark danger 5.",
   } },
   { "1.5.5", {
     "A cleansed Static Charge or Binding Word no longer spends Counterspell, a recast mark after a dispel keeps its own timer, and any mark on you is parried even if its caster hides.",
