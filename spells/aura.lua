@@ -115,6 +115,7 @@ return {
   {
     id = "calico_return_to_shadows",
     name = "Return to Shadows",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dangerous at low health; escape spells with a `danger` floor answer it then
     hero = "Calico",
     image = "panorama/images/hud/abilities/nano/nano_shadow_pulse_psd.vtex_c",
@@ -139,6 +140,7 @@ return {
   {
     id = "dynamo_singularity",
     name = "Singularity",
+    dodge_off = true, -- starts unticked in the Dodge list
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
     danger = 5, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
     hero = "Dynamo",
@@ -167,6 +169,7 @@ return {
   {
     id = "frank_shocking_reanimation",
     name = "Shocking Reanimation",
+    dodge_off = true, -- starts unticked in the Dodge list
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
     danger = 5, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
     hero = "Victor",
@@ -215,6 +218,7 @@ return {
   {
     id = "infernus_concussive_combustion",
     name = "Concussive Combustion",
+    dodge_off = true, -- starts unticked in the Dodge list
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
     danger = 5, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
     hero = "Infernus",
@@ -355,6 +359,7 @@ return {
   {
     id = "silver_tail_whack",
     name = "Tail Whack",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dangerous at low health; escape spells with a `danger` floor answer it then
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
     hero = "Silver",

@@ -273,6 +273,7 @@ return {
   {
     id = "silver_go_for_the_throat",
     name = "Go For The Throat",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dangerous at low health; escape spells with a `danger` floor answer it then
     hero = "Silver",
     image = "panorama/images/hud/abilities/werewolf/werewolf_bite_psd.vtex_c", -- m_strAbilityImage
@@ -292,6 +293,7 @@ return {
   {
     id = "venator_gutshot",
     name = "Gutshot",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dangerous at low health; escape spells with a `danger` floor answer it then
     hero = "Venator",
     image = "panorama/images/hud/abilities/priest/priest_shotgun_psd.vtex_c", -- m_strAbilityImage

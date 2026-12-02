@@ -43,6 +43,8 @@
 --                          danger while it is up, never walked across. `wall_anim`: the caster's cast
 --                          clip lays it first, `wall_length` m across her aim where it meets the floor
 --                          within `range`, for `wall_delay` s, until its own spots are seen
+--   dodge_off     true for a spell that starts unticked in the Spells card's Dodge list (Reset
+--                 Spells sets it back to that): not walked or dashed out of unless ticked
 --   cc            true for a hit that stuns, sleeps, roots, silences or disarms, or grabs, lifts, pulls or
 --                 tethers you (Death Slam's grab): Unstoppable answers these,
 --                 within its `danger` floor (4)

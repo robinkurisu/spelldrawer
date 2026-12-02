@@ -138,6 +138,7 @@ return {
   {
     id = "apollo_sword_charge",
     name = "Flawless Advance",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Apollo",
     hero_image = "panorama/images/heroes/fencer_sm_psd.vtex_c",
@@ -321,6 +322,7 @@ return {
   {
     id = "calico_gloom_bombs",
     name = "Gloom Bombs",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dangerous at low health; escape spells with a `danger` floor answer it then
     hero = "Calico",
     hero_image = "panorama/images/heroes/nano_sm_psd.vtex_c",
@@ -544,6 +546,7 @@ return {
   {
     id = "ghost_malice",
     name = "Malice",
+    dodge_off = true, -- starts unticked in the Dodge list
     hero = "Lady Geist",
     image = "panorama/images/hud/abilities/spectre/geist_dagger_psd.vtex_c",
     ability = "ability_blood_shards",
@@ -694,6 +697,7 @@ return {
   {
     id = "paige_bookwyrm",
     name = "Bookwyrm",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dangerous at low health; escape spells with a `danger` floor answer it then
     hero = "Paige",
     hero_image = "panorama/images/heroes/bookworm_sm_psd.vtex_c",
@@ -785,6 +789,7 @@ return {
   {
     id = "pocket_barrage",
     name = "Barrage",
+    dodge_off = true, -- starts unticked in the Dodge list
     hero = "Pocket",
     hero_image = "panorama/images/heroes/synth_sm_psd.vtex_c",
     hero_id = 50,                                 -- hero_synth.m_HeroID
@@ -1020,6 +1025,7 @@ return {
   {
     id = "solomon_bishop_dash",
     name = "Bishop Dash",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 2, -- 1 (the default) to 5: 70 damage and a slow
     hero = "Solomon",
     hero_image = "panorama/images/heroes/chessmaster_sm_psd.vtex_c",
@@ -1076,6 +1082,7 @@ return {
   {
     id = "vindicta_crow_familiar",
     name = "Crow Familiar",
+    dodge_off = true, -- starts unticked in the Dodge list
     hero = "Vindicta",
     image = "panorama/images/hud/abilities/hornet/hornet_crow_psd.vtex_c", -- m_strAbilityImage
     ability = "citadel_ability_hornet_sting",
@@ -1240,6 +1247,7 @@ return {
   {
     id = "yamato_power_slash",
     name = "Power Slash",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Yamato",
     hero_image = "panorama/images/heroes/yamato_sm_psd.vtex_c",

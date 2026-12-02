@@ -6,11 +6,16 @@ local U = require("utils.all")
 local CFG = U.CFG
 local ui = {}
 
--- a button that sets `keys` back to their defaults
-local function reset_button(grp, label, keys, what, tip)
+-- a button that sets `keys` back to their defaults, and each of `uses` (Use On dropdowns, as
+-- { combo, default }) back to its own
+local function reset_button(grp, label, keys, what, tip, uses)
   local button = grp:Button(label, function()
     for _, k in ipairs(keys) do
       pcall(ui[k].Set, ui[k], CFG.DEFAULTS[k])
+    end
+
+    for _, u in ipairs(uses or {}) do
+      pcall(u.combo.Set, u.combo, u.default)
     end
 
     U.log("[RESET] %s back to the defaults", what)
@@ -143,7 +148,7 @@ local function filters_card(tab)
 end
 
 -- The rows the Editing dropdown shows: each row of the Spells card's lists, with its list
-local list_rows = {} -- { w = widget, list = index in LISTS }
+local list_rows = {} -- { w = widget, list = index in LISTS, defaults = a row's ticked names }
 local shown = {} -- widget -> what it was last set to show
 
 local function show(w, on)
@@ -163,20 +168,22 @@ end
 
 -- one pictured list of `spells` (each with a name and image): click an icon to toggle it; each
 -- icon names its spell unless `tips` says more, and starts ticked unless `on(s)` says no. `how`
--- ("Icon" or "Image") sets its `picture`. Sets each spell's s[key] (s.ui with no key)
+-- ("Icon" or "Image") sets its `picture`. Sets each spell's s[key] (s.ui with no key). Returns
+-- the row and the names it starts ticked
 local function spell_row(grp, name, spells, tips, how, picture, key, on)
-  local icons = {}
+  local icons, ticked = {}, {}
   tips = tips or {}
   for i, s in ipairs(spells) do
     icons[i] = { s.name, s.image, not on or on(s) }
     tips[s.name] = tips[s.name] or s.name
+    if icons[i][3] then ticked[#ticked + 1] = s.name end
   end
 
   local select = grp:MultiSelect(name, icons, true)
   if how then pcall(select[how], select, picture) end
   pcall(select.UpdateToolTips, select, tips)
   for _, s in ipairs(spells) do s[key or "ui"] = select end
-  return select
+  return select, ticked
 end
 
 -- The Spells card's lists of enemy spells, shown one at a time by the Editing dropdown. `key`:
@@ -185,9 +192,10 @@ end
 -- rows of all but Dodge's carry the list in their names (shown without it): two rows of one name
 -- in a card would share a saved setting. Dodge's keep theirs, as their ticks are saved under them
 local LISTS = {
-  -- a spell cast at you (`target`) is never walked or dashed out of: unticked, not to mislead
+  -- a spell cast at you (`target`) is never walked or dashed out of: unticked, not to mislead;
+  -- nor are those with `dodge_off`
   { label = "Dodge", key = "ui_dodge", suffix = "",
-    on = function(s) return s.motion ~= "target" end },
+    on = function(s) return s.motion ~= "target" and not s.dodge_off end },
   { label = "Items", key = "ui_items", suffix = " (Items)" },
   { label = "Escapes", key = "ui_escape", suffix = " (Escapes)" },
   { label = "Dangerous", key = "ui_danger", suffix = " (Dangerous)",
@@ -195,6 +203,24 @@ local LISTS = {
   { label = "Extreme", key = "ui_deadly", suffix = " (Extreme)",
     on = function(s) return (s.danger or 1) >= 5 end }, -- evade/zones' DEADLY
 }
+
+-- A "Reset Spells" button under list LISTS[i]'s rows, shown with them: it sets each row of that
+-- list back to the ticks it starts with. Named with the list's suffix as its rows are, so the five
+-- buttons don't share a name
+local function reset_spells(grp, i)
+  local list = LISTS[i]
+  local button = grp:Button("Reset Spells" .. list.suffix, function()
+    for _, r in ipairs(list_rows) do
+      if r.list == i and r.defaults then pcall(r.w.Set, r.w, r.defaults) end
+    end
+
+    U.log("[RESET] the %s list back to the defaults", list.label)
+  end)
+
+  if list.suffix ~= "" then pcall(button.ForceLocalization, button, "Reset Spells") end
+  button:ToolTip("Set every spell in the " .. list.label .. " list back to its default.")
+  table.insert(list_rows, { w = button, list = i })
+end
 
 -- One list (LISTS[i]): one open row per hero, named and pictured, its ability icons in view. On
 -- top, the enemy items Evade answers (`item` entries), whoever bought them
@@ -217,9 +243,9 @@ local function spells_card(grp, spells, i)
   end
 
   local function add(name, row, how, picture)
-    local w = spell_row(grp, name .. list.suffix, row, nil, how, picture, list.key, list.on)
+    local w, ticked = spell_row(grp, name .. list.suffix, row, nil, how, picture, list.key, list.on)
     if list.suffix ~= "" then pcall(w.ForceLocalization, w, name) end
-    table.insert(list_rows, { w = w, list = i })
+    table.insert(list_rows, { w = w, list = i, defaults = ticked })
   end
 
   table.sort(order)
@@ -228,6 +254,8 @@ local function spells_card(grp, spells, i)
     local h = heroes[name]
     add(name, h.spells, h.image ~= "" and "Image", h.image)
   end
+
+  reset_spells(grp, i)
 end
 
 -- the Editing dropdown, on top of the Spells card: which list its hero icons are
@@ -265,13 +293,14 @@ local EVERYTHING = { -- on Everything by default (Unstoppable still only answers
   ["Unstoppable"] = true,
 }
 
-local function use_on(grp, s, tip)
+-- the dropdown is added to `uses`, for its card's reset button
+local function use_on(grp, s, tip, uses)
   local default = EVERYTHING[s.name] and 1 or s.danger == 5 and 3 or 2
   local combo = grp:Combo(s.name, USE_ON, default)
   pcall(combo.Image, combo, s.image)
   combo:ToolTip(tip)
   s.use_ui = combo
-  return combo
+  table.insert(uses, { combo = combo, default = default })
 end
 
 -- at the top of the Escapes card: when the escape spells and items are cast. Not "Escape Spells", its
@@ -287,7 +316,7 @@ local function escape_mode(grp)
     .. "Hit Buffer decides how early it is pressed.")
 
   local escape_time = CFG.DEFAULTS.sp_escape_time
-  ui.sp_escape_time = grp:Slider("Activation Time", 0.1, 3.0, escape_time, "%.2f s")
+  ui.sp_escape_time = grp:Slider("Activation Time", 0.1, 1.0, escape_time, "%.2f s")
   pcall(ui.sp_escape_time.Icon, ui.sp_escape_time, "\u{f2f2}") -- stopwatch
   ui.sp_escape_time:ToolTip("A spell that hits you within this time gets an escape spell first,\n"
     .. "even if a walk or dash would make it.\n"
@@ -307,11 +336,21 @@ local function escape_card(tab)
   local grp_items = tab:Create("Items", Enum.GroupSide.Right)
   local grp = tab:Create("Escapes", Enum.GroupSide.Right)
   escape_mode(grp)
+  local item_uses, escape_uses = {}, {}
+  local last -- Ethereal Shift, shown under Counterspell (only the card's order: not the order tried)
   for _, s in ipairs(U.EVADE_SPELLS) do
-    if s.item then use_on(grp_items, s, escape_tip(s)) end
+    if s.name == "Ethereal Shift" then
+      last = s
+    elseif s.item then
+      use_on(grp_items, s, escape_tip(s), item_uses)
+    end
   end
 
-  use_on(grp_items, U.COUNTERSPELL, "Counterspell: parried just before a spell hits")
+  use_on(grp_items, U.COUNTERSPELL, "Counterspell: parried just before a spell hits", item_uses)
+  if last then use_on(grp_items, last, escape_tip(last), item_uses) end
+
+  reset_button(grp_items, "Reset Items", {}, "items", "Set every item back to its default.",
+    item_uses)
 
   -- then the heroes by name, as on the left (a copy is sorted: the table's order is the order
   -- tried)
@@ -322,8 +361,11 @@ local function escape_card(tab)
 
   table.sort(by_hero, function(x, y) return x.hero < y.hero end)
   for _, s in ipairs(by_hero) do
-    use_on(grp, s, escape_tip(s))
+    use_on(grp, s, escape_tip(s), escape_uses)
   end
+
+  reset_button(grp, "Reset Escapes", { "sp_escape_mode", "sp_escape_time" }, "escapes",
+    "Set Escape Mode, Activation Time and every escape spell back to their defaults.", escape_uses)
 end
 
 -- Evade Weights, under Input Control: what a dodge weighs when several ways out of a spell are

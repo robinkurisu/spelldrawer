@@ -93,6 +93,7 @@ return {
   {
     id = "baba_brew",
     name = "Baba's Brew",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Baba",
     image = "panorama/images/hud/abilities/baba/teapot_brew_psd.vtex_c", -- m_strAbilityImage
@@ -157,6 +158,7 @@ return {
   {
     id = "celeste_radiant_daggers",
     name = "Radiant Daggers",
+    dodge_off = true, -- starts unticked in the Dodge list
     hero = "Celeste",
     hero_image = "panorama/images/heroes/unicorn_sm_psd.vtex_c",
     hero_id = 81,                                 -- hero_unicorn.m_HeroID
@@ -209,6 +211,7 @@ return {
   {
     id = "graves_jar_of_the_dead",
     name = "Jar of the Dead",
+    dodge_off = true, -- starts unticked in the Dodge list
     hero = "Graves",
     hero_image = "panorama/images/heroes/necro_sm_psd.vtex_c",
     hero_id = 76,                                 -- hero_necro.m_HeroID
@@ -236,6 +239,7 @@ return {
   {
     id = "talon_spirit_snare",
     name = "Spirit Snare",
+    dodge_off = true, -- starts unticked in the Dodge list
     cc = true, -- it tethers you in place: Unstoppable answers it
     hero = "Grey Talon",
     image = "panorama/images/hud/abilities/archer/imobolize_trap_psd.vtex_c",
@@ -291,6 +295,7 @@ return {
   {
     id = "ivy_entangling_thorns",
     name = "Entangling Thorns",
+    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dangerous at low health; escape spells with a `danger` floor answer it then
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
     hero = "Ivy",
@@ -364,6 +369,7 @@ return {
   {
     id = "nurse_leech_therapy",
     name = "Leech Therapy",
+    dodge_off = true, -- starts unticked in the Dodge list
     hero = "Nurse Hallow",
     hero_image = "panorama/images/heroes/nurse_sm_psd.vtex_c",
     hero_id = 87,                                 -- hero_nurse.m_HeroID
@@ -418,6 +424,7 @@ return {
   {
     id = "paradox_pulse_grenade",
     name = "Pulse Grenade",
+    dodge_off = true, -- starts unticked in the Dodge list
     hero = "Paradox",
     hero_image = "panorama/images/heroes/chrono_sm_psd.vtex_c",
     hero_id = 10,                                 -- hero_chrono.m_HeroID
@@ -447,6 +454,7 @@ return {
   {
     id = "ratking_scrap_grenade",
     name = "Scrap Grenade",
+    dodge_off = true, -- starts unticked in the Dodge list
     hero = "Rat King",
     hero_image = "panorama/images/heroes/ratking_sm_psd.vtex_c",
     hero_id = 84,                                 -- hero_ratking.m_HeroID
