@@ -129,7 +129,7 @@ return {
     id = "doorman_hotel_guest",
     name = "Hotel Guest",
     cc = true, -- it freezes you and takes you away: Unstoppable answers it
-    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
+    danger = 5, -- 1 (the default) to 5: Extreme (5) by default, so escapes kept for Extreme answer it
     hero = "Doorman",
     -- shortcut: the icon's file is a guess from the pak's names (doorman_elevator_psd), a blank
     -- menu icon if wrong

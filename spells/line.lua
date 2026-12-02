@@ -139,7 +139,8 @@ return {
     id = "apollo_sword_charge",
     name = "Flawless Advance",
     dodge_off = true, -- starts unticked in the Dodge list
-    danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
+    -- 4: at 3, Release Spells (Only Dangerous) kept a held spell key, and Counterspell untapped, 3 of 4
+    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Apollo",
     hero_image = "panorama/images/heroes/fencer_sm_psd.vtex_c",
     hero_id = 77,                                 -- hero_fencer.m_HeroID
@@ -1126,7 +1127,7 @@ return {
     id = "vyper_petrifying_bola",
     name = "Petrifying Bola",
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
-    danger = 4, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
+    danger = 5, -- 1 (the default) to 5: Extreme (5) by default; Shadow Transformation's floor (5) answers it
     hero = "Vyper",
     image = "panorama/images/hud/abilities/viper/viper_petrifybola_psd.vtex_c", -- m_strAbilityImage
     ability = "ability_viper_petrifybola",
@@ -1266,9 +1267,9 @@ return {
     charge_anim = "ability_powerslash_charge",
     pitch = true,                                 -- slashed along her aim: aimed up, the charge's lane climbs with it
     charge_max = 1.6,                             -- the full charge's 1.41 s, with some to spare
-    release_anim = "powerslash_cast",
     -- shortcut: let go early, she hits before this; the let-go retimes it (`strike`), too late to parry
     release = 1.41,                               -- the full charge: no flight (no `speed`), the hit is the let-go
+    release_anim = "powerslash_cast",
     strike = 0.05,                                -- the hit came 0.01 s after her cast clip
     -- shortcut: how soon she can let go is unmeasured (Debug Mode's anim log names each clip once).
     -- Until then her lane is walked out of; from then on left the fastest way, a dash first
