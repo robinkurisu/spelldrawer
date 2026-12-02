@@ -99,7 +99,9 @@ local function lane_zone(rec, spell, w, a, b, live, len3)
     around = spell.around,
     ahead = spell.ahead and spell.ahead * CFG.UNITS_PER_M,
     delay = delay,
-    at = rec.charging and rec.strike_at or nil,
+    -- a charge with no flight (`release`, no `speed`: Power Slash) lands all along the lane as he
+    -- lets go, so its `release` is its hit time until his let-go clip (`strike`) retimes it
+    at = rec.charging and (rec.strike_at or not spell.speed and spell.release and S.now + delay) or nil,
     urgent = urgent or nil,
   })
 end

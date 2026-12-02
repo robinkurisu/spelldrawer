@@ -1260,11 +1260,15 @@ return {
     -- In game (2026-11-11, a bot 15.3 m off) her ability_powerslash_charge clip came, then her
     -- ability_powerslash_cast clip 1.41 s on and the 145 hit you 0.01 s after it; it also hit for
     -- 43-44, let go early. The slash is on you as she lets go, so the charge is the tell: her lane
-    -- along her aim, untimed, from the clip until she lets go
+    -- along her aim from the clip until she lets go, timed to the full charge.
+    -- In game (2026-12-02, 4 casts 15-24 m off) she let go 1.40-1.41 s into each; untimed, Counterspell
+    -- waited for her let-go and was tapped 0.04 s before the hit, too late each time
     charge_anim = "ability_powerslash_charge",
     pitch = true,                                 -- slashed along her aim: aimed up, the charge's lane climbs with it
     charge_max = 1.6,                             -- the full charge's 1.41 s, with some to spare
     release_anim = "powerslash_cast",
+    -- shortcut: let go early, she hits before this; the let-go retimes it (`strike`), too late to parry
+    release = 1.41,                               -- the full charge: no flight (no `speed`), the hit is the let-go
     strike = 0.05,                                -- the hit came 0.01 s after her cast clip
     -- shortcut: how soon she can let go is unmeasured (Debug Mode's anim log names each clip once).
     -- Until then her lane is walked out of; from then on left the fastest way, a dash first
