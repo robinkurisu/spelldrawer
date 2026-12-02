@@ -205,12 +205,12 @@ local LISTS = {
     on = function(s) return (s.danger or 1) >= 5 end }, -- evade/zones' DEADLY
 }
 
--- A "Reset Spells" button under list LISTS[i]'s rows, shown with them: it sets each row of that
--- list back to the ticks it starts with. Named with the list's suffix as its rows are, so the five
--- buttons don't share a name
+-- A reset button under list LISTS[i]'s rows, shown with them: it sets each row of that list back to
+-- the ticks it starts with. Named for its list ("Reset Extreme Spells"), so the five buttons don't
+-- share a name
 local function reset_spells(grp, i)
   local list = LISTS[i]
-  local button = grp:Button("Reset Spells" .. list.suffix, function()
+  local button = grp:Button("Reset " .. list.label .. " Spells", function()
     for _, r in ipairs(list_rows) do
       if r.list == i and r.defaults then pcall(r.w.Set, r.w, r.defaults) end
     end
@@ -218,7 +218,6 @@ local function reset_spells(grp, i)
     U.log("[RESET] the %s list back to the defaults", list.label)
   end)
 
-  if list.suffix ~= "" then pcall(button.ForceLocalization, button, "Reset Spells") end
   button:ToolTip("Set every spell in the " .. list.label .. " list back to its default.")
   table.insert(list_rows, { w = button, list = i })
 end
@@ -265,13 +264,8 @@ local function editing(grp)
   for i, list in ipairs(LISTS) do labels[i] = list.label end
   ui.sp_list = grp:Combo("Editing", labels, CFG.DEFAULTS.sp_list)
   pcall(ui.sp_list.Icon, ui.sp_list, "\u{f0ca}") -- list
-  ui.sp_list:ToolTip("Which list the hero icons below are. Click an icon to tick or untick it.\n"
-    .. "Dodge: spells walked or dashed out of. Unticked, a spell is still drawn.\n"
-    .. "Items: spells Counterspell and your escape items may be used on.\n"
-    .. "Escapes: spells your hero's own escape spells may be used on.\n"
-    .. "Dangerous: spells that count as dangerous, for Dodge Only Dangerous, Only Dangerous\n"
-    .. "and the escape cards' Dangerous.\n"
-    .. "Extreme: the worst spells, for the escape cards' Extreme. They count as dangerous too.")
+  ui.sp_list:ToolTip("The list the icons below tick: click one to tick or untick it.\n"
+    .. "Dodge: walked out of. Items, Escapes: used on. Dangerous, Extreme: how bad it counts.")
 end
 
 -- an escape spell's tooltip: when it is cast, and a warning on those aimed silently (all but the

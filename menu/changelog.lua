@@ -11,7 +11,8 @@ local CHANGELOG = {
     "Dangerous and Extreme: choose which spells count as each.",
     "Items and Escapes cards: each item, Counterspell and escape spell has one dropdown: Off turns it off, or keep it for Everything, Dangerous or Extreme spells.",
     "Tuning's Escape Spells (Undodgeable or Activation Time) is now Escape Mode, at the top of the Escapes card.",
-    "Each Spells list has a Reset Spells button at the bottom, and the Items and Escapes cards have Reset Items and Reset Escapes: each sets its settings back to the defaults.",
+    "Each Spells list has its own reset button at the bottom (Reset Dodge Spells, Reset Extreme Spells and so on), and the Items and Escapes cards have Reset Items and Reset Escapes: each sets its settings back to the defaults.",
+    "Yamato's Power Slash is timed to her full charge (1.41 s), so Counterspell is up as she lets go. Before, it was tapped as she let go, too late to block.",
   } },
   { "1.5.5", {
     "A cleansed Static Charge or Binding Word no longer spends Counterspell, a recast mark after a dispel keeps its own timer, and any mark on you is parried even if its caster hides.",
