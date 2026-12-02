@@ -81,7 +81,6 @@ return {
     name = "Rend",
     -- it hit for 526-880 (7 hits, 2026-11-13), one of them 740 with Shadow Transformation kept back
     danger = 4, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
-    low_danger = 5,                               -- its danger level at low health (evade.lua's LOW_HEALTH)
     hero = "Drifter",
     hero_image = "panorama/images/heroes/drifter_sm_psd.vtex_c",
     hero_id = 64,                                 -- hero_drifter.m_HeroID

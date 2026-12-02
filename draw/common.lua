@@ -46,7 +46,6 @@ end
 local function zone(z)
   local spell = state.drawing
   z.danger = spell and spell.danger or 1
-  z.low_danger = spell and spell.low_danger
   z.cc = spell and spell.cc -- crowd control, for Unstoppable
   z.name = spell and spell.name -- for Debug Mode's lines: which spell a plan answers, or hit you
   z.items, z.escape, z.marked = tick(spell, "ui_items"), tick(spell, "ui_escape"),

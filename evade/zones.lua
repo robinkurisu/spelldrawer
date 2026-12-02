@@ -19,7 +19,7 @@ local ticked = require("evade.common").ticked
 local HEIGHT = 150 -- an area further than this above or below your feet is on another floor
 local DANGEROUS = 4 -- the danger level (spells.lua) from which a spell counts as dangerous
 local DEADLY = 5 -- the top danger level: Use On's Extreme
-local LOW_HEALTH = 0.35 -- at or under this share of your health, the level below counts as dangerous too
+local LOW_HEALTH = 0.4 -- at or under this share of your health, levels 3 and 4 count one higher
 local SAME_SPOT = CFG.UNITS_PER_M -- an area's start within this of a cleared one's last frame is that one
 local CLEARED_KEEP = 0.5 -- seconds a cleared spot outlives its area: a frame it isn't drawn
 local GUARD_ITEM = { lane = "Lines", circle = "Circles", cone = "Cones" } -- Block Entering's item per shape
@@ -127,31 +127,29 @@ local function walked_into(zn, o)
   return c.own
 end
 
--- a spell's danger level as it counts now: while your health is low, its own `low_danger` level, or
--- one a level under DANGEROUS counts as dangerous. The Dangerous list (`marked`, draw/common) sets it
--- first: ticked, DANGEROUS at least; unticked, under it, so only low health makes it dangerous. Then
--- the Extreme list (`deadly`): ticked, DEADLY, dangerous or not; unticked, under it (a spell
--- deadly at low health out of the box, `low_danger` 5, still is then)
+-- a spell's danger level as it counts now. The Dangerous list (`marked`, draw/common) sets it first:
+-- ticked, DANGEROUS at least; unticked, under it. Then the Extreme list (`deadly`): ticked, DEADLY;
+-- unticked, under it. While your health is low, a level from just under DANGEROUS up counts one
+-- higher: 3 as dangerous, 4 as deadly, so an unticked list still gives way to low health
 local function level(zn)
-  local d, low = zn.danger or 1, zn.low_danger
+  local d = zn.danger or 1
   if zn.marked == true then
     d = math.max(d, DANGEROUS)
-    low = low and math.max(low, d)
   elseif zn.marked == false then
-    d, low = math.min(d, DANGEROUS - 1), nil
+    d = math.min(d, DANGEROUS - 1)
   end
 
   if zn.deadly == true then
-    d, low = DEADLY, nil
+    d = DEADLY
   elseif zn.deadly == false then
     d = math.min(d, DEADLY - 1)
   end
 
-  if frame.low_health and low then
-    return low
+  if frame.low_health and d >= DANGEROUS - 1 and d < DEADLY then
+    return d + 1
   end
 
-  return d == DANGEROUS - 1 and frame.low_health and DANGEROUS or d
+  return d
 end
 
 -- Whether an escape may answer the spells you face: an area you stand in (or, `targeted`, a spell
