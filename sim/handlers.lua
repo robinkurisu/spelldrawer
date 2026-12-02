@@ -128,7 +128,7 @@ end
 local function cast_next(o)
   local on = {}
   for _, s in ipairs(SPELLS) do
-    if s.motion and s.ui and s.ui:Get(s.name) then
+    if s.motion and (not s.ui or s.ui:Get(s.name)) then
       table.insert(on, s)
     end
   end

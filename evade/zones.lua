@@ -18,7 +18,7 @@ local ticked = require("evade.common").ticked
 
 local HEIGHT = 150 -- an area further than this above or below your feet is on another floor
 local DANGEROUS = 4 -- the danger level (spells.lua) from which a spell counts as dangerous
-local DEADLY = 5 -- the top danger level: Use On's Deadliest
+local DEADLY = 5 -- the top danger level: Use On's Extreme
 local LOW_HEALTH = 0.35 -- at or under this share of your health, the level below counts as dangerous too
 local SAME_SPOT = CFG.UNITS_PER_M -- an area's start within this of a cleared one's last frame is that one
 local CLEARED_KEEP = 0.5 -- seconds a cleared spot outlives its area: a frame it isn't drawn
@@ -130,7 +130,7 @@ end
 -- a spell's danger level as it counts now: while your health is low, its own `low_danger` level, or
 -- one a level under DANGEROUS counts as dangerous. The Dangerous list (`marked`, draw/common) sets it
 -- first: ticked, DANGEROUS at least; unticked, under it, so only low health makes it dangerous. Then
--- the Deadliest list (`deadly`): ticked, DEADLY, dangerous or not; unticked, under it (a spell
+-- the Extreme list (`deadly`): ticked, DEADLY, dangerous or not; unticked, under it (a spell
 -- deadly at low health out of the box, `low_danger` 5, still is then)
 local function level(zn)
   local d, low = zn.danger or 1, zn.low_danger

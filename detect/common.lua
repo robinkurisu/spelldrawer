@@ -11,9 +11,10 @@ local log = U.log
 
 local PAWN = "C_CitadelPlayerPawn"
 
--- whether the spell's menu toggle is on
+-- whether the spell is detected: always, unless it has a `ui` that says no (the harness's, to
+-- test one spell alone; the menu's Dodge list only decides walking and dashing, 2026-11-30)
 local function enabled(s)
-  return s.ui and s.ui:Get(s.name)
+  return not s.ui or s.ui:Get(s.name)
 end
 
 -- whether Debug Mode is on

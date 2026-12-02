@@ -40,9 +40,9 @@ end
 -- a danger for as long as it is drawn, and `urgent` when that can be any moment now. A circle with
 -- `grow` (units/s) is a wave rolling out from its centre, at its edge at `at`. Each carries its
 -- spell's `danger` level, 1 to 5 (spells.lua), for escape spells kept for the worst.
--- Its spell's ticks in the Spells tab's other lists, read here once an area: `items` and `escape`
--- false when unticked in Items' or Escapes', `marked` the Dangerous list's and `deadly` the
--- Deadliest list's (nil: unread).
+-- Its spell's ticks in the Spells tab's lists, read here once an area: `dodge`, `items` and
+-- `escape` false when unticked in Dodge's, Items' or Escapes', `marked` the Dangerous list's and
+-- `deadly` the Extreme list's (nil: unread).
 local function zone(z)
   local spell = state.drawing
   z.danger = spell and spell.danger or 1
@@ -51,7 +51,7 @@ local function zone(z)
   z.name = spell and spell.name -- for Debug Mode's lines: which spell a plan answers, or hit you
   z.items, z.escape, z.marked = tick(spell, "ui_items"), tick(spell, "ui_escape"),
     tick(spell, "ui_danger")
-  z.deadly = tick(spell, "ui_deadly")
+  z.deadly, z.dodge = tick(spell, "ui_deadly"), tick(spell, "ui_dodge")
   table.insert(S.zones, z)
 end
 

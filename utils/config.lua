@@ -34,7 +34,7 @@ U.CFG = {
     sp_size = 4,
     sp_dist = 60,        -- a 20 m area still fits; the scan's +20 m sees a 89 m/s projectile ~0.7 s out
     sp_dodge = true,
-    sp_list = 0,         -- Spells card, Editing: the list its hero icons are (0 Dodge, 1 Items, 2 Escapes, 3 Dangerous, 4 Deadliest)
+    sp_list = 0,         -- Spells card, Editing: the list its hero icons are (0 Dodge, 1 Items, 2 Escapes, 3 Dangerous, 4 Extreme)
     sp_melee = { "Heroes", "Guardians" }, -- Auto Parry: whose melee is parried (a hero's heavy melee by his clips, a guardian's by its sound)
     -- Input Control: what a dodge does with your own spells (evade.lua's own_spells), each
     -- 0 None, 1 Only Dangerous (spells of danger 4 and over), 2 Everything
@@ -54,7 +54,7 @@ U.CFG = {
     sp_team = 0.3,       -- Team: ending near an ally hero or your walker. Kept low: an ally may be as badly placed as you
     sp_cover = 0.5,      -- Cover: ending out of enemy heroes' sight
     sp_momentum = 0.3,   -- Momentum: ending the way you were running
-    sp_escape_mode = 0,  -- Tuning, Escape Spells: 0 Undodgeable (no walk or dash out), 1 Activation Time
+    sp_escape_mode = 0,  -- Escapes card, Escape Mode: 0 Undodgeable (no walk or dash out), 1 Activation Time
     sp_escape_time = 0.5, -- Activation Time: a hit this many seconds off or sooner gets the escape spell first
     sp_dodge_debug = false,
     sp_sim = false,

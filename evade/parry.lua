@@ -26,8 +26,9 @@ local tuning = require("evade.common").tuning
 local frame = require("evade.common").frame
 local ticked = require("evade.common").ticked
 local secs = require("evade.common").secs
-local use_floor = require("evade.common").use_floor
 local answers = require("evade.zones").answers
+local use_floor = require("evade.common").use_floor
+local use_off = require("evade.common").use_off
 local PARRY_KEY = require("evade.keys").PARRY_KEY
 local SPELL_KEYS = require("evade.keys").SPELL_KEYS
 local PARRY_CONFLICT = require("evade.keys").PARRY_CONFLICT
@@ -123,9 +124,8 @@ local function counterspell(o, t, targeted)
     return nil, "no Counterspell"
   end
 
-  -- its switch in the Escape Spells card's Items row; one that doesn't read counts as on
-  local ok, on = pcall(function() return U.COUNTERSPELL.ui:Get(U.COUNTERSPELL.name) end)
-  if ok and on == false then
+  -- set to Off in the Items card
+  if use_off(U.COUNTERSPELL) then
     return nil, "Counterspell off"
   end
 

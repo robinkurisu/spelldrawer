@@ -2819,7 +2819,7 @@ entry("apollo_ultimate_mark", function(spell)
   step(w)
   local z = zones_of("target")[1]
   assert(z and math.abs(z.at - (t0 + 1.5)) < 1e-6, "itani lo sahn mark: not cast at you, timed 1.5 s on, once marked")
-  assert(z.danger == 4 and z.low_danger == 5, "itani lo sahn mark: not danger 4, 5 at low health")
+  assert(z.danger == 5, "itani lo sahn mark: not danger 5")
 end, function(spell)
   -- his mark on another hero is not on you
   local victim = actor(221, 300, -100, 0, nil, {})
@@ -6509,7 +6509,7 @@ HERO_LIB.get_health_percent = function() return 0.35 end
 assert(plan(dire).mode == "walk", "low health: a danger 3 spell not counted as dangerous at 35% health")
 dire[1].danger = 2
 assert(plan(dire) == nil, "low health: a danger 2 spell counted as dangerous")
--- a spell's own level for low health (`low_danger`: Itani Lo Sahn's mark) counts then, and only then
+-- a spell's own level for low health (`low_danger`: Drifter's Rend) counts then, and only then
 dire[1].low_danger = 5
 assert(plan(dire).mode == "walk", "low health: a spell's low_danger not counted at 35% health")
 HERO_LIB.get_health_percent = function() return 0.5 end
@@ -7103,9 +7103,9 @@ do
   p = later(0.03)
   assert(p.mode ~= "spell" and p.why:find("flies in", 1, true), "evade spell: cast at a hit due before it flies: " .. tostring(p.why))
   local card = require("utils.all").EVADE_SPELLS[1]
-  card.ui = { Get = function(_, name) return name ~= "Sanguine Retreat" end }
-  assert(later(1.0).mode ~= "spell", "evade spell: cast with it unticked in the Escape Spells card")
-  card.ui = nil
+  card.use_ui = { Get = function() return 0 end } -- Off
+  assert(later(1.0).mode ~= "spell", "evade spell: cast with it set to Off in the Escapes card")
+  card.use_ui = nil
   card.danger = 4 -- kept for spells of danger 4 or more: this blast has no level
   p = later(1.0)
   assert(p.mode ~= "spell" and p.why:find("kept for danger 4+", 1, true), "evade spell: cast under its danger floor: " .. tostring(p.why))
@@ -7279,15 +7279,15 @@ HERO_LIB.is_ability_ready = function(ab) return ab ~= counterspell or cs_ready e
 p = plan(blast(276, 0.9)) -- 7 m, 0.9 s: walking ~1.25 s, a 5 m dash ends inside it
 assert(p.mode == "counterspell" and p.goal == nil and p.counterspell.window == 0.8,
   "counterspell: not chosen with no walk or dash out, got " .. tostring(p.mode))
-U.COUNTERSPELL.ui = { Get = function() return false end } -- unticked in the Escape Spells card's Items row
+U.COUNTERSPELL.use_ui = { Get = function() return 0 end } -- Off in the Items card
 assert(plan(blast(276, 0.9)).mode ~= "counterspell", "counterspell: parried with it unticked")
-U.COUNTERSPELL.ui = nil
+U.COUNTERSPELL.use_ui = nil
 -- Ethereal Shift is kept for after Counterspell: with both, the parry; with the parry down, the shift
 local shift = { get_name = function() return "upgrade_self_bubble" end }
 S.me.get_abilities = function() return { counterspell, shift } end
 S.now = S.now + 2 -- past the time ability lookups are kept
 assert(plan(blast(276, 0.9)).mode == "counterspell", "Ethereal Shift: used before Counterspell against an area")
-U.COUNTERSPELL.ui = { Get = function() return false end }
+U.COUNTERSPELL.use_ui = { Get = function() return 0 end }
 assert(plan(blast(276, 0.9)).mode ~= "spell", "Ethereal Shift: used on a spell under danger level 4")
 local worst = blast(276, 0.9)
 worst[1].danger = 4
@@ -7328,7 +7328,7 @@ HERO_LIB.get_health_percent = nil
 -- The Spells tab's lists, as draw/common puts them on each area (counter, escape, marked), and the
 -- Use On dropdowns under the escapes (2026-11-30). A do block: the main chunk is at 200 locals
 do
-  U.COUNTERSPELL.ui = nil
+  U.COUNTERSPELL.use_ui = nil
   S.me.get_abilities = function() return { counterspell } end
   S.now = S.now + 2
   local z = blast(276, 0.9)
@@ -7338,37 +7338,50 @@ do
     "lists: Counterspell used on a spell unticked in its list: " .. tostring(q.why))
   z[1].items = true
   assert(plan(z).mode == "counterspell", "lists: Counterspell not used on a spell ticked in its list")
-  -- Use On, Dangerous: danger 4 and up only, the Dangerous list deciding what that is
-  U.COUNTERSPELL.use_ui = { Get = function() return 1 end }
+  -- the Dodge list decides walking and dashing only: a blast 2 s off is walked out of, unless it is
+  -- unticked in Dodge
+  local slow = blast(200, 2)
+  assert(plan(slow).mode == "walk", "Dodge: a blast 2 s off not walked out of: " .. tostring(plan(slow).mode))
+  slow[1].dodge = false
+  q = plan(slow)
+  assert(q.mode ~= "walk" and q.mode ~= "dash", "Dodge list: walked or dashed out of a spell unticked in it: " .. q.mode)
+  assert(q.mode == "counterspell", "Dodge list: Counterspell not used on a spell unticked in Dodge: " .. q.mode)
+  slow[1].dodge = nil
+  U.COUNTERSPELL.use_ui = { Get = function() return 2 end } -- Use On, Dangerous
   q = plan(z)
   assert(q.mode ~= "counterspell" and q.why:find("kept for danger 4+", 1, true),
     "Use On: Counterspell on Dangerous used on a danger 1 spell: " .. tostring(q.why))
-  z[1].marked = true
-  assert(plan(z).mode == "counterspell", "Use On: Counterspell on Dangerous not used on a spell ticked Dangerous")
-  z[1].marked, z[1].danger = false, 5
-  assert(plan(z).mode ~= "counterspell", "lists: a danger 5 spell unticked in the Dangerous list still counted as dangerous")
-  -- Use On, Deadliest: only spells ticked in the Deadliest list, whatever their own level
-  U.COUNTERSPELL.use_ui = { Get = function() return 2 end }
-  z[1].marked, z[1].deadly = nil, false
-  assert(plan(z).mode ~= "counterspell", "Use On: Counterspell on Deadliest used on a danger 5 spell unticked Deadliest")
-  z[1].danger, z[1].deadly = 1, true
-  assert(plan(z).mode == "counterspell", "Use On: Counterspell on Deadliest not used on a spell ticked Deadliest")
-  z[1].danger, z[1].deadly = 4, nil
-  assert(plan(z).mode ~= "counterspell", "Use On: Counterspell on Deadliest used on a danger 4 spell")
-  z[1].danger = 1
   U.COUNTERSPELL.use_ui = nil
-  -- Ethereal Shift, kept for danger 4 out of the box, on Any Spell; and the Items list, not the
-  -- Escapes list (your hero's own escapes)
+  -- Ethereal Shift, kept for danger 4 out of the box, on Everything
   local es
   for _, s in ipairs(U.EVADE_SPELLS) do if s.name == "Ethereal Shift" then es = s end end
-  es.use_ui = { Get = function() return 0 end }
-  U.COUNTERSPELL.ui = { Get = function() return false end }
+  local pick = 1 -- Everything
+  es.use_ui = { Get = function() return pick end }
+  U.COUNTERSPELL.use_ui = { Get = function() return 0 end }
   S.me.get_abilities = function() return { shift } end
   S.now = S.now + 2
   z = blast(276, 0.9)
+  local function shifts() return plan(z).mode == "spell" end
+  assert(shifts(), "Use On: Ethereal Shift on Everything not used on a danger 1 spell")
+  -- Use On, Dangerous: danger 4 and up only, the Dangerous list deciding what that is
+  pick = 2
   q = plan(z)
-  assert(q.mode == "spell" and q.spell.name == "Ethereal Shift",
-    "Use On: Ethereal Shift on Any Spell not used on a danger 1 spell: " .. tostring(q.mode) .. ", " .. tostring(q.why))
+  assert(q.mode ~= "spell" and q.why:find("kept for danger 4+", 1, true),
+    "Use On: Ethereal Shift on Dangerous used on a danger 1 spell: " .. tostring(q.why))
+  z[1].marked = true
+  assert(shifts(), "Use On: Ethereal Shift on Dangerous not used on a spell ticked Dangerous")
+  z[1].marked, z[1].danger = false, 5
+  assert(not shifts(), "lists: a danger 5 spell unticked in the Dangerous list still counted as dangerous")
+  -- Use On, Extreme: only spells ticked in the Extreme list, whatever their own level
+  pick = 3
+  z[1].marked, z[1].deadly = nil, false
+  assert(not shifts(), "Use On: Ethereal Shift on Extreme used on a danger 5 spell unticked Extreme")
+  z[1].danger, z[1].deadly = 1, true
+  assert(shifts(), "Use On: Ethereal Shift on Extreme not used on a spell ticked Extreme")
+  z[1].danger, z[1].deadly = 4, nil
+  assert(not shifts(), "Use On: Ethereal Shift on Extreme used on a danger 4 spell")
+  -- the Items list, not the Escapes list (your hero's own escapes)
+  pick, z[1].danger = 1, 1
   z[1].escape = false
   q = plan(z)
   assert(q.mode == "spell", "lists: Ethereal Shift, an item, held back by the Escapes list: " .. tostring(q.why))
@@ -7379,10 +7392,10 @@ do
   es.use_ui = nil
   print("OK: Counterspell and escapes go only on spells ticked in their lists, as Use On sets")
 end
--- The menu, built on a stand-in Menu: in a match the Spells tab lists only the enemy heroes in it in
--- every list, and the Escape Spells card only the escapes you own; outside one, everything
+-- The menu, built on a stand-in Menu: the Spells tab shows the list Editing picks, every hero in
+-- it, and the Items and Escapes cards every escape, one Use On dropdown each
 do
-  local keys = { "ui", "ui_items", "ui_escape", "ui_danger", "ui_deadly", "use_ui" }
+  local keys = { "ui", "ui_dodge", "ui_items", "ui_escape", "ui_danger", "ui_deadly", "use_ui" }
   local saved, all = {}, { U.COUNTERSPELL }
   for _, s in ipairs(SPELLS) do all[#all + 1] = s end
   for _, s in ipairs(U.EVADE_SPELLS) do all[#all + 1] = s end
@@ -7391,16 +7404,16 @@ do
     for _, k in ipairs(keys) do saved[i][k] = s[k] end
   end
 
-  local picked, on_pick = 0, nil -- the Editing dropdown's pick, and what runs when it changes
-  local function widget(name)
-    return setmetatable({ name = name, visible = true }, { __index = function(_, k)
+  local picks, on_pick = {}, {} -- each dropdown's pick by name, and what runs when it changes
+  local function widget(name, items)
+    return setmetatable({ name = name, items = items, visible = true }, { __index = function(_, k)
       if k == "Visible" then return function(self, v) self.visible = v end end
       if k == "SetCallback" then return function(self, fn, now)
-        if self.name == "Editing" then on_pick = fn end
+        on_pick[self.name] = fn
         if now then fn(self) end
       end end
-      if k == "Get" then return function() return picked end end
-      return function(_, n) return widget(n) end -- Create, MultiSelect, ToolTip, Parent...
+      if k == "Get" then return function(self) return picks[self.name] or 0 end end
+      return function(_, n, its) return widget(n, its) end -- Create, Combo, MultiSelect, ToolTip...
     end })
   end
   local real_enum, real_menu = Enum, Menu
@@ -7410,60 +7423,39 @@ do
   menu.build(SPELLS)
   Enum, Menu = real_enum, real_menu
 
-  local abrams, bebop, warp
+  local abrams, bebop, warp, mina
   for _, s in ipairs(SPELLS) do
     if s.hero == "Abrams" and s.ui_danger then abrams = s end
     if s.hero == "Bebop" and s.ui_danger then bebop = s end
   end
-  for _, s in ipairs(U.EVADE_SPELLS) do if s.name == "Warp Stone" then warp = s end end
-  menu.filter(nil) -- outside a match: every hero, in the list Editing picks (Dodge) only
-  assert(abrams.ui.visible and bebop.ui.visible and warp.use_ui.visible, "menu filter: a row hidden outside a match")
+  for _, s in ipairs(U.EVADE_SPELLS) do
+    if s.name == "Warp Stone" then warp = s end
+    if s.name == "Sanguine Retreat" then mina = s end
+  end
+  assert(abrams.ui_dodge.visible and bebop.ui_dodge.visible, "Editing: a hero hidden")
   assert(not bebop.ui_items.visible and not bebop.ui_danger.visible, "Editing: another list's rows shown under Dodge")
   -- picking another list and back: each time only its rows show (cards hidden late stayed in game)
   for _, pick in ipairs({ 4, 3, 1, 0 }) do
-    picked = pick
-    on_pick()
-    for i, k in ipairs({ "ui", "ui_items", "ui_escape", "ui_danger", "ui_deadly" }) do
+    picks.Editing = pick
+    on_pick.Editing()
+    for i, k in ipairs({ "ui_dodge", "ui_items", "ui_escape", "ui_danger", "ui_deadly" }) do
       assert(bebop[k].visible == (i - 1 == pick), ("Editing: on list %d, %s rows %s"):format(pick, k,
         bebop[k].visible and "shown" or "hidden"))
     end
   end
   assert(bebop.ui_items.name == "Bebop (Items)", "Editing: the Items row not named apart from Dodge's: " .. tostring(bebop.ui_items.name))
-  -- in the sandbox (no match id): every hero, and the Escape Spells card down to what you own
-  local real_id, real_same, real_pawns, real_rules = HERO_LIB.get_hero_id, HERO_LIB.is_same_team, S.pawns, game_rules
-  local foe = { valid = function() return true end, get_handle = function() return 7001 end, _hero_id = abrams.hero_id }
-  local match_id = 0
-  game_rules = { match_id = function() return match_id end }
-  HERO_LIB.get_hero_id = function(e) return e._hero_id end
-  HERO_LIB.is_same_team = function(_, e) return e ~= foe end
-  S.pawns = { S.me, foe }
-  S.me.get_abilities = function() return { counterspell } end
-  S.now = S.now + 2
-  for _ = 1, 63 do menu.filter(S.me) end
-  assert(warp.use_ui.visible, "menu filter: looked again sooner than a second")
-  menu.filter(S.me) -- the 64th frame: looked at
-  assert(abrams.ui.visible and bebop.ui.visible, "menu filter: a hero hidden with no match id (sandbox)")
-  assert(U.COUNTERSPELL.use_ui.visible and not warp.use_ui.visible, "menu filter: Use On not down to the escapes you own")
-  -- a real match: only its enemy heroes, in whichever list Editing picks
-  match_id = 123456
-  for _ = 1, 64 do menu.filter(S.me) end
-  assert(abrams.ui.visible and not bebop.ui.visible, "menu filter: a real match not down to its enemy heroes")
-  picked = 2
-  on_pick()
-  assert(abrams.ui_escape.visible and not bebop.ui_escape.visible and not abrams.ui.visible,
-    "menu filter: another list not down to the enemy heroes in the match")
-  picked = 0
-  on_pick()
-  S.pawns = { S.me } -- no enemy read yet: every hero
-  for _ = 1, 64 do menu.filter(S.me) end
-  assert(bebop.ui.visible, "menu filter: heroes hidden with no enemy read")
-  HERO_LIB.get_hero_id, HERO_LIB.is_same_team, S.pawns, game_rules = real_id, real_same, real_pawns, real_rules
+  -- the escape cards: every escape's Use On dropdown in view, no icon row, Off first
+  for _, s in ipairs(U.EVADE_SPELLS) do
+    assert(s.use_ui and s.use_ui.visible and s.use_ui.items[1] == "Off", "escape cards: " .. s.name .. "'s dropdown missing or without Off")
+    assert(s.ui == nil, "escape cards: " .. s.name .. " still has an icon row")
+  end
+  assert(U.COUNTERSPELL.use_ui.visible and U.COUNTERSPELL.ui == nil, "Items card: Counterspell's dropdown missing")
   for i, s in ipairs(all) do
     for _, k in ipairs(keys) do s[k] = saved[i][k] end
   end
-  print("OK: the menu lists one list at a time, a real match's enemy heroes only, and the escapes you own")
+  print("OK: the menu shows one list at a time, and every escape with its own dropdown")
 end
-U.COUNTERSPELL.ui = nil
+U.COUNTERSPELL.use_ui = nil
 S.me.get_abilities = function() return { counterspell } end
 S.now = S.now + 2
 p = plan(blast(276, 0.9))

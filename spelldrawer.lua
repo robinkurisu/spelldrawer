@@ -11,7 +11,7 @@
 --   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
-local VERSION = "1.5.5"
+local VERSION = "1.5.6"
 local MODULES = {
   "spelldrawer_spells",
   "utils.base", "utils.config", "utils.items", "utils.state", "utils.access", "utils.text",
@@ -95,7 +95,6 @@ callback.on_frame:set(function()
   U.tick(global_vars.curtime())
   local lp = entity_list.local_pawn()
   S.me = (valid(lp) and try(lp, "is_alive") == true) and lp or nil
-  timed("menu", menu.filter, lp) -- the Spells tab: only the heroes and escapes in this match
   if ui.sp_enable:Get() and S.me and HERO_LIB then
     local ok, err = timed("scan", detect.scan)
     if not ok then log("scan error: %s", err) end

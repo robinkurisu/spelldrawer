@@ -6,11 +6,9 @@ local U = require("utils.base")
 -- A hero's own spell that flies you to a spot you aim at, untargetable on the way. `key` is in the
 -- ability's name; `range` m, `cast` s from the plan to the flight, `dur` s of flight. One with
 -- `block` moves you nowhere: it blocks what hits in the `dur` s after `cast`, as a Counterspell
--- parry does, so it is timed to the hit and needs a hit time. The menu's Escape Spells card lists
--- them by `hero`, with `hero_image` and the ability's `image`, and keeps its switch in `ui`;
--- evade.lua casts them Counterspell, the item whose parry blocks a spell: listed beside the escape
--- items in the Escape Spells card's Items row, its switch kept in `ui`; unticked, Evade never
--- parries with it
+-- parry does, so it is timed to the hit and needs a hit time. The menu's Items and Escapes cards
+-- list them, each with its dropdown kept in `use_ui` (Off: never cast); evade.lua casts them.
+-- Counterspell, the item whose parry blocks a spell: last in the Items card, the same way
 U.COUNTERSPELL = { name = "Counterspell", image = "panorama/images/items/vitality/counterspell_psd.vtex_c" }
 
 -- The items that remove debuffs, in the order tried: pictured in the menu's Debuff Removal row,

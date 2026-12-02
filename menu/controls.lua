@@ -142,12 +142,8 @@ local function filters_card(tab)
   reset_button(grp, "Reset Filters", keys, "filters", "Reset all filter settings.")
 end
 
--- The rows the Editing dropdown and the match decide on (refresh, filter): each row of the Spells
--- card's lists, with its list and hero id, and each escape's row and Use On dropdown, by the ability
--- that is it
-local list_rows = {} -- { w = widget, list = index in LISTS, hero = hero id (nil: the Items row) }
-local escape_rows = {} -- { key = ability name, rows = { widgets } }
-local enemies = nil -- hero id -> true for the enemy heroes in a real match; nil: list every hero
+-- The rows the Editing dropdown shows: each row of the Spells card's lists, with its list
+local list_rows = {} -- { w = widget, list = index in LISTS }
 local shown = {} -- widget -> what it was last set to show
 
 local function show(w, on)
@@ -157,15 +153,12 @@ local function show(w, on)
   end
 end
 
--- the Spells card's rows: those of the list Editing picks, and of those, in a real match, only the
--- enemy heroes in it (filter). Rows, not cards: a card hidden once the menu was up stayed in view
--- in game (2026-11-30)
+-- the Spells card's rows: those of the list Editing picks. Rows, not cards: a card hidden once the
+-- menu was up stayed in view in game (2026-11-30)
 local function refresh()
   local ok, at = pcall(function() return ui.sp_list:Get() end)
   at = ok and tonumber(at) or 0
-  for _, r in ipairs(list_rows) do
-    show(r.w, r.list == at + 1 and (not r.hero or not enemies or enemies[r.hero] == true))
-  end
+  for _, r in ipairs(list_rows) do show(r.w, r.list == at + 1) end
 end
 
 -- one pictured list of `spells` (each with a name and image): click an icon to toggle it; each
@@ -188,19 +181,19 @@ end
 
 -- The Spells card's lists of enemy spells, shown one at a time by the Editing dropdown. `key`:
 -- where each spell keeps its row (the dodge reads s.ui, draw/common the others into each area);
--- `on`, its tick before you change it; `tip`, its icon's tooltip. One card holds them all, so the
+-- `on`, its tick before you change it. One card holds them all, so the
 -- rows of all but Dodge's carry the list in their names (shown without it): two rows of one name
 -- in a card would share a saved setting. Dodge's keep theirs, as their ticks are saved under them
 local LISTS = {
-  { label = "Dodge", key = "ui", suffix = "" },
+  -- a spell cast at you (`target`) is never walked or dashed out of: unticked, not to mislead
+  { label = "Dodge", key = "ui_dodge", suffix = "",
+    on = function(s) return s.motion ~= "target" end },
   { label = "Items", key = "ui_items", suffix = " (Items)" },
   { label = "Escapes", key = "ui_escape", suffix = " (Escapes)" },
   { label = "Dangerous", key = "ui_danger", suffix = " (Dangerous)",
-    on = function(s) return (s.danger or 1) >= 4 end, -- evade/zones' DANGEROUS
-    tip = function(s) return ("%s: danger %d of 5 unless you change it"):format(s.name, s.danger or 1) end },
-  { label = "Deadliest", key = "ui_deadly", suffix = " (Deadliest)",
-    on = function(s) return (s.danger or 1) >= 5 end, -- evade/zones' DEADLY
-    tip = function(s) return ("%s: danger %d of 5 unless you change it"):format(s.name, s.danger or 1) end },
+    on = function(s) return (s.danger or 1) >= 4 end }, -- evade/zones' DANGEROUS
+  { label = "Extreme", key = "ui_deadly", suffix = " (Extreme)",
+    on = function(s) return (s.danger or 1) >= 5 end }, -- evade/zones' DEADLY
 }
 
 -- One list (LISTS[i]): one open row per hero, named and pictured, its ability icons in view. On
@@ -211,7 +204,7 @@ local function spells_card(grp, spells, i)
   for _, s in ipairs(spells) do
     local h = heroes[s.hero]
     if not h and not s.item then
-      h = { image = s.hero_image or "", id = s.hero_id, spells = {} }
+      h = { image = s.hero_image or "", spells = {} }
       heroes[s.hero], order[#order + 1] = h, s.hero
     end
 
@@ -219,19 +212,17 @@ local function spells_card(grp, spells, i)
     row[#row + 1] = s
   end
 
-  local function add(name, row, how, picture, hero)
-    local tips = {}
-    for _, s in ipairs(list.tip and row or {}) do tips[s.name] = list.tip(s) end
-    local w = spell_row(grp, name .. list.suffix, row, tips, how, picture, list.key, list.on)
+  local function add(name, row, how, picture)
+    local w = spell_row(grp, name .. list.suffix, row, nil, how, picture, list.key, list.on)
     if list.suffix ~= "" then pcall(w.ForceLocalization, w, name) end
-    table.insert(list_rows, { w = w, list = i, hero = hero })
+    table.insert(list_rows, { w = w, list = i })
   end
 
   table.sort(order)
   add("Items", items, "Icon", "\u{f290}") -- shopping bag
   for _, name in ipairs(order) do
     local h = heroes[name]
-    add(name, h.spells, h.image ~= "" and "Image", h.image, h.id or -1) -- no id: never an enemy's
+    add(name, h.spells, h.image ~= "" and "Image", h.image)
   end
 end
 
@@ -242,12 +233,12 @@ local function editing(grp)
   ui.sp_list = grp:Combo("Editing", labels, CFG.DEFAULTS.sp_list)
   pcall(ui.sp_list.Icon, ui.sp_list, "\u{f0ca}") -- list
   ui.sp_list:ToolTip("Which list the hero icons below are. Click an icon to tick or untick it.\n"
-    .. "Dodge: spells walked or dashed out of. Unticked, they are not drawn either.\n"
+    .. "Dodge: spells walked or dashed out of. Unticked, a spell is still drawn.\n"
     .. "Items: spells Counterspell and your escape items may be used on.\n"
     .. "Escapes: spells your hero's own escape spells may be used on.\n"
     .. "Dangerous: spells that count as dangerous, for Dodge Only Dangerous, Only Dangerous\n"
-    .. "and Use On. Hover an icon for its danger out of the box.\n"
-    .. "Deadliest: the worst spells, for Use On's Deadliest. They count as dangerous too.")
+    .. "and the escape cards' Dangerous.\n"
+    .. "Extreme: the worst spells, for the escape cards' Extreme. They count as dangerous too.")
 end
 
 -- an escape spell's tooltip: when it is cast, and a warning on those aimed silently (all but the
@@ -257,40 +248,57 @@ local function escape_tip(e)
     .. (e.block and "" or "\nWarning: uses silent aim.")
 end
 
--- Use On, under each escape: the danger it is kept for (evade/common's use_floor), by default the
--- `danger` it comes with. `list`: the Spells tab's list that picks its spells
-local USE_ON = { "Any Spell", "Dangerous", "Deadliest" }
-local function use_on(grp, s, list)
-  local combo = grp:Combo(s.name, USE_ON, s.danger == 5 and 2 or s.danger and 1 or 0)
+-- Use On, one per escape and Counterspell: off (Off, evade/common's use_off) or the danger it is
+-- kept for (use_floor). Dangerous by default, Extreme for one kept for danger 5 (Shadow
+-- Transformation), Everything for Counterspell (2026-11-30). `tip`: what it is; the choices are
+-- left to speak for themselves
+local USE_ON = { "Off", "Everything", "Dangerous", "Extreme" }
+local function use_on(grp, s, tip)
+  local combo = grp:Combo(s.name, USE_ON, s == U.COUNTERSPELL and 1 or s.danger == 5 and 3 or 2)
   pcall(combo.Image, combo, s.image)
-  combo:ToolTip(("What %s is kept for.\n"
-    .. "Any Spell: every spell ticked in the %s list.\n"
-    .. "Dangerous: only those also ticked in the Dangerous list.\n"
-    .. "Deadliest: only those also ticked in the Deadliest list.%s"):format(s.name, list,
-    s.cc and "\nOnly ever on spells that stun, root, silence or disarm." or ""))
+  combo:ToolTip(tip)
   s.use_ui = combo
   return combo
 end
 
--- Escape Spells, beside the hero lists: your own hero's escape spells (U.EVADE_SPELLS), one list
--- per hero as on the left, under one Items list of the items you escape with and Counterspell.
--- Unticked, Evade never casts it. Each has its Use On dropdown under it
+-- at the top of the Escapes card: when the escape spells and items are cast. Not "Escape Spells", its
+-- name in Tuning until 2026-12-01
+local function escape_mode(grp)
+  local modes = { "Undodgeable", "Activation Time" }
+  ui.sp_escape_mode = grp:Combo("Escape Mode", modes, CFG.DEFAULTS.sp_escape_mode)
+  pcall(ui.sp_escape_mode.Icon, ui.sp_escape_mode, "\u{f1de}") -- sliders
+  ui.sp_escape_mode:ToolTip("When Evade picks an escape spell or item instead of a walk or dash.\n"
+    .. "Undodgeable: only when no walk or dash gets out in time.\n"
+    .. "Activation Time: also once a hit is close, even if a walk or dash would make it.\n"
+    .. "Not the same as Hit Buffer: this decides if an escape is used,\n"
+    .. "Hit Buffer decides how early it is pressed.")
+
+  local escape_time = CFG.DEFAULTS.sp_escape_time
+  ui.sp_escape_time = grp:Slider("Activation Time", 0.1, 3.0, escape_time, "%.2f s")
+  pcall(ui.sp_escape_time.Icon, ui.sp_escape_time, "\u{f2f2}") -- stopwatch
+  ui.sp_escape_time:ToolTip("A spell that hits you within this time gets an escape spell first,\n"
+    .. "even if a walk or dash would make it.\n"
+    .. "Higher: escapes used more often. Lower: kept for the closest calls.\n"
+    .. "Escapes that block where you stand are still pressed at Hit Buffer.")
+
+  -- the slider shows only under Activation Time
+  pcall(ui.sp_escape_mode.SetCallback, ui.sp_escape_mode, function()
+    pcall(ui.sp_escape_time.Visible, ui.sp_escape_time, ui.sp_escape_mode:Get() == 1)
+  end, true)
+end
+
+-- the Items card, then the Escapes card, beside the hero lists (U.EVADE_SPELLS): one Use On
+-- dropdown each, Off to turn it off. Items: the items you escape with, then Counterspell. Escapes:
+-- each hero's escape spell, by hero. Named after the Editing lists (2026-12-01)
 local function escape_card(tab)
-  local grp = tab:Create("Escape Spells", Enum.GroupSide.Right)
-  local own = { U.COUNTERSPELL }
-  local tips = { [U.COUNTERSPELL.name] = "Counterspell: parried just before a spell hits" }
+  local grp_items = tab:Create("Items", Enum.GroupSide.Right)
+  local grp = tab:Create("Escapes", Enum.GroupSide.Right)
+  escape_mode(grp)
   for _, s in ipairs(U.EVADE_SPELLS) do
-    if s.item then
-      table.insert(own, #own, s) -- before Counterspell
-      tips[s.name] = escape_tip(s)
-    end
+    if s.item then use_on(grp_items, s, escape_tip(s)) end
   end
 
-  spell_row(grp, "Items", own, tips, "Icon", "\u{f290}") -- shopping bag
-  for _, s in ipairs(own) do
-    local combo = use_on(grp, s, "Items")
-    table.insert(escape_rows, { key = s.key or "upgrade_counterspell", rows = { combo } })
-  end
+  use_on(grp_items, U.COUNTERSPELL, "Counterspell: parried just before a spell hits")
 
   -- then the heroes by name, as on the left (a copy is sorted: the table's order is the order
   -- tried)
@@ -301,67 +309,7 @@ local function escape_card(tab)
 
   table.sort(by_hero, function(x, y) return x.hero < y.hero end)
   for _, s in ipairs(by_hero) do
-    local select = grp:MultiSelect(s.hero, { { s.name, s.image, true } }, true)
-    pcall(select.Image, select, s.hero_image)
-    pcall(select.UpdateToolTips, select, { [s.name] = escape_tip(s) })
-    s.ui = select
-    table.insert(escape_rows, { key = s.key, rows = { select, use_on(grp, s, "Escapes") } })
-  end
-end
-
-local FILTER_FRAMES = 64 -- frames between looks at the match and what you own: about a second
-local match_was -- the match id last looked at, for its log line
-local filter_frames = 0
-
--- The enemy heroes in a real match (one with a match id: the sandbox, a lobby and the menus have
--- none, game_rules.match_id 0), by the last scan's heroes; nil outside one, or with none read yet
-local function match_enemies(S)
-  local okm, id = pcall(function() return game_rules.match_id() end)
-  id = okm and tonumber(id) or 0
-  if id ~= match_was then
-    match_was = id
-    U.log("menu: match id %s, %s", tostring(id), id ~= 0 and "only its enemy heroes listed" or "every hero listed")
-  end
-
-  if id == 0 or not S.me then
-    return nil
-  end
-
-  local found, any = {}, false
-  for _, p in ipairs(S.pawns or {}) do
-    local okt, same = pcall(HERO_LIB.is_same_team, S.me, p)
-    local oki, hid = pcall(HERO_LIB.get_hero_id, p)
-    hid = oki and tonumber(hid)
-    if okt and same == false and hid and hid > 0 then
-      found[hid], any = true, true
-    end
-  end
-
-  return any and found or nil
-end
-
--- Once a frame, from the entry file, with your pawn `lp` (dead or alive). In a real match the
--- Spells card lists only the enemy heroes in it; elsewhere every hero. In a match the Escape Spells
--- card lists only the escapes you own; outside one, all of them. While you are dead both are left
--- as they were. No reload: a hero who joins or swaps, or an item you buy, shows within a second
-local function filter(lp)
-  filter_frames = filter_frames + 1
-  if filter_frames % FILTER_FRAMES ~= 1 then
-    return
-  end
-
-  local S = U.state
-  local in_match = U.valid(lp)
-  if in_match and not S.me then
-    return
-  end
-
-  enemies = match_enemies(S)
-  refresh()
-
-  for _, e in ipairs(escape_rows) do
-    local owned = not in_match or U.find_ability(S.me, e.key) ~= nil
-    for _, w in ipairs(e.rows) do show(w, owned) end
+    use_on(grp, s, escape_tip(s))
   end
 end
 
@@ -440,33 +388,7 @@ local function tuning_card(tab)
   ui.sp_replan:ToolTip("How often Evade looks again for the way out while you dodge.\n"
     .. "Lower: follows spells that turn or move more closely.\nHigher: walks a steadier line.")
 
-  -- last, above the reset: when the Escape Spells card's spells and items are cast
-  local modes = { "Undodgeable", "Activation Time" }
-  ui.sp_escape_mode = grp:Combo("Escape Spells", modes, CFG.DEFAULTS.sp_escape_mode)
-  pcall(ui.sp_escape_mode.Icon, ui.sp_escape_mode, "\u{f6e2}") -- ghost
-  ui.sp_escape_mode:ToolTip("When Evade picks an escape spell or item instead of a walk or dash.\n"
-    .. "Undodgeable: only when no walk or dash gets out in time.\n"
-    .. "Activation Time: also once a hit is close, even if a walk or dash would make it.\n"
-    .. "Not the same as Hit Buffer: this decides if an escape is used,\n"
-    .. "Hit Buffer decides how early it is pressed.")
-
-  local escape_time = CFG.DEFAULTS.sp_escape_time
-  ui.sp_escape_time = grp:Slider("Activation Time", 0.1, 3.0, escape_time, "%.2f s")
-  pcall(ui.sp_escape_time.Icon, ui.sp_escape_time, "\u{f2f2}") -- stopwatch
-  ui.sp_escape_time:ToolTip("A spell that hits you within this time gets an escape spell first,\n"
-    .. "even if a walk or dash would make it.\n"
-    .. "Higher: escapes used more often. Lower: kept for the closest calls.\n"
-    .. "Escapes that block where you stand are still pressed at Hit Buffer.")
-
-  -- the slider shows only under Activation Time
-  pcall(ui.sp_escape_mode.SetCallback, ui.sp_escape_mode, function()
-    pcall(ui.sp_escape_time.Visible, ui.sp_escape_time, ui.sp_escape_mode:Get() == 1)
-  end, true)
-
-  local keys = {
-    "sp_react", "sp_dodge_gap", "sp_margin", "sp_parry_lead", "sp_escape_mode", "sp_escape_time",
-    "sp_replan",
-  }
+  local keys = { "sp_react", "sp_dodge_gap", "sp_margin", "sp_parry_lead", "sp_replan" }
   reset_button(grp, "Reset Tuning", keys, "tuning", "Reset all tuning settings.")
 end
 
@@ -539,5 +461,4 @@ end
 return {
   ui = ui,
   build = build,
-  filter = filter,
 }

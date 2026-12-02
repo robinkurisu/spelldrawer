@@ -32,6 +32,7 @@ local frame = { -- what this frame found:
   last_dash = nil, -- where the last dash was tapped from and to, until it is checked
   mods = nil, -- your modifiers, as steer read them for the command it is on
   melee_tap = -math.huge, -- when a heavy melee's parry was last tapped: it roots you as a Counterspell parry does
+  walk = true, -- whether this dodge may walk and dash (plan's moves: the Dodge list)
 }
 
 -- whether `item` is ticked in the multi-select `menu` (its ui key); an unreadable setting counts as
@@ -47,9 +48,16 @@ local function tuned(k, default)
   return ok and tonumber(v) or default
 end
 
--- the danger floor of each "Use On" choice under an escape in the Escape Spells card, by index:
--- 0 Any Spell (none), 1 Dangerous, 2 Deadliest
-local USE_ON = { 4, 5 }
+-- the danger floor of each "Use On" choice under an escape in the Items and Escapes
+-- cards, by index: 0 Off (use_off), 1 Everything (no floor), 2 Dangerous, 3 Extreme
+local USE_ON = { [2] = 4, [3] = 5 }
+
+-- escape `sp` (or Counterspell) set to Off in its Use On dropdown: never used. One that doesn't
+-- read counts as on
+local function use_off(sp)
+  local ok, i = pcall(function() return sp.use_ui:Get() end)
+  return ok and tonumber(i) == 0
+end
 
 -- The danger level escape `sp` (or Counterspell) is kept for: its Use On dropdown, else the
 -- `danger` it comes with (utils/items.lua); nil when it goes on anything
@@ -85,6 +93,7 @@ return {
   ticked = ticked,
   tuned = tuned,
   use_floor = use_floor,
+  use_off = use_off,
   secs = secs,
   fraction = fraction,
 }

@@ -22,6 +22,7 @@ local inside = require("evade.zones").inside
 local danger = require("evade.zones").danger
 local answers = require("evade.zones").answers
 local use_floor = require("evade.common").use_floor
+local use_off = require("evade.common").use_off
 local time_left = require("evade.zones").time_left
 local camera_yaw = require("evade.hero").camera_yaw
 local stat = require("evade.hero").stat
@@ -248,12 +249,11 @@ local function dash_out(o, _, goal)
   return nil, ("no %.1f m %s ends clear of it"):format(dist / CFG.UNITS_PER_M, kind)
 end
 
--- why an escape spell can't go now: its switch in the Escape Spells card off (one that doesn't read
--- counts as on), or not ready (in Debug Mode, with every reading of it, to tell a cooldown from a
+-- why an escape spell can't go now: set to Off in its card, or not ready (in Debug Mode, with
+-- every reading of it, to tell a cooldown from a
 -- wrong reading); nil when it can
 local function spell_unready(sp, ab)
-  local ok, on = pcall(function() return sp.ui:Get(sp.name) end)
-  if ok and on == false then
+  if use_off(sp) then
     return sp.name .. " off"
   end
 

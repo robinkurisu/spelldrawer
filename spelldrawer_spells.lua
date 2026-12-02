@@ -419,7 +419,7 @@ return {
   {
     id = "apollo_ultimate",
     name = "Itani Lo Sahn",
-    danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
+    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Apollo",
     image = "panorama/images/hud/abilities/fencer/fencer_ult_psd.vtex_c",
     ability = "ability_fencer_ultimate",
@@ -435,8 +435,7 @@ return {
   {
     id = "apollo_ultimate_mark",
     name = "Itani Lo Sahn Mark",
-    danger = 4, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
-    low_danger = 5,                               -- its danger level at low health (evade.lua's LOW_HEALTH)
+    danger = 5, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
     hero = "Apollo",
     image = "panorama/images/hud/abilities/fencer/fencer_ult_psd.vtex_c",
     ability = "ability_fencer_ultimate",

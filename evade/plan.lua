@@ -273,8 +273,22 @@ end
 -- a walk under way to a spot still safe: kept on when a new search calls it too late, as the search
 -- counts your reaction time again on a walk already moving
 local function walk_on(prev)
-  local goal = prev and prev.mode == "walk" and prev.goal
+  local goal = frame.walk and prev and prev.mode == "walk" and prev.goal
   return goal and not danger(goal.x, goal.y, goal.z)
+end
+
+-- The Dodge list: whether this dodge may walk and dash. Not when no area you stand in is ticked
+-- in it: those are left to Counterspell and the escapes
+local function moves(o)
+  local listed = false
+  for _, zn in ipairs(frame.zones) do
+    if zn.dodge ~= false and inside(zn, o.x, o.y, o.z) and time_left(zn, o) ~= false then
+      listed = true
+      break
+    end
+  end
+
+  frame.walk = listed
 end
 
 -- the walk to cell `c` instead of the plan's goal, if walking it gets out in time; true when it
@@ -293,7 +307,7 @@ local function walk_to(o, p, c, speed)
   return true
 end
 
--- Tuning, Escape Spells: Activation Time. A hit that close gets an escape spell before any walk or
+-- Escapes card, Escape Mode: Activation Time. A hit that close gets an escape spell before any walk or
 -- dash, its switch and danger floor as ever.
 local function activation_spell(o, p, t)
   local def = CFG.DEFAULTS
@@ -308,7 +322,13 @@ end
 local function pick_escape(o, p, t, tz, walk_ok)
   local whys = {}
   for _, e in ipairs(ESCAPES) do
-    local d, why = e.try(o, t, p.goal)
+    local d, why
+    if e.mode == "dash" and not frame.walk then
+      why = "no dash: unticked in the Dodge list"
+    else
+      d, why = e.try(o, t, p.goal)
+    end
+
     if d then
       p.mode, p[e.mode] = e.mode, d
       break
@@ -323,7 +343,7 @@ local function pick_escape(o, p, t, tz, walk_ok)
   elseif p.mode == "dash" or p.mode == "spell" then
     p.goal, p.path = p[p.mode], { { x = o.x, y = o.y, z = o.z }, p[p.mode] }
   elseif p.mode == "counterspell" then
-    if tz and tz.lingers then
+    if tz and tz.lingers and frame.walk then
       p.lead = math.min(tuning.counter_lead, LINGER_LEAD) -- walked out along the path until the parry
     else
       p.goal, p.path = nil, nil -- it is blocked where you stand: no walking
@@ -345,13 +365,14 @@ local function plan_once(o, prev, t, tz, urgent)
   local speed, slow, crawl = walk_speed()
   local hold = pinned()
   walk_info.slow, walk_info.crawl, walk_info.hold = slow, crawl and speed, hold
-  local walk_ok = not hold and p.goal and select(2, way_out(o, p.path, speed))
+  local walk = frame.walk and not hold
+  local walk_ok = walk and p.goal and select(2, way_out(o, p.path, speed))
   p.t = t
-  if not hold and not walk_ok then
+  if walk and not walk_ok then
     walk_ok = walk_to(o, p, p.first, speed)
   end
 
-  if not hold and not walk_ok then
+  if walk and not walk_ok then
     walk_ok = walk_to(o, p, p.near, speed)
   end
 
@@ -359,7 +380,7 @@ local function plan_once(o, prev, t, tz, urgent)
 
   local act = activation_spell(o, p, t)
   local quick = not act and walk_ok and not walk_on(prev) and not urgent and not airborne() and t
-    and p.walk + WALK_SLACK > t and dash_out(o, t, p.goal)
+    and p.walk + WALK_SLACK > t and frame.walk and dash_out(o, t, p.goal)
   if act then
     p.mode, p.spell = "spell", act
     if act.block then
@@ -514,6 +535,7 @@ end
 -- A new plan, from `o`, against the areas you stand in (the soonest hitting in `t`, area `tz`);
 -- `prev` is the plan it replaces, `hp` your health for the dodge's log.
 local function plan_new(o, prev, t, tz, urgent, hp)
+  moves(o)
   pick_hazards(o)
   pick_lean(o, prev)
   local p = plan_once(o, prev, t, tz, urgent)

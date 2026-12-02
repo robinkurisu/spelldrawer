@@ -4,6 +4,16 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.5.6", {
+    "Spells tab: an Editing dropdown switches between the Dodge, Items, Escapes, Dangerous and Extreme lists.",
+    "Dodge: ticked spells are walked or dashed out of.",
+    "Items and Escapes lists: Counterspell, items and your hero's escape spell are used only on spells ticked there.",
+    "Dangerous and Extreme: choose which spells count as each.",
+    "Items and Escapes cards: each item, Counterspell and escape spell has one dropdown: Off turns it off, or keep it for Everything, Dangerous or Extreme spells.",
+    "Tuning's Escape Spells (Undodgeable or Activation Time) is now Escape Mode, at the top of the Escapes card.",
+    "A dash with under 0.12 s to spare is no longer picked over a faster one.",
+    "Itani Lo Sahn is danger 4 by default, and its mark danger 5.",
+  } },
   { "1.5.5", {
     "A cleansed Static Charge or Binding Word no longer spends Counterspell, a recast mark after a dispel keeps its own timer, and any mark on you is parried even if its caster hides.",
     "Shiv's Slice and Dice echo moves along its lane as it flies, instead of staying timed from its start.",
