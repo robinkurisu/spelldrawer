@@ -249,16 +249,25 @@ end
 -- ones that block where you stand)
 local function escape_tip(e)
   return e.name .. ": cast when no walk or dash gets out in time"
+    .. (e.cc and "\nOnly used on crowd control: stuns, sleeps, roots, silences, disarms,\n"
+      .. "grabs and pulls." or "")
     .. (e.block and "" or "\nWarning: uses silent aim.")
 end
 
 -- Use On, one per escape and Counterspell: off (Off, evade/common's use_off) or the danger it is
 -- kept for (use_floor). Dangerous by default, Extreme for one kept for danger 5 (Shadow
--- Transformation), Everything for Counterspell (2026-11-30). `tip`: what it is; the choices are
--- left to speak for themselves
+-- Transformation), Everything for those in EVERYTHING. `tip`: what it is; the choices are left
+-- to speak for themselves
 local USE_ON = { "Off", "Everything", "Dangerous", "Extreme" }
+local EVERYTHING = { -- on Everything by default (Unstoppable still only answers crowd control)
+  ["Counterspell"] = true,
+  ["Warp Stone"] = true,
+  ["Unstoppable"] = true,
+}
+
 local function use_on(grp, s, tip)
-  local combo = grp:Combo(s.name, USE_ON, s == U.COUNTERSPELL and 1 or s.danger == 5 and 3 or 2)
+  local default = EVERYTHING[s.name] and 1 or s.danger == 5 and 3 or 2
+  local combo = grp:Combo(s.name, USE_ON, default)
   pcall(combo.Image, combo, s.image)
   combo:ToolTip(tip)
   s.use_ui = combo
