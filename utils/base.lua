@@ -1,5 +1,5 @@
 -- The shared table every utils file adds to (U, returned by utils/all.lua), and what everything logs
--- and times with. The util files call each other through U, so one replaced on it (as the harness
+-- and times with. The util files call each other through U, so one replaced on it (as a test
 -- does) is the one they all use.
 
 local fmt = string.format

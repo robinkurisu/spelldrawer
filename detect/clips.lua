@@ -2,7 +2,7 @@
 -- and sounds are often the earliest tell (throws, melee, item aims, guardians).
 
 local U = require("utils.all")
-local SPELLS = require("spelldrawer_spells")
+local SPELLS = require("spells.all")
 local debug_log = require("detect.debuglog")
 
 local CFG = U.CFG

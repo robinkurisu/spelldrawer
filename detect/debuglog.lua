@@ -2,7 +2,7 @@
 -- where a shot or dive really landed against where it was drawn).
 
 local U = require("utils.all")
-local SPELLS = require("spelldrawer_spells")
+local SPELLS = require("spells.all")
 local P = require("detect.predict")
 
 local CFG = U.CFG

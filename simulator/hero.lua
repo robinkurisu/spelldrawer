@@ -10,12 +10,12 @@ local abs = math.abs
 local atan = math.atan
 local pi = math.pi
 
-local UPM = require("sim.common").UPM
-local HERO_R = require("sim.common").HERO_R
-local LINE_SPEED = require("sim.common").LINE_SPEED
-local caster = require("sim.common").caster
-local lerp = require("sim.common").lerp
-local around = require("sim.common").around
+local UPM = require("simulator.common").UPM
+local HERO_R = require("simulator.common").HERO_R
+local LINE_SPEED = require("simulator.common").LINE_SPEED
+local caster = require("simulator.common").caster
+local lerp = require("simulator.common").lerp
+local around = require("simulator.common").around
 
 local CONE_TIME = 0.6 -- seconds a cone is up, for one without a `cone_time`
 local AURA_TIME = 1.5 -- seconds an aura is up, for one without a `duration`

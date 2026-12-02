@@ -7,9 +7,9 @@ local S = U.state
 local sqrt = math.sqrt
 local atan = math.atan
 
-local UPM = require("sim.common").UPM
-local caster = require("sim.common").caster
-local around = require("sim.common").around
+local UPM = require("simulator.common").UPM
+local caster = require("simulator.common").caster
+local around = require("simulator.common").around
 
 -- the spell cast at you standing at `o`, from angle `a`
 local function shape(o, spell, rec, a)

@@ -4,7 +4,7 @@
 -- over; each is scored dodged, countered or hit. A shot with a `windup` aims for that long before
 -- it flies, as in the game.
 --
--- sim/
+-- simulator/
 --   handlers.lua  this file: what spelldrawer.lua calls (update), cast, and the score
 --   line.lua      "line": a lane, with its wind-up or held charge
 --   arc.lua       "arc": a lob, or a dive
@@ -14,19 +14,19 @@
 --   common.lua    where a spell is cast from and aimed at, the stand-in caster, distances
 
 local U = require("utils.all")
-local SPELLS = require("spelldrawer_spells")
+local SPELLS = require("spells.all")
 local ui = require("menu.controls").ui
 
 local S = U.state
 local sqrt = math.sqrt
 
-local UPM = require("sim.common").UPM
-local start = require("sim.common").start
-local line = require("sim.line")
-local arc = require("sim.arc")
-local hero = require("sim.hero")
-local target = require("sim.target")
-local wall = require("sim.wall")
+local UPM = require("simulator.common").UPM
+local start = require("simulator.common").start
+local line = require("simulator.line")
+local arc = require("simulator.arc")
+local hero = require("simulator.hero")
+local target = require("simulator.target")
+local wall = require("simulator.wall")
 
 local score = { dodged = 0, hit = 0, countered = 0 } -- the spells so far, by how they ended
 local next_at = 0 -- S.rt the next spell is cast at

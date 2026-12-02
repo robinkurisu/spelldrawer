@@ -2,7 +2,7 @@
 -- its lane is laid at once and needs no tracking.
 
 local U = require("utils.all")
-local SPELLS = require("spelldrawer_spells")
+local SPELLS = require("spells.all")
 local P = require("detect.predict")
 local debug_log = require("detect.debuglog")
 

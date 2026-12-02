@@ -8,10 +8,10 @@ local CFG = U.CFG
 local S = U.state
 local sqrt = math.sqrt
 
-local UPM = require("sim.common").UPM
-local HERO_R = require("sim.common").HERO_R
-local lerp = require("sim.common").lerp
-local ranged_from = require("sim.common").ranged_from
+local UPM = require("simulator.common").UPM
+local HERO_R = require("simulator.common").HERO_R
+local lerp = require("simulator.common").lerp
+local ranged_from = require("simulator.common").ranged_from
 
 local ARC_TIME = 1.0 -- seconds a lob is in the air, for one without a `duration`
 local ARC_HEIGHT = 3 -- meters a lob rises above the straight line (not a straight dive)

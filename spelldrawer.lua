@@ -1,19 +1,19 @@
 -- Spell Drawer | draws known spell particles and spell entities in the world
 --
 -- Entry point: loads the modules and wires the game callbacks.
---   spelldrawer_spells.lua  spell registry (add new spells here)
+--   spells/                 spell registry, a file per motion (add new spells here; spells/all.lua)
 --   utils/                  config, shared state, safe-access helpers (utils/all.lua)
 --   menu/                   menu controls and the Changelog panel (menu/controls.lua)
 --   detect/                 detection, particle tracking, landing prediction (detect/handlers.lua)
 --   draw/                   world-space drawing (draw/handlers.lua)
 --   evade/                  the dodge: its plan and its keys (evade/handlers.lua)
---   sim/                    spell simulator: casts registry spells at you to test the dodge (sim/handlers.lua)
+--   simulator/              spell simulator: casts registry spells at you to test the dodge (simulator/handlers.lua)
 --   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
 local VERSION = "1.5.6"
 local MODULES = {
-  "spelldrawer_spells",
+  "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.wall", "spells.all",
   "utils.base", "utils.config", "utils.items", "utils.state", "utils.access", "utils.text",
   "utils.world", "utils.abilities", "utils.units", "utils.all",
   "menu.controls", "menu.changelog", "menu.panel",
@@ -25,7 +25,8 @@ local MODULES = {
   "evade.common", "evade.zones", "evade.hero", "evade.keys", "evade.casting", "evade.spellkeys",
   "evade.hazards", "evade.search", "evade.parry", "evade.escape", "evade.guard", "evade.debuglog",
   "evade.plan", "evade.steer", "evade.handlers",
-  "sim.common", "sim.line", "sim.arc", "sim.hero", "sim.target", "sim.wall", "sim.handlers",
+  "simulator.common", "simulator.line", "simulator.arc", "simulator.hero", "simulator.target",
+  "simulator.wall", "simulator.handlers",
   "dispel.debuffs", "dispel.rules", "dispel.scan", "dispel.press", "dispel.handlers",
 }
 
@@ -33,13 +34,13 @@ local MODULES = {
 for _, name in ipairs(MODULES) do package.loaded[name] = nil end
 
 local U = require("utils.all")
-local SPELLS = require("spelldrawer_spells")
+local SPELLS = require("spells.all")
 local menu = require("menu.controls")
 local panel = require("menu.panel")
 local detect = require("detect.handlers")
 local draw = require("draw.handlers")
 local evade = require("evade.handlers")
-local sim = require("sim.handlers")
+local sim = require("simulator.handlers")
 local dispel = require("dispel.handlers")
 
 menu.build(SPELLS)

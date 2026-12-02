@@ -5,7 +5,7 @@
 -- Per frame, spelldrawer.lua calls scan, then track_modifiers, then track_projectiles. The
 -- game's callbacks call the others.
 --
--- Names in backticks (`windup`, `echo`, ...) are fields of a spell entry in spelldrawer_spells.lua.
+-- Names in backticks (`windup`, `echo`, ...) are fields of a spell entry in spells/ (spells/all.lua).
 --
 -- detect/
 --   handlers.lua   this file: what spelldrawer.lua calls

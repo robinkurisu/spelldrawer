@@ -204,8 +204,12 @@ local function spells_card(grp, spells, i)
   for _, s in ipairs(spells) do
     local h = heroes[s.hero]
     if not h and not s.item then
-      h = { image = s.hero_image or "", spells = {} }
+      h = { image = "", spells = {} }
       heroes[s.hero], order[#order + 1] = h, s.hero
+    end
+
+    if h and h.image == "" and s.hero_image then -- on one of his entries, whichever
+      h.image = s.hero_image
     end
 
     local row = s.item and items or h.spells -- an item goes in the Items list, not under a hero

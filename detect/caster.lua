@@ -2,7 +2,7 @@
 -- particle's owner, and the hero playing a spell's hero when nothing says.
 
 local U = require("utils.all")
-local SPELLS = require("spelldrawer_spells")
+local SPELLS = require("spells.all")
 
 local S = U.state
 local try = U.try
@@ -31,7 +31,11 @@ local CHARGE_SPELLS = {} -- entries with a `charge_particle` or `charge_anim`
 local THROW_SPELLS = {} -- entries with a `throw_anim` or `lob_anim`
 local CAST_SOUNDS = {} -- sound name -> the entry with that `cast_sound`
 
-local hero_ids = {} -- hero -> his id, from his first entry
+local hero_ids = {} -- hero -> his id, from whichever of his entries has `hero_id`
+
+for _, s in ipairs(SPELLS) do
+  hero_ids[s.hero] = hero_ids[s.hero] or s.hero_id
+end
 
 for _, s in ipairs(SPELLS) do
   if s.cast_particle then
@@ -54,9 +58,7 @@ for _, s in ipairs(SPELLS) do
     CAST_SOUNDS[s.cast_sound] = s
   end
 
-  -- `hero_id` is only written on a hero's first entry
-  hero_ids[s.hero] = hero_ids[s.hero] or s.hero_id
-  s.hero_id = hero_ids[s.hero]
+  s.hero_id = hero_ids[s.hero] -- `hero_id` is written on one entry per hero
 end
 
 -- the spells whose menu toggle is on, in registry order

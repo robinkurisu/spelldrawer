@@ -11,7 +11,7 @@ local log = U.log
 
 local PAWN = "C_CitadelPlayerPawn"
 
--- whether the spell is detected: always, unless it has a `ui` that says no (the harness's, to
+-- whether the spell is detected: always, unless it has a `ui` that says no (a test's, to
 -- test one spell alone; the menu's Dodge list only decides walking and dashing, 2026-11-30)
 local function enabled(s)
   return not s.ui or s.ui:Get(s.name)

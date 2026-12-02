@@ -8,12 +8,12 @@ local CFG = U.CFG
 local S = U.state
 local sqrt = math.sqrt
 
-local UPM = require("sim.common").UPM
-local HERO_R = require("sim.common").HERO_R
-local LINE_SPEED = require("sim.common").LINE_SPEED
-local lerp = require("sim.common").lerp
-local seg_dist = require("sim.common").seg_dist
-local ranged_from = require("sim.common").ranged_from
+local UPM = require("simulator.common").UPM
+local HERO_R = require("simulator.common").HERO_R
+local LINE_SPEED = require("simulator.common").LINE_SPEED
+local lerp = require("simulator.common").lerp
+local seg_dist = require("simulator.common").seg_dist
+local ranged_from = require("simulator.common").ranged_from
 
 -- the lane cast at you standing at `o`, from angle `a`, aimed at `aim`
 local function shape(o, spell, rec, a, aim)

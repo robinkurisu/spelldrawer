@@ -3,7 +3,7 @@
 -- switches is still dodged.
 --
 -- Names in backticks (`motion`, `contact`, ...) are fields of a spell entry in
--- spelldrawer_spells.lua.
+-- spells/ (spells/all.lua).
 --
 -- draw/
 --   handlers.lua  this file: what spelldrawer.lua calls

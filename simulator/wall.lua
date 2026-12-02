@@ -7,14 +7,14 @@ local S = U.state
 local sqrt = math.sqrt
 local atan = math.atan
 
-local UPM = require("sim.common").UPM
-local NEAR = require("sim.common").NEAR
-local FAR = require("sim.common").FAR
-local HERO_R = require("sim.common").HERO_R
-local caster = require("sim.common").caster
-local lerp = require("sim.common").lerp
-local seg_dist = require("sim.common").seg_dist
-local around = require("sim.common").around
+local UPM = require("simulator.common").UPM
+local NEAR = require("simulator.common").NEAR
+local FAR = require("simulator.common").FAR
+local HERO_R = require("simulator.common").HERO_R
+local caster = require("simulator.common").caster
+local lerp = require("simulator.common").lerp
+local seg_dist = require("simulator.common").seg_dist
+local around = require("simulator.common").around
 
 local WALL_TIME = 1.1 -- seconds from a wall laid to its hands popping (Grasping Hands' GroundAuraPopDelay)
 local WALL_LEN = 14 -- meters of it (ZombieWallLength)

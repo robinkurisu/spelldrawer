@@ -4,7 +4,7 @@
 -- debuffs on you, or on him, add up to.
 --
 -- dispel/
---   handlers.lua  this file: what spelldrawer.lua calls (steer), and what the harness tests
+--   handlers.lua  this file: what spelldrawer.lua calls (steer)
 --   debuffs.lua   the debuffs it removes and their levels: the file to edit when a hero changes
 --   rules.lua     when the debuffs on a hero call for a dispel
 --   scan.lua      reads the debuffs on you and your allies, and who needs a dispel
