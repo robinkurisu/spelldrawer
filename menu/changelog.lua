@@ -4,6 +4,9 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.6.1", {
+    "Vindicta's Flight traces for a ceiling and checks it can climb high enough before the spell hits, or it isn't used.",
+  } },
   { "1.6.0", {
     "Vindicta's Flight answers Infernus' Concussive Combustion with Circles unticked in Block Entering too. Before, it was never used on it.",
     "Flight is no longer used on Victor's Shocking Reanimation: it doesn't climb high enough in time, so it was spent for nothing.",
