@@ -4,6 +4,13 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.6.0", {
+    "Vindicta's Flight answers Infernus' Concussive Combustion with Circles unticked in Block Entering too. Before, it was never used on it.",
+    "Flight is no longer used on Victor's Shocking Reanimation: it doesn't climb high enough in time, so it was spent for nothing.",
+    "Warp Stone answers Concussive Combustion and Shocking Reanimation with Circles unticked in Block Entering too.",
+    "Inside those two rings, Warp Stone now waits and goes just before the blast (timed by Hit Buffer). Before, it went right away, and Infernus could walk after you and catch you in the ring again. If it's too late to get clear, Warp Stone isn't used, so it isn't wasted.",
+    "Warp Stone, Sanguine Retreat and Quantum Entanglement no longer land you inside Concussive Combustion or Shocking Reanimation.",
+  } },
   { "1.5.9", {
     "The Enable Dodging switch is gone: dodging is on whenever Enable is. Turn spells on or off one by one in the Spells tab, and Auto Parry with its own Heroes and Guardians ticks.",
     "The Latency card (Auto Reaction Time and Set from Latency) is gone: measuring your latency could crash the game when you fired. Set Reaction Time by hand.",
