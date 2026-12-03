@@ -31,7 +31,10 @@
 --                 it names whose ring it is, and yours or an ally's is not followed
 --   big_area      true for a ring too big to walk out of while its hero follows you (Concussive
 --                 Combustion): with its shape unticked in Block Entering, Evade never walks or dashes
---                 you out of it, and only Counterspell answers its hit, while you stand in it
+--                 you out of it, while you stand in it: a parry or an escape spell answers its hit.
+--                 Warp Stone waits for it, pressed Hit Buffer before the blast either way
+--   tall          true for a blast that reaches higher than Flight climbs (Shocking Reanimation): Flight
+--                 is kept, never spent on it
 
 return {
   {
@@ -190,6 +193,7 @@ return {
     radius_prop = "Radius",                       -- 18 m in vdata, scales with spirit range
     radius = 18,
     big_area = true,
+    tall = true,                                  -- Flight pressed at once still got hit (2026-12-03)
   },
   {
     id = "graves_gravestone",

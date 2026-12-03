@@ -48,9 +48,10 @@ local function plan_live(p)
   end
 
   -- pressed at once, or (as in escape.cast) timed to the hit
-  local waits = (p.targeted or p.spell.block) and not p.spell.up
+  local sp = p.spell
+  local waits = sp.lead or (p.targeted or sp.block) and not sp.up
   return not p.cast_at and (not waits or not left
-    or left <= p.spell.cast + math.min(tuning.counter_lead, p.spell.dur / 2) + SPELL_HOLD)
+    or left <= sp.cast + (sp.lead or math.min(tuning.counter_lead, sp.dur / 2)) + SPELL_HOLD)
 end
 
 -- Debug Mode: a spell key pressed with a dodge planned, held back or not, and why; twice a second

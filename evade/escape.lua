@@ -335,6 +335,21 @@ local function flight_late(sp, o, targeted)
   return nil
 end
 
+-- Whether (x, y) with feet at h is in a ring with `flag` set (`big`: too big to walk out of;
+-- `tall`: too high to fly over): among the areas to leave, or with Circles unguarded among the
+-- spells cast at you, which no spot is otherwise checked against
+local function in_ring(flag, x, y, h)
+  for _, list in ipairs({ frame.zones, frame.targets }) do
+    for _, zn in ipairs(list) do
+      if zn[flag] and inside(zn, x, y, h) then
+        return true
+      end
+    end
+  end
+
+  return false
+end
+
 -- Weighs the escape spell's spot at angle `a`, `dist` out, cut short at a wall, into `c`: the best
 -- clear of hazards by spot_score (of equals, the one nearest `goal`), the one taken with every
 -- weight at 0 (`plain`, Debug Mode), and one ending in a hazard.
@@ -345,7 +360,7 @@ local function weigh_blink(c, sp, o, goal, dist, a)
   local len = f >= 1 and dist or math.max(0, f * dist - CELL / 2) -- stopped short of a wall
   local x, y = o.x + ux * len, o.y + uy * len
   local z = floor_at(x, y, o.z)
-  if not z or danger(x, y, z) then
+  if not z or danger(x, y, z) or in_ring("big", x, y, z) then
     return
   end
 
@@ -399,6 +414,17 @@ local function blink_spot(sp, o, goal)
   return nil, ("no %s spot within %.1f m is clear of it"):format(sp.name, dist / CFG.UNITS_PER_M)
 end
 
+-- whether a spell cast at you is one that follows you, not only a `big` ring sorted among them
+local function follows_you()
+  for _, zn in ipairs(frame.targets) do
+    if not zn.big then
+      return true
+    end
+  end
+
+  return false
+end
+
 -- Your hero's escape spell `sp` (ability `ab`) cast at a spot clear of every area. Every area you
 -- stand in has to hit after the flight starts: you are untargetable from then, and at the clear
 -- spot after. Else nil and why not. `targeted`: against a spell cast at you.
@@ -409,9 +435,14 @@ local function spell_out(sp, ab, o, t, goal, targeted)
   end
 
   if sp.up then
-    -- flying up loses no spell that follows you, and its key again ends it
-    if targeted then
+    -- flying up loses no spell that follows you, and its key again ends it. A ring too big to walk
+    -- out of (`big`, Concussive Combustion) is only among them with Circles unguarded: flown over
+    if targeted and follows_you() then
       return nil, sp.name .. " loses no spell cast at you"
+    end
+
+    if in_ring("tall", o.x, o.y, o.z) then
+      return nil, sp.name .. " doesn't climb over this blast"
     end
 
     if U.has_modifier(S.me, sp.key) then
@@ -430,8 +461,9 @@ local function spell_out(sp, ab, o, t, goal, targeted)
     return block_spot(sp, o, t)
   end
 
-  -- one that leaves you targetable (`solid`: Warp Stone) loses no spell that follows you
-  if targeted and sp.solid then
+  -- one that leaves you targetable (`solid`: Warp Stone) loses no spell that follows you; a `big`
+  -- ring is warped out of
+  if targeted and sp.solid and follows_you() then
     return nil, sp.name .. " loses no spell cast at you"
   end
 
@@ -452,6 +484,12 @@ local function blink_out(o, t, goal, targeted, late)
     local ab = (targeted or (sp.late or false) == (late or false)) and U.find_ability(S.me, sp.key)
     if ab then
       local spot, why = spell_out(sp, ab, o, t, goal, targeted)
+      -- Warp Stone in a ring that follows its hero (`big`): pressed to be clear (`cast`) Hit Buffer
+      -- before the blast, as warped out early he walks after you and has you again
+      if spot and t and sp.solid and in_ring("big", o.x, o.y, o.z) then
+        spot.lead = tuning.counter_lead
+      end
+
       if spot then
         return spot
       end
@@ -483,9 +521,22 @@ local function cast(cmd, p)
   -- Against a spell cast at you it waits for the hit: pressed so the hit lands Hit Buffer into the
   -- flight (no later than halfway through it). One that blocks waits so against an area too, and is
   -- pressed where you look. One that takes you up (Flight) is pressed at once: the higher by the
-  -- hit
-  if (p.targeted or sp.block) and not sp.up and not p.cast_at
-    and p.t - (S.now - p.at) > sp.cast + math.min(tuning.counter_lead, sp.dur / 2) then
+  -- hit. One given a `lead` (Warp Stone in a big ring) waits to be clear that long before it
+  local left = p.t and p.t - (S.now - p.at)
+  if (sp.lead or (p.targeted or sp.block) and not sp.up) and not p.cast_at
+    and left > sp.cast + (sp.lead or math.min(tuning.counter_lead, sp.dur / 2)) then
+    return
+  end
+
+  -- one that waited and can no longer be clear by the hit isn't pressed: it would be spent for
+  -- nothing. The next plan finds it too late and tries the rest
+  if sp.lead and not p.cast_at and left < sp.cast then
+    if ui.sp_debug:Get() and not p.late_told then
+      p.late_told = true
+      U.log("dodge: %s not pressed, %s before the hit is under its %s", sp.name, secs(left),
+        secs(sp.cast))
+    end
+
     return
   end
 
