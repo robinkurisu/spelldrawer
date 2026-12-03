@@ -28,7 +28,6 @@ local walk_speed = require("evade.hero").walk_speed
 local airborne = require("evade.hero").airborne
 local notify_stale = require("evade.hero").notify_stale
 local wind_up = require("evade.casting").wind_up
-local sync_react = require("evade.keys").sync_react
 local pick_hazards = require("evade.hazards").pick_hazards
 local pick_lean = require("evade.hazards").pick_lean
 local path_to = require("evade.search").path_to
@@ -582,7 +581,6 @@ local function update()
   pick_zones()
   -- after pick_zones: wind_up asks dire_now, which reads this frame's areas and your health
   frame.wind = wind_up()
-  sync_react() -- Auto Reaction Time moves the slider before it is read
   tuning.react = math.max(MIN_REACT, tuned("sp_react", CFG.DEFAULTS.sp_react)) + frame.wind
   log_counter()
   notify_stale()

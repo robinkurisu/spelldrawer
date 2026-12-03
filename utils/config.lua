@@ -60,7 +60,6 @@ U.CFG = {
     sp_sim_gap = 1.5,
     sp_sim_cd = false,   -- Simulator: a simulated block puts Counterspell down for its cooldown
     sp_react = 0.15,     -- Tuning: seconds from deciding to the move taking hold
-    sp_react_auto = false, -- Tuning: Reaction Time follows your measured delay (Auto Reaction Time)
     sp_margin = 1.0,     -- Tuning: meters kept from an area's edge
     -- In a match the parry was up 0.14-0.24 s after its tap (18 parries, 2026-11-13): at 0.25 s 4
     -- of 9 blocked and 4 lost by 0.02-0.06 s. Its 0.8 s window leaves 0.35 s for a hit that comes

@@ -15,7 +15,7 @@
 --   escape.lua     walk and dash timing, and escape spells planned and pressed
 --   parry.lua      Counterspell and the melee parry, planned and tapped
 --   hero.lua       your hero: speed, stats, stunned or rooted, in the air
---   keys.lua       input bits, your buttons, Input Control, your delay measured from your shots
+--   keys.lua       input bits, your buttons, Input Control
 --   casting.lua    your own channels and wind-ups, and letting a charge go
 --   spellkeys.lua  your spell keys held back during a dodge
 --   guard.lua      your keys kept out of an area while you stand clear
@@ -28,5 +28,4 @@ local steer = require("evade.steer")
 return {
   update = plan.update,
   steer = steer.steer,
-  note_net_message = require("evade.keys").note_net_message,
 }

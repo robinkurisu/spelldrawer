@@ -160,14 +160,6 @@ callback.on_bullet_create:set(function(d)
   if not ok then log("bullet error: %s", err) end
 end)
 
-if callback.on_received_net_message then -- your shots' bullets, to measure your delay (Set from Latency)
-  callback.on_received_net_message:set(function(id, msg)
-    if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-    local ok, err = timed("delay", evade.note_net_message, id, msg)
-    if not ok then log("delay error: %s", err) end
-  end)
-end
-
 if callback.on_start_sound then -- a guardian's melee wind-up, for Auto Parry; Debug Mode logs its sounds
   callback.on_start_sound:set(guarded("sound", detect.track_sound))
 end

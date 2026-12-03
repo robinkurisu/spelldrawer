@@ -24,7 +24,6 @@ local MOVE_KEYS = require("evade.keys").MOVE_KEYS
 local buttons = require("evade.keys").buttons
 local key_names = require("evade.keys").key_names
 local log_presses = require("evade.keys").log_presses
-local note_command = require("evade.keys").note_command
 local channeling = require("evade.casting").channeling
 local casting = require("evade.casting").casting
 local read_wind = require("evade.casting").read_wind
@@ -205,7 +204,6 @@ end
 local function steer(cmd)
   S.evade_cmd = nil
   frame.mods = S.me and U.try(S.me, "get_modifiers")
-  note_command(cmd)
   log_presses(cmd)
   read_wind()
 
