@@ -1,8 +1,7 @@
 # Releases the committed build in release/ (see SHIPPED in spelldrawer.lua).
 # Build it yourself: tools/build_bytecode.py writes release/evade.lua and release/version.txt; commit both and push.
 # Auto update reads that pair from this repo's main branch, so the push itself ships it to current installs.
-# This checks the pair, sends it to https://kurisumaki.se/umbrella/ for older installs and makes the GitHub release.
-# Secrets: FTP_HOST, FTP_USER, FTP_PASS, FTP_DIR (the folder served as https://kurisumaki.se/umbrella/).
+# This checks the pair and makes the GitHub release.
 name: release
 on:
   push:
@@ -25,17 +24,6 @@ jobs:
           read -r v size < release/version.txt
           [ "$size" = "$(stat -c%s release/evade.lua)" ] || { echo "release/version.txt names $size bytes, evade.lua has $(stat -c%s release/evade.lua): commit both from one build"; exit 1; }
           echo "v$v, $size bytes"
-      # shortcut: the FTP server is only for installs of 1.5.0 and older, which update from it; drop this step and its four secrets once those have updated
-      # evade.lua first: version.txt must never name a file that isn't there yet
-      - name: upload
-        env:
-          FTP_HOST: ${{ secrets.FTP_HOST }}
-          FTP_USER: ${{ secrets.FTP_USER }}
-          FTP_PASS: ${{ secrets.FTP_PASS }}
-          FTP_DIR: ${{ secrets.FTP_DIR }}
-        run: |
-          curl --fail --ssl-reqd -T release/evade.lua --user "$FTP_USER:$FTP_PASS" "ftp://$FTP_HOST/$FTP_DIR/evade.lua"
-          curl --fail --ssl-reqd -T release/version.txt --user "$FTP_USER:$FTP_PASS" "ftp://$FTP_HOST/$FTP_DIR/version.txt"
       # a GitHub release per version: its CHANGELOG lines (menu/changelog.lua), the commits since the last release, evade.lua attached
       - name: github release
         env:

@@ -179,7 +179,6 @@ log("v%s loaded with %d registered spell(s)", VERSION, #SPELLS)
 -- by build_bytecode.py and read from this repo's main branch: pushing them ships them. A newer
 -- evade.lua replaces this file and a notification asks for a reload: reloading by itself stalls
 -- the game (see notify_stale in the evade module).
--- Read from GitHub, not the FTP server 1.5.0 and older update from: only a push here ships code.
 -- Checked as the script loads, then every UPDATE_EVERY of real time while frames run
 local SHIPPED = false
 local UPDATE_URL = "https://raw.githubusercontent.com/robinkurisu/spelldrawer/main/release/"
