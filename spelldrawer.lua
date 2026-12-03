@@ -11,7 +11,7 @@
 --   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
-local VERSION = "1.5.7"
+local VERSION = "1.5.8"
 local MODULES = {
   "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.wall", "spells.all",
   "utils.base", "utils.config", "utils.items", "utils.state", "utils.access", "utils.text",

@@ -4,7 +4,7 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
-  { "1.5.7", {
+  { "1.5.8", {
     "New Latency card under Tuning: Auto Reaction Time (off by default) keeps Reaction Time at 0.10 s plus your latency as it changes, and Set from Latency sets it once.",
     "Your latency is measured from your own shots, each timed to the server's reply, the middle of your last 10. The Set from Latency button shows the reading; fire a few shots to get one.",
   } },
