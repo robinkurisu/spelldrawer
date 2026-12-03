@@ -112,7 +112,7 @@ local DEBUFFS = {
   citadel_ability_static_charge_v2 = { { "modifier_citadel_staticcharge", 3 } },
   ability_power_surge = { { "modifier_power_surge_debuff", 1 } },
   -- Shiv
-  citadel_ability_shiv_dagger = { { "modifier_shiv_thrown_shiv_damage_debuff", 2 }, { "modifier_shiv_thrown_shiv_slow_debuff", 1 } }, -- Serrated Knives
+  citadel_ability_shiv_dagger = { { "modifier_shiv_thrown_shiv_damage_debuff", 2, 3 }, { "modifier_shiv_thrown_shiv_slow_debuff", 1 } }, -- Serrated Knives
   citadel_ability_shiv_dash = { { "modifier_shiv_dash_debuff", 1 } },               -- Slice and Dice
   -- Silver
   ability_werewolf_kickflip = { { "disarm", 3 }, { "enemysuccess", 3 }, { "debuff", 1 } }, -- Boot Kick
