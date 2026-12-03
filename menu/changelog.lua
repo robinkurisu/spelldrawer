@@ -6,6 +6,7 @@
 local CHANGELOG = {
   { "1.5.9", {
     "The Enable Dodging switch is gone: dodging is on whenever Enable is. Turn spells on or off one by one in the Spells tab, and Auto Parry with its own Heroes and Guardians ticks.",
+    "The Latency card (Auto Reaction Time and Set from Latency) is gone: measuring your latency could crash the game when you fired. Set Reaction Time by hand.",
     "Reaction Time goes up to 0.50 s.",
     "Dispel Magic waits for 3 stacks of Shiv's Serrated Knives before counting them, instead of counting the first knife.",
   } },
