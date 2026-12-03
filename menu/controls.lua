@@ -404,7 +404,7 @@ end
 -- Tuning, under Filters: the timings and room Evade plans with, to tinker with
 local function tuning_card(tab)
   local grp = tab:Create("Tuning")
-  ui.sp_react = grp:Slider("Reaction Time", 0.1, 0.3, CFG.DEFAULTS.sp_react, "%.2f s")
+  ui.sp_react = grp:Slider("Reaction Time", 0.1, 0.5,CFG.DEFAULTS.sp_react, "%.2f s")
   pcall(ui.sp_react.Icon, ui.sp_react, "\u{f0e7}") -- bolt
   ui.sp_react:ToolTip("Time Evade allows for your hero to start moving once it decides.\n"
     .. "Higher: leaves more room, so it gives up on close calls and parries instead.\n"

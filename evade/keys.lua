@@ -101,7 +101,7 @@ local SHOTS_KEPT = 10 -- the delay is the median of the last this many shots, so
 -- seconds of Reaction Time that aren't ping: the next command, your hero speeding up. The default
 -- 0.15 s worked at 52 ms ping (2026-12-02), so 0.10 + ping gives it back there
 local REACT_BASE = 0.10
-local REACT_MIN, REACT_MAX = 0.1, 0.3 -- the Reaction Time slider's range
+local REACT_MIN, REACT_MAX = 0.1, 0.5 -- the Reaction Time slider's range: Auto follows up to 400 ms
 local sent, seeds, shots = {}, {}, {} -- seed -> when its command was built; seeds, oldest first; delays
 local shot_at = -math.huge -- S.now at the last shot: curtime restarts on each map
 local shown, was_auto = nil, nil -- what the button and slider last showed
