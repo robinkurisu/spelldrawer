@@ -28,8 +28,6 @@ end
 local function general_card(grp)
   ui.sp_enable = grp:Switch("Enable", CFG.DEFAULTS.sp_enable, "\u{f011}")
   ui.sp_enable:ToolTip("Master switch for Evade. If off, no spell is dodged or drawn.")
-  ui.sp_dodge = grp:Switch("Enable Dodging", CFG.DEFAULTS.sp_dodge, "\u{f554}")
-  ui.sp_dodge:ToolTip("Turns dodging on or off. If off, spells can still be drawn.")
 
   -- a new name, not "Parry Heavy Melee": that one saved a switch's true or false (2026-11-15)
   ui.sp_melee = grp:MultiCombo("Auto Parry", { "Heroes", "Guardians" }, CFG.DEFAULTS.sp_melee)
@@ -73,7 +71,7 @@ local function general_card(grp)
   ui.sp_changelog:ToolTip("Opens the changelog beside the menu. Scroll it with the mouse wheel.\n"
     .. "It closes with the menu.")
 
-  local keys = { "sp_enable", "sp_dodge", "sp_melee", "sp_dispel" }
+  local keys = { "sp_enable", "sp_melee", "sp_dispel" }
   reset_button(grp, "Reset General", keys, "general settings", "Reset all general settings.")
 end
 

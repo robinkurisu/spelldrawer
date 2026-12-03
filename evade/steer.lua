@@ -153,14 +153,14 @@ end
 
 -- an escape spell plan: nothing is walked, your keys stay yours. Not pressed into your cast, as a
 -- parry isn't; once pressed it is its own
-local function steer_spell(cmd, p, dodging, charging)
-  local busy = dodging and not p.cast_at and (charging or casting(cmd, p.dire))
+local function steer_spell(cmd, p, charging)
+  local busy = not p.cast_at and (charging or casting(cmd, p.dire))
   if busy and ui.sp_debug:Get() and not p.cast_told then
     U.log("dodge: %s not pressed, you are casting (%s)", p.spell.name, busy)
   end
 
   p.cast_told = p.cast_told or busy
-  if dodging and not busy then
+  if not busy then
     cast(cmd, p)
   end
 end
@@ -225,16 +225,13 @@ local function steer(cmd)
     return
   end
 
-  local dodging = ui.sp_dodge:Get()
-  if dodging then
-    parry_melee(cmd)
-  end
+  parry_melee(cmd)
 
   local was_held = held
   held = nil -- the direction keys this command holds for the dodge, if it gets to hold any
   local p = S.dodge
   -- also while a spell cast at you waits for its parry
-  if (not p or p.targeted) and dodging then
+  if not p or p.targeted then
     guard(cmd)
   end
 
@@ -242,7 +239,7 @@ local function steer(cmd)
     return
   end
 
-  if p.mode == "counterspell" and dodging then
+  if p.mode == "counterspell" then
     parry(cmd, p)
     if p.parried or not p.path then
       return -- else walk away until it is tapped (`lingers`)
@@ -250,10 +247,10 @@ local function steer(cmd)
   end
 
   if p.mode == "spell" then
-    return steer_spell(cmd, p, dodging, charging)
+    return steer_spell(cmd, p, charging)
   end
 
-  if p.path and p.mode ~= "none" and dodging then
+  if p.path and p.mode ~= "none" then
     steer_walk(cmd, p, was_held, charging, acting)
   end
 end

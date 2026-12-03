@@ -32,7 +32,7 @@ local key_told = -math.huge -- Debug Mode: when a spell key was last told of
 -- Whether plan `p` is live for Input Control right now: a walk or dash for as long as it steers; a
 -- parry or a timed evade spell from SPELL_HOLD before its press.
 local function plan_live(p)
-  local live = p and p.mode ~= "none" and ui.sp_dodge:Get()
+  local live = p and p.mode ~= "none"
   if not live then
     return live
   end
