@@ -151,7 +151,6 @@ local function draw_aura(rec, owner, spell, color)
       at = fires,
       lingers = lingers,
       big = spell.big_area,
-      tall = spell.tall,
       prep = spell.prepare,
     })
   end

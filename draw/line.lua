@@ -52,6 +52,18 @@ local function shot_pos(rec, spell, a, dx, dy, dz, len3, live)
   return p
 end
 
+-- how far the box reaches under and over its path, in units: its height doesn't grow with its
+-- width, so a wide lane doesn't sink underground; a hero's dash from just under his feet (his path
+-- runs at BODY_Z) to `height`
+local function box_span(rec, spell, w)
+  if rec.mod then
+    return -CFG.BODY_Z - HERO_BOX_BELOW * CFG.UNITS_PER_M,
+      (spell.height or HERO_BOX_HEIGHT) * CFG.UNITS_PER_M - CFG.BODY_Z
+  end
+
+  return -math.min(w, BOX_HALF_HEIGHT), math.min(w, BOX_HALF_HEIGHT)
+end
+
 -- The lane's danger area, for the dodge, from `a` to `b`, `w` each side.
 local function lane_zone(rec, spell, w, a, b, live, len3)
   local dx, dy, dz = b.x - a.x, b.y - a.y, b.z - a.z
@@ -94,6 +106,7 @@ local function lane_zone(rec, spell, w, a, b, live, len3)
     x = a.x, y = a.y, z = a.z,
     bx = b.x, by = b.y, bz = b.z,
     r = w,
+    top = select(2, box_span(rec, spell, w)), -- its drawn box's top over its path: what Flight clears
     px = p.x, py = p.y,
     speed = (not rec.charging or spell.release) and (spell.speed or rec.speed) or nil,
     around = spell.around,
@@ -110,14 +123,7 @@ end
 -- top right, top left
 local function box_corners(rec, spell, w, dx, dy, len)
   local px, py = -dy / len * w, dx / len * w -- horizontal, square to the flight
-  -- its height doesn't grow with its width, so a wide lane doesn't sink underground
-  local lo, hi = -math.min(w, BOX_HALF_HEIGHT), math.min(w, BOX_HALF_HEIGHT)
-  -- a hero's dash: from just under his feet (his path runs at BODY_Z) to `height`
-  if rec.mod then
-    lo = -CFG.BODY_Z - HERO_BOX_BELOW * CFG.UNITS_PER_M
-    hi = (spell.height or HERO_BOX_HEIGHT) * CFG.UNITS_PER_M - CFG.BODY_Z
-  end
-
+  local lo, hi = box_span(rec, spell, w)
   return { { px, py, lo }, { -px, -py, lo }, { -px, -py, hi }, { px, py, hi } }
 end
 

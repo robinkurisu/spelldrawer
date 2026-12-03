@@ -79,8 +79,14 @@ U.EVADE_SPELLS = {
   -- and 0.12 s of climb: against Grapple Arm, 0.10-0.17 s in the air before the hit cleared it
   -- 5 times of 6, and 0-0.10 s was grabbed 8 times of 8 (2026-11-12). A hit sooner than `cast`
   -- isn't answered with it. `danger`: an ultimate, kept for spells of danger level 5 (Extreme).
-  -- shortcut: the climb is timed against the hook alone; a taller or lower spell needs another
+  -- It has to climb over the areas you stand in by the hit: up `climb` m/s from `takeoff` s after
+  -- the press, to `peak` m. It had you 10.5 m up 1.09 s after its press and 13.7 m after 3.24 s,
+  -- the most seen (2026-12-03). A big ring's blast (Concussive Combustion) is a dome as tall as the
+  -- ring is wide, and its hero can walk under you: Shocking Reanimation's 18 m is over its peak
+  -- shortcut: `climb` is read off one press (10.5 m in the 0.84 s after takeoff), taken as steady;
+  -- `peak` is the most seen, not known as its top
   { key = "hornet_leap", name = "Flight", block = true, up = true, danger = 5, cast = 0.37, dur = 1,
+    peak = 13.7, takeoff = 0.25, climb = 12.5,
     hero = "Vindicta", hero_image = "panorama/images/heroes/hornet_sm_png.vtex_c",
     image = "panorama/images/hud/abilities/hornet/vindicta_flight_psd.vtex_c" },
   -- Warp Stone (upgrade_warp_stone), any hero's: "Teleport straight ahead", 11 m (deadlock.wiki).

@@ -28,6 +28,12 @@ local cleared = {} -- { kind, x, y, r, seen, own }: areas of an unguarded shape 
 local was -- where you stood last frame
 local free_logged_at = -math.huge -- when Debug Mode last logged an area you walked into
 
+-- how far along lane `zn` (0 to 1) its centre line passes nearest (x, y)
+local function along(zn, x, y)
+  local ex, ey = zn.bx - zn.x, zn.by - zn.y
+  return math.max(0, math.min(1, ((x - zn.x) * ex + (y - zn.y) * ey) / math.max(1, ex * ex + ey * ey)))
+end
+
 -- whether (x, y) with feet at h is inside area `zn`, widened by the Safety Margin
 local function inside(zn, x, y, h)
   local margin = tuning.margin
@@ -35,9 +41,8 @@ local function inside(zn, x, y, h)
   local dx, dy = x - zn.x, y - zn.y
   -- a lane: the distance to its centre line
   if zn.kind == "lane" then
-    local ex, ey = zn.bx - zn.x, zn.by - zn.y
-    local t = math.max(0, math.min(1, (dx * ex + dy * ey) / math.max(1, ex * ex + ey * ey)))
-    dx, dy, zz = dx - ex * t, dy - ey * t, zz + (zn.bz - zz) * t
+    local t = along(zn, x, y)
+    dx, dy, zz = dx - (zn.bx - zn.x) * t, dy - (zn.by - zn.y) * t, zz + (zn.bz - zz) * t
   end
 
   if abs(h - zz) > HEIGHT then
@@ -61,6 +66,18 @@ local function inside(zn, x, y, h)
   -- inside the fan's angle, widened so the margin holds at this distance too
   local off = abs((atan(dy, dx) - zn.yaw + pi) % (2 * pi) - pi)
   return off <= zn.half + margin / sqrt(d2)
+end
+
+-- How far over your feet at `o` area `zn` reaches, in units: a lane to its drawn box's top (`top`
+-- over its path) where you stand; a ring or cone, drawn flat, HEIGHT over its floor, as `inside`
+-- counts it
+local function reach_over(zn, o)
+  local zz = zn.z
+  if zn.kind == "lane" then
+    zz = zz + (zn.bz - zz) * along(zn, o.x, o.y)
+  end
+
+  return zz + (zn.top or HEIGHT) - o.z
 end
 
 -- whether (x, y) with feet at h is inside any of `list` (this frame's areas to leave by default)
@@ -357,6 +374,7 @@ end
 
 return {
   inside = inside,
+  reach_over = reach_over,
   danger = danger,
   level = level,
   answers = answers,

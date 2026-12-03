@@ -19,6 +19,7 @@ local frame = require("evade.common").frame
 local secs = require("evade.common").secs
 local fraction = require("evade.common").fraction
 local inside = require("evade.zones").inside
+local reach_over = require("evade.zones").reach_over
 local danger = require("evade.zones").danger
 local answers = require("evade.zones").answers
 local use_floor = require("evade.common").use_floor
@@ -44,6 +45,9 @@ local DASH_SLACK = 0.12 -- seconds a dash must beat the hit by for the weights t
 local CUT = 1e9 -- added to the score of a dash a wall cuts short: past any score, so a whole one comes first
 local TIGHT = 1e6 -- added to one that doesn't beat the hit by DASH_SLACK: past any score and under CUT
 local BLINK_DIRS = 16 -- ways round you an escape spell's spot is looked for
+local ROOM_TRACE = 20 -- meters the trace over your head runs: past any height Flight needs
+local ROOM_SLACK = 0.5 -- meters of ceiling Flight needs past the height it climbs to: a hook it
+                       -- cleared by a hair under a doorway's lintel still had you (2026-12-03)
 
 -- a path's length on the map
 local function path_length(path)
@@ -335,19 +339,20 @@ local function flight_late(sp, o, targeted)
   return nil
 end
 
--- Whether (x, y) with feet at h is in a ring with `flag` set (`big`: too big to walk out of;
--- `tall`: too high to fly over): among the areas to leave, or with Circles unguarded among the
--- spells cast at you, which no spot is otherwise checked against
-local function in_ring(flag, x, y, h)
+-- The widest ring too big to walk out of (`big`) that (x, y) with feet at h is in, or nil: among
+-- the areas to leave, or with Circles unguarded among the spells cast at you, which no spot is
+-- otherwise checked against
+local function in_big(x, y, h)
+  local widest
   for _, list in ipairs({ frame.zones, frame.targets }) do
     for _, zn in ipairs(list) do
-      if zn[flag] and inside(zn, x, y, h) then
-        return true
+      if zn.big and inside(zn, x, y, h) and (not widest or zn.r > widest.r) then
+        widest = zn
       end
     end
   end
 
-  return false
+  return widest
 end
 
 -- Weighs the escape spell's spot at angle `a`, `dist` out, cut short at a wall, into `c`: the best
@@ -360,7 +365,7 @@ local function weigh_blink(c, sp, o, goal, dist, a)
   local len = f >= 1 and dist or math.max(0, f * dist - CELL / 2) -- stopped short of a wall
   local x, y = o.x + ux * len, o.y + uy * len
   local z = floor_at(x, y, o.z)
-  if not z or danger(x, y, z) or in_ring("big", x, y, z) then
+  if not z or danger(x, y, z) or in_big(x, y, z) then
     return
   end
 
@@ -414,6 +419,20 @@ local function blink_spot(sp, o, goal)
   return nil, ("no %s spot within %.1f m is clear of it"):format(sp.name, dist / CFG.UNITS_PER_M)
 end
 
+-- Meters clear over your head at `o`, up to ROOM_TRACE: the least of five traces, your middle and
+-- HULL to each side, as one up the middle passes a door's lintel your shoulders hit. The world
+-- alone: a hero or trooper above you is no ceiling
+local function headroom(o)
+  local head, up = o.z + CFG.HEAD, ROOM_TRACE * CFG.UNITS_PER_M
+  local f = 1
+  for _, d in ipairs({ { 0, 0 }, { HULL, 0 }, { -HULL, 0 }, { 0, HULL }, { 0, -HULL } }) do
+    local x, y = o.x + d[1], o.y + d[2]
+    f = math.min(f, fraction(Vector(x, y, head), Vector(x, y, head + up), true))
+  end
+
+  return f * ROOM_TRACE
+end
+
 -- whether a spell cast at you is one that follows you, not only a `big` ring sorted among them
 local function follows_you()
   for _, zn in ipairs(frame.targets) do
@@ -434,6 +453,7 @@ local function spell_out(sp, ab, o, t, goal, targeted)
     return nil, why
   end
 
+  local need, room -- Flight: meters it has to climb, and clear overhead
   if sp.up then
     -- flying up loses no spell that follows you, and its key again ends it. A ring too big to walk
     -- out of (`big`, Concussive Combustion) is only among them with Circles unguarded: flown over
@@ -441,8 +461,36 @@ local function spell_out(sp, ab, o, t, goal, targeted)
       return nil, sp.name .. " loses no spell cast at you"
     end
 
-    if in_ring("tall", o.x, o.y, o.z) then
-      return nil, sp.name .. " doesn't climb over this blast"
+    -- a big ring's blast is a dome as tall as the ring is wide, and its hero can walk under you:
+    -- you have to be that high by the blast
+    need = 0 -- meters over your feet the areas you stand in reach
+    local ring = sp.peak and in_big(o.x, o.y, o.z)
+    if ring then
+      -- half your width over it, not the Safety Margin: at 3 m that would put 12 m over the peak
+      need = (ring.r + HULL) / CFG.UNITS_PER_M
+      if need > sp.peak then
+        return nil, ("%s: tops out at %.1f m, this blast reaches %.1f"):format(sp.name, sp.peak, need)
+      end
+    end
+
+    for _, zn in ipairs(frame.zones) do
+      if inside(zn, o.x, o.y, o.z) then
+        need = math.max(need, reach_over(zn, o) / CFG.UNITS_PER_M)
+      end
+    end
+
+    -- climbed high enough by the soonest hit: `climb` m/s from `takeoff` after the press (and your
+    -- wind-up let go), up to `peak`
+    local up = t and sp.climb and math.min(sp.peak, sp.climb * math.max(0, t - frame.wind - sp.takeoff))
+    if up and up < need then
+      return nil, ("%s: %.1f m up by the hit, needs %.1f"):format(sp.name, up, need)
+    end
+
+    -- the ceiling has to be ROOM_SLACK higher than all of them: traced from your head, which is as
+    -- far over your feet up there as down here
+    room = need > 0 and headroom(o) or nil
+    if room and room < need + ROOM_SLACK then
+      return nil, ("%s: ceiling %.1f m over you, needs %.1f"):format(sp.name, room, need + ROOM_SLACK)
     end
 
     if U.has_modifier(S.me, sp.key) then
@@ -458,7 +506,13 @@ local function spell_out(sp, ab, o, t, goal, targeted)
   end
 
   if sp.block then
-    return block_spot(sp, o, t)
+    local spot
+    spot, why = block_spot(sp, o, t)
+    if spot and room then
+      spot.room, spot.need = room, need + ROOM_SLACK -- for Debug Mode's press line
+    end
+
+    return spot, why
   end
 
   -- one that leaves you targetable (`solid`: Warp Stone) loses no spell that follows you; a `big`
@@ -486,7 +540,7 @@ local function blink_out(o, t, goal, targeted, late)
       local spot, why = spell_out(sp, ab, o, t, goal, targeted)
       -- Warp Stone in a ring that follows its hero (`big`): pressed to be clear (`cast`) Hit Buffer
       -- before the blast, as warped out early he walks after you and has you again
-      if spot and t and sp.solid and in_ring("big", o.x, o.y, o.z) then
+      if spot and t and sp.solid and in_big(o.x, o.y, o.z) then
         spot.lead = tuning.counter_lead
       end
 
@@ -548,7 +602,8 @@ local function cast(cmd, p)
     p.cast_at, S.evade_cmd = S.now, cmd
     HERO_LIB.cast_ability(cmd, S.me, ab)
     if ui.sp_debug:Get() then
-      U.log("dodge: %s pressed, %s before the hit", sp.name, secs(p.t - (S.now - p.at)))
+      U.log("dodge: %s pressed, %s before the hit%s", sp.name, secs(p.t - (S.now - p.at)),
+        sp.room and (" (%.1f m overhead, needs %.1f)"):format(sp.room, sp.need) or "")
     end
 
     return
