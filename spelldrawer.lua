@@ -11,7 +11,7 @@
 --   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
-local VERSION = "1.5.6"
+local VERSION = "1.5.7"
 local MODULES = {
   "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.wall", "spells.all",
   "utils.base", "utils.config", "utils.items", "utils.state", "utils.access", "utils.text",
@@ -159,6 +159,14 @@ callback.on_bullet_create:set(function(d)
   local ok, err = timed("bullet", detect.track_bullet, d)
   if not ok then log("bullet error: %s", err) end
 end)
+
+if callback.on_received_net_message then -- your shots' bullets, to measure your delay (Set from Latency)
+  callback.on_received_net_message:set(function(id, msg)
+    if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
+    local ok, err = timed("delay", evade.note_net_message, id, msg)
+    if not ok then log("delay error: %s", err) end
+  end)
+end
 
 if callback.on_start_sound then -- a guardian's melee wind-up, for Auto Parry; Debug Mode logs its sounds
   callback.on_start_sound:set(guarded("sound", detect.track_sound))
