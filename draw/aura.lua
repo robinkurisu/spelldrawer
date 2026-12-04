@@ -44,16 +44,15 @@ end
 -- nothing to draw now: a delayed effect between its ends, or a blast that has gone off.
 local function aura_fires(rec, owner, spell)
   local fires
-  if spell.show_first or spell.show_last then
-    -- a delayed effect: only its ends, counted from when the modifier was first seen
+  if spell.show_last then
+    -- a delayed effect: only its end, counted from when the modifier was first seen
     local dur = duration(owner, spell) or math.huge
     local elapsed = S.now - rec.first
-    -- >=: with no first window, the frame it is first seen is not one either
-    if elapsed >= (spell.show_first or 0) and elapsed < dur - (spell.show_last or 0) then
+    if elapsed < dur - spell.show_last then
       return false
     end
 
-    fires = elapsed < (spell.show_first or 0) and S.now or rec.first + dur
+    fires = rec.first + dur
     -- still on him once it has gone off (Burrow's spin): a danger with no hit time; a blast
     -- (`lingers` false: Sticky Bomb) is over
     if elapsed > dur + CFG.TAIL_GRACE then

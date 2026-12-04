@@ -8,8 +8,6 @@
 --                 The drawn tail runs CFG.TAIL_GRACE (0.15 s) past that, so it still shows when
 --                 the effect fires: detection only sees a modifier every 0.25 s, and a tail cut
 --                 at the effect itself can end that long early
---   show_first    for an effect that lands on cast and again later: draw its first this many
---                 seconds too, so both ends show and the middle of the wait stays clean
 --   dash_range_prop  for a dash drawn as an aura: ability property holding how far it goes; also
 --                 draws the whole dash as a lane as wide as the ring, from where it began
 --   dash_range    that distance in meters when dash_range_prop is missing
@@ -133,7 +131,7 @@ return {
     radius = 7.5,                                 -- when an enemy's ability doesn't read
     duration_prop = "AbilityChannelTime",         -- 3 s until he returns
     duration = 3,
-    -- Only the burst when he comes back. The burst on cast (show_first) is left out: its modifier
+    -- Only the burst when he comes back. The burst on cast is left out: its modifier
     -- and particles arrive the same tick and the damage 0.02-0.03 s later (replay 2026-11-17, four
     -- casts), so Warp Stone left after the hit and was gone for the return burst, which is dodgeable
     show_last = 1,

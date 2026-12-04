@@ -15,7 +15,6 @@ local M = CFG.UNITS_PER_M
 local dist2 = P.dist2
 
 local debugging = require("detect.common").debugging
-local log_throttled = require("detect.common").log_throttled
 local is_hero = require("detect.common").is_hero
 local who = require("detect.common").who
 local active_spells = require("detect.caster").active_spells
@@ -553,13 +552,6 @@ local function scan()
   S.near = {} -- hero handle -> in range, for the per-frame modifier poll
 
   local groups = {}
-  if #spells == 0 then
-    log_throttled("scan skipped: every ability is toggled off in the hero menus")
-    S.list = groups
-    scan_ctx = nil
-    return
-  end
-
   local md = ui.sp_dist:Get() or 0
   local active = {}
   for _, s in ipairs(spells) do
