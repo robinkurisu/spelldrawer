@@ -8,7 +8,11 @@ local CHANGELOG = {
     "New Ping Compensation switch in Tuning (off by default): turn it on and Reaction Time and Hit Buffer adjust to your ping automatically, so dodges stay on time on laggy servers.",
     "Counterspell is now only used on dangerous spells by default, instead of on everything. Your saved setting is kept.",
     "Sanguine Retreat and Quantum Entanglement work again against Concussive Combustion and Shocking Reanimation when you can't get out of the ring: they're cast just before the blast so it goes off while you're mid-flight and can't be hit.",
-    "Upgraded long-range spells like Hook and Silence Wave are drawn and dodged at their full range.",
+    "Hook, Silence Wave and other spells with a range upgrade now use their longer range once upgraded, for both drawing and dodging.",
+    "Fixed spells cast at you, shots and lobbed throws sometimes disappearing before they land.",
+    "Dispelling an ally skips dead allies and stops clicking once the cast goes through.",
+    "Dispelling an ally and escapes confirmed with a click now work while firing.",
+    "Dispel reacts faster to dangerous debuffs like silences, roots and disarms.",
     "Escape spells are no longer held back while you charge a spell: Release Spells lets the charge go and casts the escape the moment it's free.",
   } },
   { "1.6.1", {

@@ -25,6 +25,7 @@ local GRACE = 0.5
 -- seconds the debuffs have to call for it before it is pressed: picked anew between these for each
 -- dispel, so it isn't instant or always the same
 local REACT_MIN, REACT_MAX = 0.25, 0.8
+local URGENT_MIN, URGENT_MAX = 0.1, 0.3 -- the same for a level 3 debuff: a quicker reaction
 local CONFIRM = 0.4 -- seconds a cast at an ally is confirmed with clicks, at most
 local CLICK_FOR = 0.15 -- seconds of clicks after the press: the cast is taken by then
 local CLICK_KEY = InputBitMask_t and InputBitMask_t.IN_ATTACK or 1 -- your left click
@@ -104,7 +105,8 @@ local function confirming(cmd)
 end
 
 -- Whether track `t`'s wait is up: how long it waited and a note for the log, or nil. Its wait is a
--- reaction time picked anew for each dispel, cut short when a level 3 debuff is about to run out.
+-- reaction time picked anew for each dispel, quicker for a level 3 debuff, and cut short when a
+-- level 3 debuff is about to run out.
 local function due(t)
   -- abs: curtime restarts on each map
   if not t.go then
@@ -117,6 +119,11 @@ local function due(t)
 
   if not t.since then
     t.since, t.react = S.now, REACT_MIN + math.random() * (REACT_MAX - REACT_MIN)
+  end
+
+  -- also when a level 3 lands mid-wait: the slower pick gives way to a quicker one
+  if t.urgent and t.react > URGENT_MAX then
+    t.react = URGENT_MIN + math.random() * (URGENT_MAX - URGENT_MIN)
   end
 
   t.last = S.now

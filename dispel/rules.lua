@@ -57,11 +57,12 @@ local function tally(levels)
   return points, top
 end
 
--- whether to dispel `levels` (the level of each debuff on a hero): true and why, or false
+-- whether to dispel `levels` (the level of each debuff on a hero): true, why and whether a level 3
+-- calls for it (a quicker reaction), or false
 local function decide(levels, low_health)
   local points, top = tally(levels)
   if top >= 3 then
-    return true, "a level 3 debuff"
+    return true, "a level 3 debuff", true
   end
 
   local need = low_health and NEED_LOW or NEED

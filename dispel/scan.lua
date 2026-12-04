@@ -28,6 +28,7 @@ local ALLY_RANGE = 40 * 0.95 * CFG.UNITS_PER_M
 --   since       S.now they first did; last: S.now they last did; react: this dispel's wait
 --   by          S.now a level 3 debuff is about to run out: pressed by then, the wait up or not
 --   low         the last read had the hero at low health; ent, h: ALLY's hero and his handle
+--   urgent      a level 3 debuff calls for it: the quicker reaction time
 --   pressed_at  S.now it was last pressed
 local ME = { go = false, pressed_at = -math.huge }
 local ALLY = { go = false, pressed_at = -math.huge }
@@ -225,7 +226,7 @@ local function set(t, best)
     t.since, t.last = nil, nil -- another hero: his own wait
   end
 
-  t.go, t.why, t.ent, t.h, t.low = true, best.why, best.ent, h, best.low
+  t.go, t.why, t.ent, t.h, t.low, t.urgent = true, best.why, best.ent, h, best.low, best.urgent
   -- a read before it would stop counting
   t.by = best.short and S.now + best.short - MIN_LEFT - SCAN_EVERY or nil
 end
@@ -241,7 +242,7 @@ local function scan_me(item, it)
 
   local hp = health(S.me)
   local low = hp ~= nil and hp <= LOW_HEALTH
-  local ok, why = decide(levels, low)
+  local ok, why, urgent = decide(levels, low)
   local on = table.concat(names, ", ")
   local same = on:gsub(", [%d.]+ s left", "") -- without the times: said once, not every read
   if not ok and ui.sp_debug:Get() and same ~= held_logged then
@@ -250,7 +251,7 @@ local function scan_me(item, it)
 
   held_logged = same
   if ok and item then
-    return { why = why .. ": " .. on, short = short, low = low }
+    return { why = why .. ": " .. on, short = short, low = low, urgent = urgent }
   end
 
   -- once a second, whatever is on you: an aura's debuff coming and going makes each read a new list
@@ -288,7 +289,7 @@ local function weigh_ally(a, best)
   end
 
   local low = hp <= LOW_HEALTH
-  local ok, why = decide(levels, low)
+  local ok, why, urgent = decide(levels, low)
   if not ok then
     return best
   end
@@ -300,6 +301,7 @@ local function weigh_ally(a, best)
     hp = hp,
     short = short,
     low = low,
+    urgent = urgent,
     why = ("%s, on an ally at %d%% health: %s"):format(why, pct, table.concat(names, ", ")),
   }
 end
