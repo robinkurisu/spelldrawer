@@ -8,6 +8,7 @@
 --   draw/                   world-space drawing (draw/handlers.lua)
 --   evade/                  the dodge: its plan and its keys (evade/handlers.lua)
 --   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
+--   simulator/              the Spell Simulator: fake spells for the dodge, scored in the log (simulator/spells.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
 local VERSION = "1.6.2"
@@ -25,6 +26,7 @@ local MODULES = {
   "evade.hazards", "evade.search", "evade.parry", "evade.escape", "evade.guard", "evade.debuglog",
   "evade.plan", "evade.steer", "evade.handlers",
   "dispel.debuffs", "dispel.rules", "dispel.scan", "dispel.press", "dispel.handlers",
+  "simulator.score", "simulator.spells",
 }
 
 -- require caches modules; without this a script reload would keep the old code and menu handles
@@ -38,6 +40,7 @@ local detect = require("detect.handlers")
 local draw = require("draw.handlers")
 local evade = require("evade.handlers")
 local dispel = require("dispel.handlers")
+local sim = require("simulator.spells")
 
 menu.build(SPELLS)
 
@@ -96,10 +99,12 @@ callback.on_frame:set(function()
     step("scan", detect.scan)
     step("modifiers", detect.track_modifiers)
     step("projectiles", detect.track_projectiles, global_vars.absoluteframetime())
+    step("sim", sim.update) -- after the projectiles' step, which moves S.rt on, and before the dodge
     step("dodge", evade.update)
   else
     S.list, S.groups, S.events = {}, {}, {}
     S.dodge, S.melee = nil, nil
+    sim.stop()
   end
 end)
 
@@ -111,6 +116,7 @@ callback.on_draw:set(function()
   if not valid(lp) then return end
   local t0 = profiling and clock()
   for _, rec in pairs(S.list) do report("draw", pcall(draw.draw_entity, rec, lp)) end
+  report("sim", pcall(sim.draw)) -- the Spell Simulator's fake spells: more areas for the dodge
   if S.dodge and ui.sp_dodge_debug:Get() then report("draw", pcall(draw.draw_dodge, S.dodge)) end
   if t0 then prof_add("draw", clock() - t0) end
 end)

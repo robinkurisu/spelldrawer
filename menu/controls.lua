@@ -446,7 +446,44 @@ local function tuning_card(tab)
   reset_button(grp, "Reset Tuning", keys, "tuning", "Reset all tuning settings.")
 end
 
--- the Debug tab: the logging, the debug drawings below
+-- the Spell Simulator card, under Logging: fake copies of real spells fired at you for Evade to
+-- dodge, each one logged and the run summed up in the log, and a small scoreboard
+-- (simulator/spells.lua, simulator/score.lua)
+local function sim_card(tab)
+  -- Left by name: with no side given the menu picks one itself, and it sat in Visuals' column
+  local grp = tab:Create("Spell Simulator", Enum.GroupSide.Left)
+  ui.sp_sim = grp:Switch("Simulate Spells", false, "\u{f140}") -- bullseye
+  ui.sp_sim:ToolTip("Fire fake copies of real spells at you, a random spell from a random side.\n"
+    .. "Each is logged to the console as hit or dodged, with a summary of the run\n"
+    .. "when this is turned off.\n"
+    .. "Evade answers them as real ones, items and escape spells too: keep it off in a match.\n"
+    .. "Off again each time the script loads.")
+  pcall(ui.sp_sim.Set, ui.sp_sim, false) -- a saved "on" must never fire fake spells in a match
+
+  ui.sp_sim_rate = grp:Slider("Interval", 0.2, 5.0, CFG.DEFAULTS.sp_sim_rate, "%.1f s")
+  pcall(ui.sp_sim_rate.Icon, ui.sp_sim_rate, "\u{f2f2}") -- stopwatch
+  ui.sp_sim_rate:ToolTip("Seconds between waves of spells.")
+
+  ui.sp_sim_burst = grp:Slider("Spells per Wave", 1, 5, CFG.DEFAULTS.sp_sim_burst, "%d")
+  pcall(ui.sp_sim_burst.Icon, ui.sp_sim_burst, "\u{f5fd}") -- layer group
+  ui.sp_sim_burst:ToolTip("Spells fired at once.\nHigher: tests ways out of several areas together.")
+
+  ui.sp_sim_warn = grp:Slider("Warning Time", 0.2, 3.0, CFG.DEFAULTS.sp_sim_warn, "%.1f s")
+  pcall(ui.sp_sim_warn.Icon, ui.sp_sim_warn, "\u{f252}") -- hourglass
+  ui.sp_sim_warn:ToolTip("Seconds a circle or cone shows before it goes off.\n"
+    .. "A spell with a time of its own keeps that.")
+
+  ui.sp_sim_board = grp:Switch("Scoreboard", CFG.DEFAULTS.sp_sim_board, "\u{f091}") -- trophy
+  ui.sp_sim_board:ToolTip("Show hits, dodges and the spells that hit most.\n"
+    .. "Starts from zero each time Simulate Spells is turned on,\n"
+    .. "and stays up to be read after it is turned off.\n"
+    .. "The full breakdown is in the console log.")
+
+  local keys = { "sp_sim_rate", "sp_sim_burst", "sp_sim_warn", "sp_sim_board" }
+  reset_button(grp, "Reset Simulator", keys, "simulator", "Reset all simulator settings.")
+end
+
+-- the Debug tab: the logging, the Spell Simulator under it, the debug drawings beside them
 local function debug_cards()
   local grp_log = Menu.Create(U.SCRIPT, "", "Evade", "Debug", "Logging")
   ui.sp_debug = grp_log:Switch("Debug Mode", CFG.DEFAULTS.sp_debug, "\u{f188}")
@@ -454,8 +491,11 @@ local function debug_cards()
   ui.sp_profile = grp_log:Switch("Profile", false, "\u{f2f2}") -- stopwatch
   ui.sp_profile:ToolTip("Log the time each part of the script takes, every 5 s.")
 
-  -- what detection saw and what Evade decided, drawn; none of it changes what Evade dodges
-  local grp = grp_log:Parent():Create("Visuals")
+  sim_card(grp_log:Parent()) -- made second: cards stack in the order they are made
+
+  -- what detection saw and what Evade decided, drawn; none of it changes what Evade dodges. On the
+  -- right, beside the other two
+  local grp = grp_log:Parent():Create("Visuals", Enum.GroupSide.Right)
   -- these two only hide the drawing: Evade dodges the areas either way
   ui.sp_land = grp:Switch("Landing Marker", CFG.DEFAULTS.sp_land, "\u{f3c5}") -- map marker
   ui.sp_land:ToolTip("Draw spell areas: landings, rings, cones.")
