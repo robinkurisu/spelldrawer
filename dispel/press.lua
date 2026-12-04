@@ -66,10 +66,18 @@ local function confirming(cmd)
     return false
   end
 
-  local item = U.valid(c.ally) and U.find_ability(S.me, c.key)
+  local alive = U.valid(c.ally) and U.try(c.ally, "is_alive") == true
+  local item = alive and U.find_ability(S.me, c.key)
+  local ok, delay = pcall(HERO_LIB.is_ability_in_cast_delay, item)
+  delay = item and ok and delay == true
+  if delay and not c.taken then
+    c.taken = abs(S.now - c.at)
+  end
+
   -- a buff he wore before the press (`had`: another's item, or his own) tells nothing; then the
-  -- cast delay or CONFIRM ends it. abs: curtime restarts on each map
-  local landed = item and not c.had and U.has_modifier(c.ally, c.buff) or false
+  -- cast delay ending or CONFIRM ends it. abs: curtime restarts on each map
+  local landed = item and (not c.had and U.has_modifier(c.ally, c.buff)
+    or c.had and c.taken and not delay) or false
   if not item or landed or abs(S.now - c.at) > CONFIRM then
     confirm = nil
     if ui.sp_debug:Get() then
@@ -77,11 +85,6 @@ local function confirming(cmd)
     end
 
     return false
-  end
-
-  local ok, delay = pcall(HERO_LIB.is_ability_in_cast_delay, item)
-  if ok and delay == true and not c.taken then
-    c.taken = abs(S.now - c.at)
   end
 
   local clicking = not c.taken and abs(S.now - c.at) <= CLICK_FOR
@@ -92,7 +95,9 @@ local function confirming(cmd)
 
     c.n = c.n + 1
     if c.n % 2 == 1 then
-      cmd:press(CLICK_KEY) -- held this command only: a fresh click each time
+      cmd:press(CLICK_KEY)
+    elseif (math.tointeger(U.try(cmd, "get_orig_buttons_down_mask")) or 0) & CLICK_KEY ~= 0 then
+      cmd:release(CLICK_KEY) -- held fire button: let go so the next odd command is a fresh click
     end
   end)
   return true
@@ -173,7 +178,7 @@ local function press_ally(cmd, waited, early)
   end
 
   local ally, why = ALLY.ent, ALLY.why
-  if not U.valid(ally) or not decide(read(ally), ALLY.low) then
+  if not U.valid(ally) or U.try(ally, "is_alive") ~= true or not decide(read(ally), ALLY.low) then
     ALLY.go = false
     return
   end
