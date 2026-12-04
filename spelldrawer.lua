@@ -46,7 +46,7 @@ local dispel = require("dispel.handlers")
 menu.build(SPELLS)
 
 local S, ui = U.state, menu.ui
-local valid, try, log = U.valid, U.try, U.log
+local valid, try, log, report = U.valid, U.try, U.log, U.report
 
 -- Profile (menu): the time each part takes, summed and logged every PROFILE_EVERY of real time.
 -- Works with Debug Mode off, whose own logging costs frames
@@ -60,13 +60,13 @@ local function prof_add(name, dt)
   p.n, p.sum, p.max = p.n + 1, p.sum + dt, math.max(p.max, dt)
 end
 
--- pcall, timed under `name` while Profile is on
-local function timed(name, fn, ...)
-  if not profiling then return pcall(fn, ...) end
+-- a step run under pcall: timed under `name` while Profile is on, its failure logged under it
+local function step(name, fn, ...)
+  if not profiling then return report(name, pcall(fn, ...)) end
   local t0 = clock()
   local ok, err = pcall(fn, ...)
   prof_add(name, clock() - t0)
-  return ok, err
+  report(name, ok, err)
 end
 
 -- once a frame: reads the switch (the callbacks don't, each call) and logs when the time is up
@@ -97,16 +97,11 @@ callback.on_frame:set(function()
   local lp = entity_list.local_pawn()
   S.me = (valid(lp) and try(lp, "is_alive") == true) and lp or nil
   if ui.sp_enable:Get() and S.me and HERO_LIB then
-    local ok, err = timed("scan", detect.scan)
-    if not ok then log("scan error: %s", err) end
-    ok, err = timed("modifiers", detect.track_modifiers)
-    if not ok then log("modifier error: %s", err) end
-    ok, err = timed("projectiles", detect.track_projectiles, global_vars.absoluteframetime())
-    if not ok then log("trajectory error: %s", err) end
-    ok, err = timed("sim", sim.update)
-    if not ok then log("sim error: %s", err) end
-    ok, err = timed("dodge", evade.update)
-    if not ok then log("dodge error: %s", err) end
+    step("scan", detect.scan)
+    step("modifiers", detect.track_modifiers)
+    step("projectiles", detect.track_projectiles, global_vars.absoluteframetime())
+    step("sim", sim.update)
+    step("dodge", evade.update)
   else
     S.list, S.groups, S.events = {}, {}, {}
     S.dodge, S.melee, S.sims = nil, nil, {}
@@ -115,31 +110,28 @@ end)
 
 callback.on_draw:set(function()
   S.zones = {} -- the drawing below fills it again; the dodge plans on it next frame
-  draw.report(pcall(panel.draw_changelog)) -- before the returns: the menu is open outside a match too
+  report("draw", pcall(panel.draw_changelog)) -- before the returns: the menu is open outside a match too
   if not ui.sp_enable:Get() or not HERO_LIB then return end
   local lp = S.me
   if not valid(lp) then return end
   local t0 = profiling and clock()
-  for _, rec in pairs(S.list) do draw.report(pcall(draw.draw_entity, rec, lp)) end
-  for _, rec in ipairs(S.sims) do draw.report(pcall(draw.draw_sim, rec)) end
-  if S.dodge and ui.sp_dodge_debug:Get() then draw.report(pcall(draw.draw_dodge, S.dodge)) end
+  for _, rec in pairs(S.list) do report("draw", pcall(draw.draw_entity, rec, lp)) end
+  for _, rec in ipairs(S.sims) do report("draw", pcall(draw.draw_sim, rec)) end
+  if S.dodge and ui.sp_dodge_debug:Get() then report("draw", pcall(draw.draw_dodge, S.dodge)) end
   if t0 then prof_add("draw", clock() - t0) end
 end)
 
 callback.on_createmove:set(function(cmd)
   if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-  local ok, err = timed("steer", evade.steer, cmd)
-  if not ok then log("dodge error: %s", err) end
-  ok, err = timed("dispel", dispel.steer, cmd)
-  if not ok then log("dispel error: %s", err) end
+  step("steer", evade.steer, cmd)
+  step("dispel", dispel.steer, cmd)
 end)
 
 -- same guard as the callbacks below: the detect code calls HERO_LIB with S.me, and off or dead means off
 local function guarded(name, fn)
   return function(d)
     if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-    local ok, err = timed(name, fn, d)
-    if not ok then log("particle error: %s", err) end
+    step(name, fn, d)
   end
 end
 
@@ -150,14 +142,12 @@ callback.on_particle_destroy:set(guarded("particle destroy", detect.destroy_part
 
 callback.on_add_modifier:set(function(mod, target)
   if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-  local ok, err = timed("modifier add", detect.track_modifier_add, mod, target)
-  if not ok then log("modifier error: %s", err) end
+  step("modifier add", detect.track_modifier_add, mod, target)
 end)
 
 callback.on_bullet_create:set(function(d)
   if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-  local ok, err = timed("bullet", detect.track_bullet, d)
-  if not ok then log("bullet error: %s", err) end
+  step("bullet", detect.track_bullet, d)
 end)
 
 if callback.on_start_sound then -- a guardian's melee wind-up, for Auto Parry; Debug Mode logs its sounds
@@ -167,8 +157,7 @@ end
 if callback.on_animation_start then -- a wind-up's clip (`charge_anim`); Debug Mode logs enemy heroes' clips
   callback.on_animation_start:set(function(ent, clip)
     if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-    local ok, err = timed("animation", detect.track_animation, ent, clip)
-    if not ok then log("animation error: %s", err) end
+    step("animation", detect.track_animation, ent, clip)
   end)
 end
 

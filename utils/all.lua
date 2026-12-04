@@ -4,7 +4,7 @@
 --
 -- utils/
 --   all.lua        this file: loads the parts and returns the table
---   base.lua       the table itself; SCRIPT, fmt, log, the Profile clock
+--   base.lua       the table itself; SCRIPT, fmt, log, report, the Profile clock
 --   config.lua     U.CFG: units, timings, sizes, menu defaults
 --   items.lua      the escape spells, Counterspell, the debuff removal items
 --   state.lua      U.state, the runtime state every module shares, and tick

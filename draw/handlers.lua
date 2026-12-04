@@ -53,19 +53,6 @@ local DRAWERS = { -- each `motion` and its drawer; any other is drawn as an "arc
   target = draw_target,
 }
 
-local err_at = -math.huge -- when report last logged a failure
-
--- Drawing runs every frame: log a failure at most once a second. Debug Mode or not: the dodge
--- plans on the areas drawn here, so a failure is a spell not dodged.
-local function report(ok, err)
-  if ok or S.rt - err_at < 1 then
-    return
-  end
-
-  err_at = S.rt
-  U.log("draw error: %s", err)
-end
-
 -- draws a group by its spell's `motion`
 local function draw_motion(rec, owner, spell, color)
   state.drawing = spell
@@ -224,7 +211,7 @@ local function draw_entity(rec, lp)
   if spell.motion == "arc" and projectile_gone(rec) then
     -- its tell is gone; its shockwave may still be rolling out (only ever set for an enemy's)
     if rec.wave then
-      report(pcall(draw_wave, rec, owner, spell, COLOR))
+      U.report("draw", pcall(draw_wave, rec, owner, spell, COLOR))
     end
 
     return
@@ -264,7 +251,7 @@ local function draw_entity(rec, lp)
   end
 
   if spell.motion then
-    report(pcall(draw_motion, rec, owner, spell, COLOR))
+    U.report("draw", pcall(draw_motion, rec, owner, spell, COLOR))
   end
 
   if ui.sp_boxes:Get() then
@@ -297,7 +284,6 @@ local function draw_sim(rec)
 end
 
 return {
-  report = report,
   draw_entity = draw_entity,
   draw_sim = draw_sim,
   draw_dodge = draw_dodge,
