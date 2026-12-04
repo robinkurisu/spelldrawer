@@ -39,6 +39,10 @@ local function group_for(groups, spell, owner, inst)
     for _, k in ipairs(KEPT) do
       g[k] = old[k]
     end
+
+    if old.last and old.last > S.now then
+      g.last = old.last
+    end
   end
 
   groups[key] = g

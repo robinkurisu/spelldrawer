@@ -510,7 +510,7 @@ end
 -- after they were last seen
 local function keep_recent_groups(groups)
   for _, g in pairs(groups) do
-    g.last = S.now
+    g.last = math.max(g.last or 0, S.now)
   end
 
   for key, g in pairs(S.groups) do
