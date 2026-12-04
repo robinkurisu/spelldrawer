@@ -162,11 +162,13 @@ local function log_value(owner, spell, prop, h, out, what)
     out / U.CFG.UNITS_PER_M, okid and tostring(id) or "?", what)
 end
 
--- A spell's ability property in world units, or `default_m` meters; values under 50 are taken as
--- meters. A value read is the game's own, items and all; only a default is widened by an Expansion.
+-- A spell's ability property in world units, or `default_m` meters; values under
+-- max(50, default_m * 10) are taken as meters (an upgraded 60 m Hook or the 600 m Rallying Charge
+-- reads in meters, not units). A value read is the game's own, items and all; only a default is
+-- widened by an Expansion.
 function U.ability_value(owner, spell, prop, default_m)
   local v, src = U.ability_number(owner, spell, prop)
-  if v and v < 50 then
+  if v and v < math.max(50, (default_m or 0) * 10) then
     v = v * U.CFG.UNITS_PER_M
   end
 
