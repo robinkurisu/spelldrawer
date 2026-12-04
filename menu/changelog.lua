@@ -9,6 +9,7 @@ local CHANGELOG = {
     "Counterspell is now only used on dangerous spells by default, instead of on everything. Your saved setting is kept.",
     "Sanguine Retreat and Quantum Entanglement work again against Concussive Combustion and Shocking Reanimation when you can't get out of the ring: they're cast just before the blast so it goes off while you're mid-flight and can't be hit.",
     "Upgraded long-range spells like Hook and Silence Wave are drawn and dodged at their full range.",
+    "Escape spells are no longer held back while you charge a spell: Release Spells lets the charge go and casts the escape the moment it's free.",
   } },
   { "1.6.1", {
     "Vindicta's Flight traces for a ceiling and checks it can climb high enough before the spell hits, or it isn't used.",

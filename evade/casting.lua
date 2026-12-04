@@ -1,6 +1,6 @@
 -- Your own casts, as they hold the dodge back: a channel is never broken; a wind-up or held charge
--- holds back a parry, dash or escape spell unless Release Spells is on for the dodge, which presses
--- its key again to let it go early.
+-- holds back a parry, dash or escape spell unless Release Spells is on for the dodge, which clicks
+-- Fire to let it go early.
 --
 -- A parry tapped into a cast ends it, key let go or not, so with Release Spells off for the dodge
 -- no parry is tapped while you cast, nor a dash or escape spell: each goes once the cast is over,
@@ -16,7 +16,7 @@ local abs = math.abs
 
 local frame = require("evade.common").frame
 local dire_now = require("evade.zones").dire_now
-local SLOT_KEYS = require("evade.keys").SLOT_KEYS
+local CLICK_KEY = require("evade.keys").CLICK_KEY
 local SPELL_KEYS = require("evade.keys").SPELL_KEYS
 local buttons = require("evade.keys").buttons
 local own = require("evade.keys").own
@@ -164,11 +164,12 @@ local function winding()
   return nil
 end
 
--- Release Spells, for a wind-up whose key is long up: its key pressed again, which lets a charge go
--- early (Power Slash). A fresh press every other command, yours let go between. Returns the name of
--- the spell being let go, or nil.
--- shortcut: any of your four spells, charge or not; one whose second press does something else
--- mid-wind-up isn't known of. Debug Mode logs each
+-- Release Spells, for a wind-up whose key is long up: a Fire click lets a charge go early (Power
+-- Slash: over 0.13 s on, 9 of 12, 2026-11-24). Its key pressed again never did: still winding up
+-- 0.3 s on, 10 of 10 (2026-12-03). A fresh click every other command, yours let go between.
+-- Returns the name of the spell being let go, or nil.
+-- shortcut: any of your four spells, charge or not; one a click doesn't let go isn't known of.
+-- Debug Mode logs each
 local function let_go(cmd)
   local i, name = winding()
   if not i then
@@ -179,24 +180,29 @@ local function let_go(cmd)
   if let_go_n == 1 then
     let_go_at = S.now
     if ui.sp_debug:Get() then
-      U.log("dodge: %s winding up, its key pressed again to let it go", name)
+      U.log("dodge: %s winding up, Fire clicked to let it go", name)
     end
   end
 
   if let_go_n % 2 == 1 then
-    cmd:press(SLOT_KEYS[i])
+    cmd:press(CLICK_KEY)
   else
-    cmd:release(SLOT_KEYS[i])
+    cmd:release(CLICK_KEY)
   end
 
   return name
 end
 
+-- whether Release Spells may end your cast for this dodge: on for it, and no channel
+local function may_release()
+  local p = S.dodge
+  return not channeling(true) and own("sp_release", p and p.dire or dire_now())
+end
+
 -- Seconds the plan waits for your wind-up to be let go (a dash then waits on the wind-up itself).
 -- Only with Release Spells on for this dodge, and never for a channel.
 local function wind_up()
-  local p = S.dodge
-  if not winding() or channeling(true) or not own("sp_release", p and p.dire or dire_now()) then
+  if not winding() or not may_release() then
     return 0
   end
 
@@ -209,6 +215,7 @@ return {
   casting = casting,
   read_wind = read_wind,
   winding = winding,
+  may_release = may_release,
   let_go = let_go,
   wind_up = wind_up,
 }

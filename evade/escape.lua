@@ -35,6 +35,7 @@ local hazard = require("evade.hazards").hazard
 local spot_score = require("evade.hazards").spot_score
 local floor_at = require("evade.search").floor_at
 local counter_down = require("evade.parry").counter_down
+local may_release = require("evade.casting").may_release
 
 local DASH_DIST = 5 -- meters of a ground dash, when its stats don't read
 local DASH_TIME = 0.25 -- seconds of it
@@ -253,6 +254,12 @@ local function dash_out(o, _, goal)
   return nil, ("no %.1f m %s ends clear of it"):format(dist / CFG.UNITS_PER_M, kind)
 end
 
+-- whether the game holds ability `ab` back for a cast of yours (not its cooldown)
+local function busy(ab)
+  local states = Enum and Enum.AbilityExecuteState
+  return states ~= nil and U.try(ab, "can_be_executed") == states.BUSY
+end
+
 -- why an escape spell can't go now: set to Off in its card, or not ready (in Debug Mode, with
 -- every reading of it, to tell a cooldown from a
 -- wrong reading); nil when it can
@@ -263,6 +270,12 @@ local function spell_unready(sp, ab)
 
   local okr, ready = pcall(HERO_LIB.is_ability_ready, ab)
   if okr and ready == true then
+    return nil
+  end
+
+  -- busy only with your own cast (Power Slash's charge greys your other spells, and so does its
+  -- slash after the let-go): Release Spells ends it, and cast() presses once it is free
+  if busy(ab) and may_release() then
     return nil
   end
 
@@ -617,6 +630,18 @@ local function cast(cmd, p)
       p.late_told = true
       U.log("dodge: %s not pressed, %s before the hit is under its %s", sp.name, secs(left),
         secs(sp.cast))
+    end
+
+    return
+  end
+
+  -- your own cast still holds it (a charge being let go, or its slash after): a press now is lost,
+  -- so it waits and goes the command it comes free
+  if not p.cast_at and busy(ab) then
+    if ui.sp_debug:Get() and not p.busy_told then
+      p.busy_told = true
+      U.log("dodge: %s held back by your cast, %s before the hit: pressed once free", sp.name,
+        secs(left or 0))
     end
 
     return

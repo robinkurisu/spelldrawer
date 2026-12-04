@@ -21,6 +21,7 @@ local own = require("evade.keys").own
 local channeling = require("evade.casting").channeling
 local cast_state_log = require("evade.casting").cast_state_log
 local let_go = require("evade.casting").let_go
+local winding = require("evade.casting").winding
 
 local SPELL_HOLD = 0.15 -- past the ~0.1 s after your own click in which a parry tap brought none up
 
@@ -45,6 +46,11 @@ local function plan_live(p)
   if p.mode == "counterspell" then
     return not p.up and left and left <= (p.lead or tuning.counter_lead) + SPELL_HOLD
       and left > -0.1
+  end
+
+  -- a wind-up of yours is let go at once, not at the press: its slash after holds the spell a while
+  if winding() then
+    return true
   end
 
   -- pressed at once, or (as in escape.cast) timed to the hit
