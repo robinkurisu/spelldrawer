@@ -222,11 +222,6 @@ local function track_animation(ent, clip)
   end
 end
 
--- an NPC's team number (is_same_team is for heroes only)
-local function team(e)
-  return tonumber(field(e, "m_iTeamNum"))
-end
-
 -- `cast_sound`: an enemy's cast sound casts its spell from him, once per cast (his clips may
 -- have told of it already)
 local function cast_by_sound(ev, src)
@@ -287,9 +282,8 @@ local function track_sound(ev)
     debug_log.probe_sound(ev, src)
   end
 
-  -- is_same_team is for heroes only: a guardian's team is read off m_iTeamNum
   local guardian = valid(src) and try(src, "get_class_name") == GUARDIAN
-  if guardian and team(src) ~= team(S.me) then
+  if guardian and not U.same_team(src) then
     guardian_sound(ev, src)
   end
 end

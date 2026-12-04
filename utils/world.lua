@@ -57,16 +57,6 @@ local function clear_line(me, hero, h)
   return false
 end
 
--- whether `hero` is on your side: is_visible is for enemies (allies in plain view read false), so
--- an ally isn't asked it
-local function is_ally(me, hero)
-  local cls = U.try(hero, "get_class_name")
-  local mt, ot = me and tonumber(U.field(me, "m_iTeamNum")), tonumber(U.field(hero, "m_iTeamNum"))
-  local pawn = cls == "C_CitadelPlayerPawn"
-  return me and (pawn and HERO_LIB and HERO_LIB.is_same_team(me, hero) == true
-    or not pawn and mt ~= nil and ot == mt)
-end
-
 -- Debug Mode: the three sight readings side by side, each time they change, to learn which matches
 -- what you see
 local function log_sight(hero, h, seen, vis, dormant, line)
@@ -95,8 +85,9 @@ function U.in_sight(hero, debug)
     return c.seen
   end
 
+  -- is_visible is for enemies (allies in plain view read false), so an ally isn't asked it
   local vis
-  if not is_ally(me, hero) then
+  if not U.same_team(hero, U.try(hero, "get_class_name") == "C_CitadelPlayerPawn") then
     vis = U.try(hero, "is_visible")
   end
 
