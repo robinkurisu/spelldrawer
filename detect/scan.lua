@@ -39,6 +39,7 @@ local note_cone = require("detect.groups").note_cone
 local fold_into_projectiles = require("detect.groups").fold_into_projectiles
 local samples = require("detect.track").samples
 local is_on = require("detect.modifiers").is_on
+local wearable = require("detect.modifiers").wearable
 local modifier_started = require("detect.modifiers").modifier_started
 local modifier_spells = require("detect.modifiers").modifier_spells
 local modifier_pawns = require("detect.modifiers").modifier_pawns
@@ -301,9 +302,7 @@ end
 -- while a spell's modifier is on hero `e` (or he winds up an `aim` or `windup` spell), he is
 -- its projectile
 local function read_hero_modifier(groups, e, s, id)
-  -- another hero's spell isn't looked up on him; a `carried` one is worn off someone's cast
-  local his = s.carried or not (id > 0 and s.hero_id and id ~= s.hero_id)
-  if not his then
+  if not wearable(s, id) then
     return
   end
 

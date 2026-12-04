@@ -37,16 +37,23 @@ local function modifier_names(e)
   return names
 end
 
+-- whether spell `s` can be on a hero of id `id` (0: unread): another hero's spell isn't looked up
+-- on him; a `carried` one is worn off someone's cast
+local function wearable(s, id)
+  return s.carried or not (id > 0 and s.hero_id and id ~= s.hero_id)
+end
+
 -- records which modifier spells are on hero `e`; whether one just came on
 local function read_modifiers(e)
   local names = modifier_names(e)
   local h = handle(e) or 0
   mod_on[h] = mod_on[h] or {}
   local on_e = mod_on[h]
+  local id = pawn_id(e)
 
   local started = false
   for _, s in ipairs(S.mod_spells or {}) do
-    local on = s.modifier_low and has_text(names, s.modifier_low) or false
+    local on = s.modifier_low and wearable(s, id) and has_text(names, s.modifier_low) or false
     if on and not on_e[s.id] then
       started = true
     end
@@ -210,6 +217,7 @@ end
 return {
   track_modifiers = track_modifiers,
   is_on = is_on,
+  wearable = wearable,
   modifier_started = modifier_started,
   modifier_spells = modifier_spells,
   modifier_pawns = modifier_pawns,
