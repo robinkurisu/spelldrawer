@@ -440,6 +440,29 @@ local function tuning_card(tab)
   reset_button(grp, "Reset Tuning", keys, "tuning", "Reset all tuning settings.")
 end
 
+-- Latency, under Tuning: Reaction Time from your ping (evade/keys.lua reads it)
+local function latency_card(tab)
+  local grp = tab:Create("Latency")
+  ui.sp_react_auto = grp:Switch("Auto Reaction Time", CFG.DEFAULTS.sp_react_auto, "\u{f1eb}") -- wifi
+  ui.sp_react_auto:ToolTip("Keep Reaction Time at 0.10 s plus your ping, as it changes.\n"
+    .. "Your ping is read from the game's ping display, which this turns on.")
+  ui.sp_react_ping = grp:Button("Set from Latency (no reading yet)", function()
+    -- required here, not at the top: evade.keys requires this file
+    local keys = require("evade.keys")
+    keys.show_ping()
+    local react = keys.measured_react()
+    if not react then
+      U.log("Set from Latency: no reading yet; in a match, press again in a second")
+      return
+    end
+    pcall(ui.sp_react.Set, ui.sp_react, react)
+    U.log("Set from Latency: Reaction Time %.2f s", react)
+  end)
+  ui.sp_react_ping:ToolTip("Set Reaction Time to 0.10 s plus your ping, once.\n"
+    .. "Your ping is read from the game's ping display, which this turns on:\n"
+    .. "the middle of your last 10 readings, a second apart, so one lag spike moves it little.")
+end
+
 -- the Debug tab: the simulator, the logging beside it, the debug drawings below
 local function debug_cards()
   local grp_sim = Menu.Create(U.SCRIPT, "", "Evade", "Debug", "Simulator")
@@ -503,6 +526,7 @@ local function build(spells)
   escape_card(grp_spells:Parent())
   weights_card(tab_main)
   tuning_card(tab_main)
+  latency_card(tab_main)
   debug_cards()
 end
 

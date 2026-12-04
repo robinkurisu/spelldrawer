@@ -15,7 +15,7 @@
 --   escape.lua     walk and dash timing, and escape spells planned and pressed
 --   parry.lua      Counterspell and the melee parry, planned and tapped
 --   hero.lua       your hero: speed, stats, stunned or rooted, in the air
---   keys.lua       input bits, your buttons, Input Control
+--   keys.lua       input bits, your buttons, Input Control, your ping from the game's display
 --   casting.lua    your own channels and wind-ups, and letting a charge go
 --   spellkeys.lua  your spell keys held back during a dodge
 --   guard.lua      your keys kept out of an area while you stand clear

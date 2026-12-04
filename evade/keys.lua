@@ -1,10 +1,12 @@
 -- Your keys as the dodge reads and sends them: the input bits, the keys a command holds, the Input
--- Control menu, and Debug Mode's names for each key you press.
+-- Control menu, Debug Mode's names for each key you press, and your ping read from the game's ping
+-- display (Auto Reaction Time and Set from Latency).
 
 local U = require("utils.all")
 local ui = require("menu.controls").ui
 
 local CFG = U.CFG
+local S = U.state
 
 local IN = InputBitMask_t or { -- the input bits, when the game doesn't give them
   IN_FORWARD = 8,
@@ -89,6 +91,80 @@ local function log_presses(cmd)
   U.log("you pressed %s (0x%x)", table.concat(names, " "), new)
 end
 
+-- Your ping, from the game's own ping display: the HUD's performance stats (HudPerfStatsBasics, a
+-- panel type with no id) show it in their net_basic_ping Label (" 19 ping"), about once a second,
+-- only while cl_hud_telemetry_ping_show is on (0 off, 1 only on a poor connection, 2 always).
+-- The Latency card turns it on (2) and leaves it on. It replaces 1.5.7's timing of your shots, whose
+-- decode of the bullet net message crashed the game (2026-12-03).
+-- seconds of Reaction Time that aren't ping: the next command, your hero speeding up. The default
+-- 0.15 s worked at 52 ms ping (2026-12-02), so 0.10 + ping gives it back there
+local REACT_BASE = 0.10
+local REACT_MIN, REACT_MAX = 0.1, 0.5 -- the Reaction Time slider's range: Auto follows up to 400 ms
+local READS_KEPT = 10 -- the ping is the median of the last this many readings, so a spike moves it little
+local ping_label, reads, read_at = nil, {}, -math.huge
+local shown, was_auto = nil, nil -- what the button and slider last showed
+
+-- turns the game's ping display on, so its number updates
+local function show_ping()
+  local cv = convar and convar.cl_hud_telemetry_ping_show
+  if cv and cv:int() ~= 2 then
+    cv:int(2)
+    U.log("Latency: turned on the game's ping display, to read your ping")
+  end
+end
+
+-- once a second: the ping display's number into S.ping, the median of the last readings
+local function read_ping(auto)
+  if not panorama or not U.clock or U.clock() - read_at < 1 then return end
+  read_at = U.clock()
+  if auto then show_ping() end
+  if not (ping_label and ping_label:is_valid()) then -- a new map builds a new HUD
+    local stats = panorama.get_panel_by_panel_type("HudPerfStatsBasics")
+    ping_label = stats and stats:find_child_traverse("net_basic_ping")
+  end
+
+  -- hidden (the display off), it isn't updated: its number would be stale
+  local ms = ping_label and ping_label:is_visible() and tonumber(ping_label:get_text():match("%d+"))
+  if not ms then return end
+  table.insert(reads, ms / 1000)
+  if #reads > READS_KEPT then table.remove(reads, 1) end
+  local sorted = { table.unpack(reads) }
+  table.sort(sorted)
+  S.ping = sorted[(#sorted + 1) // 2]
+end
+
+-- Reaction Time from your ping, in the slider's range; nil before a reading
+local function measured_react()
+  return S.ping and math.max(REACT_MIN, math.min(REACT_MAX, S.ping + REACT_BASE))
+end
+
+-- once a frame: your ping read, shown on the Set from Latency button, and Auto Reaction Time moving
+-- the slider
+local function sync_react()
+  local ok, auto = pcall(function() return ui.sp_react_auto:Get() end)
+  auto = ok and auto == true
+  local read_ok, err = pcall(read_ping, auto)
+  if not read_ok and ui.sp_debug:Get() then U.log("Latency: couldn't read your ping: %s", err) end
+
+  local ms = S.ping and math.floor(S.ping * 1000 + 0.5)
+  if ms ~= shown then
+    shown = ms
+    pcall(ui.sp_react_ping.ForceLocalization, ui.sp_react_ping,
+      ms and ("Set from Latency (%d ms)"):format(ms) or "Set from Latency (no reading yet)")
+  end
+
+  if auto ~= was_auto then
+    was_auto = auto
+    pcall(ui.sp_react.Disabled, ui.sp_react, auto) -- Auto sets it; a drag would be undone
+  end
+
+  local react = auto and measured_react()
+  local ok2, now = pcall(function() return ui.sp_react:Get() end)
+  if react and ok2 and math.abs(react - (tonumber(now) or 0)) >= 0.005 then
+    pcall(ui.sp_react.Set, ui.sp_react, react)
+  end
+end
+
 return {
   IN = IN,
   DASH_KEY = DASH_KEY,
@@ -103,4 +179,7 @@ return {
   axes = axes,
   own = own,
   log_presses = log_presses,
+  show_ping = show_ping,
+  measured_react = measured_react,
+  sync_react = sync_react,
 }
