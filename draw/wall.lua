@@ -128,10 +128,6 @@ end
 -- hand is a group of its own, and her walls are all drawn once a pass. A pass is told by its own
 -- S.zones table, as S.now holds still across the frames of one tick.
 local function wall_groups(rec, owner, spell)
-  if rec.sim then
-    return { rec } -- a simulated wall is its own
-  end
-
   local key = spell.id .. tostring(handle(owner))
   if wall_drawn[key] == S.zones then
     return nil
@@ -224,7 +220,7 @@ local function draw_wall(rec, owner, spell, color)
   local walls = sort_walls(groups)
   local dur = duration(owner, spell)
   for _, w in ipairs(walls) do
-    local up = rec.sim or not dur or S.now - w.first <= dur
+    local up = not dur or S.now - w.first <= dur
     if w.aimed and clip_wall_replaced(w, walls, spell) then
       up = false
     end

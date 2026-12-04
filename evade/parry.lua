@@ -140,12 +140,6 @@ local function counterspell(o, t, targeted)
     return nil, "Counterspell on cooldown"
   end
 
-  -- a simulated block puts it down as a real one would: the item itself only goes down on a real
-  -- hit
-  if S.counter_until and S.now < S.counter_until then
-    return nil, "Counterspell on cooldown (simulated)"
-  end
-
   if S.parry and S.now < S.parry.to then
     return nil, "its parry is already up"
   end
@@ -215,7 +209,7 @@ end
 
 -- A Counterspell plan's parry: tapped `counter_lead` before the hit with whatever would stop it let
 -- go, and again while it isn't up and the hit is still to come (a tap just after your own item's
--- click gives none); the plan is then kept for the window, and the simulator told when it ran.
+-- click gives none); the plan is then kept for the window.
 local function parry(cmd, p)
   if p.t - (S.now - p.at) > (p.lead or tuning.counter_lead) then
     return

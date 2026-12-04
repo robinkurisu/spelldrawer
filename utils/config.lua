@@ -6,8 +6,7 @@ U.CFG = {
   UNITS_PER_M = 39.37,
   HEAD = 70,
   HERO_R = 20, -- units: a hero's half-width, and any unit's
-  -- the size of a spell whose entry names none, m: one number for the drawing, the dodge and the
-  -- simulator that scores it
+  -- the size of a spell whose entry names none, m: one number for the drawing and the dodge
   RADIUS = 7,        -- the ring a spell lands in
   AURA_RADIUS = 1.5, -- the ring on a hero
   CONE_RANGE = 5,    -- a cone's reach
@@ -64,9 +63,6 @@ U.CFG = {
     sp_escape_mode = 1,  -- Escapes card, Escape Mode: 0 Undodgeable (no walk or dash out), 1 Activation Time
     sp_escape_time = 0.5, -- Activation Time: a hit this many seconds off or sooner gets the escape spell first (0.1-1; a dash takes 0.2-0.3 s)
     sp_dodge_debug = false,
-    sp_sim = false,
-    sp_sim_gap = 1.5,
-    sp_sim_cd = false,   -- Simulator: a simulated block puts Counterspell down for its cooldown
     sp_react = 0.15,     -- Tuning: seconds from deciding to the move taking hold
     sp_react_auto = false, -- Latency: Reaction Time and Hit Buffer follow your ping (Ping Compensation)
     sp_margin = 1.0,     -- Tuning: meters kept from an area's edge

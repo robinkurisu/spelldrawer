@@ -270,21 +270,7 @@ local function draw_entity(rec, lp)
   end
 end
 
--- Spell Simulator: a simulated spell, drawn by the same code as a real one (so it is a danger zone
--- like one), with a pin where its caster stands; always shown, whatever the Draw switches say.
-local function draw_sim(rec)
-  state.sim = true
-  local ok, err = pcall(draw_motion, rec, nil, rec.spell, COLOR)
-  state.sim = false -- even on an error, or real spells would next draw past the switches
-  if not ok then
-    error(err, 0)
-  end
-
-  world_pin(rec.from, COLOR)
-end
-
 return {
   draw_entity = draw_entity,
-  draw_sim = draw_sim,
   draw_dodge = draw_dodge,
 }

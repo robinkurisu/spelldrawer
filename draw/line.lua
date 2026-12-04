@@ -12,7 +12,6 @@ local valid = U.valid
 local fmt = U.fmt
 local sin = math.sin
 
-local state = require("draw.common").state
 local areas = require("draw.common").areas
 local paths = require("draw.common").paths
 local zone = require("draw.common").zone
@@ -469,7 +468,7 @@ end
 local function draw_line(rec, owner, spell, color)
   -- `hit_after` (Threadsap): it comes back along its whole line, so its lane runs from its caster
   -- to where it ends, a thread already past you included, and on while it sits there stopped
-  local o = spell.hit_after and rec.land and not rec.sim and valid(rec.owner)
+  local o = spell.hit_after and rec.land and valid(rec.owner)
     and try(rec.owner, "get_origin")
   local w = (spell.width or CFG.LANE_WIDTH) * CFG.UNITS_PER_M
   -- a wind-up for more than one shot (Rallying Charge's knights abreast): as wide as all of them
@@ -477,7 +476,7 @@ local function draw_line(rec, owner, spell, color)
     w = spell.charge_width * CFG.UNITS_PER_M
   end
 
-  local collide = spell.blocked_by and not state.sim and ui.sp_collide and ui.sp_collide:Get()
+  local collide = spell.blocked_by and ui.sp_collide and ui.sp_collide:Get()
   local cut = not o and rec.path and collide and blocked_lane(rec, owner, spell, w)
   local land, at = lane_end(rec, spell, cut)
   -- one that hurts all round it (`around`): drawn flat on the floor from its ring to a ring's width

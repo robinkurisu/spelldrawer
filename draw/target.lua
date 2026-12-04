@@ -12,7 +12,6 @@ local valid = U.valid
 local fmt = U.fmt
 local pi = math.pi
 
-local state = require("draw.common").state
 local areas = require("draw.common").areas
 local paths = require("draw.common").paths
 local zone = require("draw.common").zone
@@ -70,11 +69,11 @@ local function mark_at_me(rec, spell)
     and S.now < due
   local worn_now = on_me(spell.mark_modifier)
   -- a `mark_only` mark back after a cleanse starts its own fuse
-  if not state.sim and spell.mark_only and not rec.at_me and worn_now then
+  if spell.mark_only and not rec.at_me and worn_now then
     rec.first = S.now
   end
 
-  rec.at_me = not cancelled and (state.sim or thrown and rec.at_me or worn_now
+  rec.at_me = not cancelled and (thrown and rec.at_me or worn_now
     or not spell.modifier and not spell.mark_only and rec.at_me)
 end
 
@@ -128,7 +127,7 @@ local function draw_target(rec, owner, spell, color)
   local looking = S.now <= rec.first + (spell.hit_delay or 0) + (spell.cast_anim and 0.2 or 0.05)
 
   local shot_at
-  if spell.tracked and not state.sim and rec.ent then
+  if spell.tracked and rec.ent then
     shot_at = tracked_shot_at(rec, spell, me)
     if not shot_at then
       return

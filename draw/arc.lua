@@ -9,7 +9,6 @@ local S = U.state
 local try = U.try
 local valid = U.valid
 
-local state = require("draw.common").state
 local paths = require("draw.common").paths
 local duration = require("draw.common").duration
 local project = require("draw.shapes").project
@@ -87,7 +86,7 @@ local function arc_cut(rec, owner, spell, k)
     feet[1] = me_at
   end
 
-  if not state.sim and ui.sp_collide and ui.sp_collide:Get() then
+  if ui.sp_collide and ui.sp_collide:Get() then
     for _, u in ipairs(U.blockers(owner, spell.blocked_by, ui.sp_debug:Get())) do
       feet[#feet + 1] = try(u.e, "get_origin")
     end

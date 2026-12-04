@@ -446,26 +446,16 @@ local function tuning_card(tab)
   reset_button(grp, "Reset Tuning", keys, "tuning", "Reset all tuning settings.")
 end
 
--- the Debug tab: the simulator, the logging beside it, the debug drawings below
+-- the Debug tab: the logging, the debug drawings below
 local function debug_cards()
-  local grp_sim = Menu.Create(U.SCRIPT, "", "Evade", "Debug", "Simulator")
-  ui.sp_sim = grp_sim:Switch("Spell Simulator", CFG.DEFAULTS.sp_sim, "\u{f05b}")
-  ui.sp_sim:ToolTip("Cast test spells at you.")
-  ui.sp_sim_gap = grp_sim:Slider("Interval", 0.5, 5.0, CFG.DEFAULTS.sp_sim_gap, "%.1f s")
-  pcall(ui.sp_sim_gap.Icon, ui.sp_sim_gap, "\u{f2f2}") -- stopwatch
-  ui.sp_sim_gap:ToolTip("Seconds between test spells.")
-  ui.sp_sim_cd = grp_sim:Switch("Item Cooldowns", CFG.DEFAULTS.sp_sim_cd, "\u{f253}") -- hourglass end
-  ui.sp_sim_cd:ToolTip("Counterspell goes on its 23 s cooldown after a test block,\n"
-    .. "as in a real match.")
-
-  local grp_log = grp_sim:Parent():Create("Logging", Enum.GroupSide.Right)
+  local grp_log = Menu.Create(U.SCRIPT, "", "Evade", "Debug", "Logging")
   ui.sp_debug = grp_log:Switch("Debug Mode", CFG.DEFAULTS.sp_debug, "\u{f188}")
   ui.sp_debug:ToolTip("Log detections to the console.")
   ui.sp_profile = grp_log:Switch("Profile", false, "\u{f2f2}") -- stopwatch
   ui.sp_profile:ToolTip("Log the time each part of the script takes, every 5 s.")
 
   -- what detection saw and what Evade decided, drawn; none of it changes what Evade dodges
-  local grp = grp_sim:Parent():Create("Visuals")
+  local grp = grp_log:Parent():Create("Visuals")
   -- these two only hide the drawing: Evade dodges the areas either way
   ui.sp_land = grp:Switch("Landing Marker", CFG.DEFAULTS.sp_land, "\u{f3c5}") -- map marker
   ui.sp_land:ToolTip("Draw spell areas: landings, rings, cones.")

@@ -7,7 +7,6 @@
 --   detect/                 detection, particle tracking, landing prediction (detect/handlers.lua)
 --   draw/                   world-space drawing (draw/handlers.lua)
 --   evade/                  the dodge: its plan and its keys (evade/handlers.lua)
---   simulator/              spell simulator: casts registry spells at you to test the dodge (simulator/handlers.lua)
 --   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
@@ -25,8 +24,6 @@ local MODULES = {
   "evade.common", "evade.zones", "evade.hero", "evade.keys", "evade.casting", "evade.spellkeys",
   "evade.hazards", "evade.search", "evade.parry", "evade.escape", "evade.guard", "evade.debuglog",
   "evade.plan", "evade.steer", "evade.handlers",
-  "simulator.common", "simulator.line", "simulator.arc", "simulator.hero", "simulator.target",
-  "simulator.wall", "simulator.handlers",
   "dispel.debuffs", "dispel.rules", "dispel.scan", "dispel.press", "dispel.handlers",
 }
 
@@ -40,7 +37,6 @@ local panel = require("menu.panel")
 local detect = require("detect.handlers")
 local draw = require("draw.handlers")
 local evade = require("evade.handlers")
-local sim = require("simulator.handlers")
 local dispel = require("dispel.handlers")
 
 menu.build(SPELLS)
@@ -100,11 +96,10 @@ callback.on_frame:set(function()
     step("scan", detect.scan)
     step("modifiers", detect.track_modifiers)
     step("projectiles", detect.track_projectiles, global_vars.absoluteframetime())
-    step("sim", sim.update)
     step("dodge", evade.update)
   else
     S.list, S.groups, S.events = {}, {}, {}
-    S.dodge, S.melee, S.sims = nil, nil, {}
+    S.dodge, S.melee = nil, nil
   end
 end)
 
@@ -116,7 +111,6 @@ callback.on_draw:set(function()
   if not valid(lp) then return end
   local t0 = profiling and clock()
   for _, rec in pairs(S.list) do report("draw", pcall(draw.draw_entity, rec, lp)) end
-  for _, rec in ipairs(S.sims) do report("draw", pcall(draw.draw_sim, rec)) end
   if S.dodge and ui.sp_dodge_debug:Get() then report("draw", pcall(draw.draw_dodge, S.dodge)) end
   if t0 then prof_add("draw", clock() - t0) end
 end)

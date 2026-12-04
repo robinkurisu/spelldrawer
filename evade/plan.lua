@@ -89,7 +89,7 @@ local function forget_last_map()
   end
 
   if S.parry and S.parry.from > S.now then
-    S.parry, S.counter_until = nil, nil
+    S.parry = nil
   end
 end
 

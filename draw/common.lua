@@ -10,18 +10,17 @@ local PULSE_PERIOD = 1.2 -- seconds per shockwave
 
 local state = { -- what the current draw pass is drawing:
   drawing = nil, -- the spell: its danger sets line thickness and its zones' danger
-  sim = false, -- a simulated spell: shown whatever Landing Marker and Trajectory say
 }
 
 -- Landing Marker: whether areas on the ground (landings, rings, cones, the ring on you) are shown.
 -- Each Draw switch only hides the drawing: the danger area is still handed to Evade first.
 local function areas()
-  return state.sim or ui.sp_land:Get()
+  return ui.sp_land:Get()
 end
 
 -- Trajectory: whether paths (lobs, lanes, a dash's lane, the line from a caster to you) are shown
 local function paths()
-  return state.sim or ui.sp_arc:Get()
+  return ui.sp_arc:Get()
 end
 
 -- whether `spell` is ticked in the list its row `key` is in (menu/controls' LISTS); nil when it has

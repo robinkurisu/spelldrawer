@@ -150,7 +150,7 @@ return {
     -- No walk or dash gets out of a wave that wide that soon: Counterspell blocks it, from the clip
     charge_anim = { incendiary_napalm_throw = 0.15 }, -- the wave 0.04 s after the clip, 10 m out 0.11 s later
     charge_max = 0.3,
-    cone_time = 0.3,                              -- to its 20 m end: 0.04 + 0.23 s, and the simulator's
+    cone_time = 0.3,                              -- to its 20 m end: 0.04 + 0.23 s
     motion = "cone",
     range_prop = "AbilityCastRange",              -- 20 m in vdata
     range = 20,
@@ -192,7 +192,7 @@ return {
     dive_speed = 1968.5,                          -- StrikeVelocity 50 m/s, in u/s
     dive_pitch = 60,                              -- MinAimAngle
     aim_land = 40,                                -- meters his dive is traced for the ground
-    cone_time = 0.2,                              -- the simulator's: the smash from the ground
+    cone_time = 0.2,                              -- the smash from the ground
     motion = "cone",
     range_prop = "Radius",                        -- 10 m in vdata
     range = 12,
@@ -217,7 +217,7 @@ return {
     -- "anim" and "you lost health" lines time it
     charge_anim = { vampirebat_ability_rake = 0.1 },
     charge_max = 0.2,
-    cone_time = 0.1,                              -- the simulator's
+    cone_time = 0.1,
     motion = "cone",
     range_prop = "AbilityCastRange",              -- 10 m in vdata, scales with spirit range
     range = 10,
@@ -244,7 +244,7 @@ return {
     -- every cast, "hits in 0.14 s", for a Counterspell that was on cooldown from the real one
     charge_anim = { ability_throw_sand = 0.3 },
     charge_max = 0.3,
-    cone_time = 0.3,                              -- the simulator's
+    cone_time = 0.3,
     motion = "cone",
     -- 14 m by choice (2026-11-11), against AbilityCastRange 25 m in vdata: drawn at 25 it
     -- covered far more ground than the sand is seen to, and 11 of 25 casts from past 14 m missed.
@@ -266,8 +266,6 @@ return {
     sweep_from = 0.1,                             -- the drawn sweep leaves him as the sand does: your
                                                   -- health went 0.21 s after the clip from 9 m,
                                                   -- 0.26 from 13, 0.28 from 16, 0.35 from 24
-    -- shortcut: the simulator scores it as a plain 28 deg fan from his feet, narrower than this
-    -- beside him; it only ever casts it straight at you
   },
   {
     id = "silver_go_for_the_throat",
@@ -281,7 +279,7 @@ return {
     -- AbilityCastDelay 0.2 s, more the lower their health. Drawn as a fan from her bite clip
     charge_anim = { ability_go_for_the_throat_idle = 0.2, ability_go_for_the_throat_haspath = 0.2 },
     charge_max = 0.3,
-    cone_time = 0.2,                              -- the simulator's
+    cone_time = 0.2,
     motion = "cone",
     range_prop = "AbilityCastRange",              -- 7.5 m in vdata
     range = 7.5,
@@ -313,7 +311,7 @@ return {
       ability_knockback_crossbow_crouch_start = 0.34,
     },
     charge_max = 0.4,
-    cone_time = 0.34,                             -- the simulator's
+    cone_time = 0.34,
     motion = "cone",
     range_prop = "AbilityCastRange",              -- 10 m in vdata, scales with spirit range
     range = 10,

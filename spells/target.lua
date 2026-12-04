@@ -256,7 +256,7 @@ return {
     motion = "target",
     range_prop = "Radius",                        -- 19 m in vdata, +3 m with the second upgrade
     range = 19,
-    angle = 35,                                   -- m_flTargetingConeAngle, his preview's cone (the sim's)
+    angle = 35,                                   -- m_flTargetingConeAngle, his preview's cone
     hit_delay = 1.9,                              -- AbilityChannelTime
   },
   {
@@ -388,7 +388,7 @@ return {
     -- Its cast sound (Mods.Tech.Knockdown.Cast) comes with the mark, so the mark stays the tell
     mark_only = true,
     motion = "target",
-    range = 45,                                   -- AbilityCastRange (the simulator's)
+    range = 45,                                   -- AbilityCastRange
     hit_delay = 2.0,                              -- StunDelay
   },
   {
