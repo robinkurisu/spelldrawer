@@ -642,7 +642,9 @@ local function cast(cmd, p)
   if sp.click and p.cast_at then
     p.clicks = (p.clicks or 0) + 1
     if p.clicks % 2 == 1 then
-      cmd:press(CLICK_KEY) -- held this command only: a fresh click each time
+      cmd:press(CLICK_KEY)
+    elseif (math.tointeger(U.try(cmd, "get_orig_buttons_down_mask")) or 0) & CLICK_KEY ~= 0 then
+      cmd:release(CLICK_KEY) -- held fire button: let go so the next odd command is a fresh click
     end
   end
 
