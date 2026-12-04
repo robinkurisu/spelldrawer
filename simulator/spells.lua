@@ -330,13 +330,32 @@ local function answer_text(sp)
   return out .. (sp.gave and ", given up for the others" or "")
 end
 
+-- Whether what the dodge has up takes a hit now: a Counterspell parry, or an escape spell it
+-- pressed that blocks where you stand (Shadow Transformation, Ethereal Shift, Riposte), from its
+-- cast time to the end of its `dur`, as the dodge itself counts that window. Not one that only holds
+-- crowd control off (`cc`, Unstoppable): its damage lands.
+-- shortcut: only what the dodge pressed is seen; one you press yourself reads as a hit. Read its
+-- modifier on you instead if that is to count
+local function blocking()
+  if S.parry and S.now >= S.parry.from and S.now < S.parry.to then
+    return true
+  end
+
+  local p = S.dodge
+  local esc = p and p.cast_at and p.spell
+  if not (esc and esc.block and not esc.cc) then
+    return false
+  end
+
+  local el = abs(S.now - p.cast_at) -- abs: curtime restarts on each map
+  return el >= esc.cast and el < esc.cast + esc.dur
+end
+
 -- Scores judged spell `sp`, with you at `o` (`clear`: judge's units, into your body for a hit,
 -- past it for a dodge) and logs it, hit or dodged: these lines are the data the dodge is tuned from.
--- shortcut: only a Counterspell parry up as it hits counts as blocked; an escape spell that takes
--- the hit where you stand (Ethereal Shift) reads as a hit
 local function finish(sp, result, clear, o)
   local dodged = result == "dodged"
-  if result == "hit" and S.parry and S.now >= S.parry.from and S.now < S.parry.to then
+  if result == "hit" and blocking() then
     result = "blocked"
   end
 
