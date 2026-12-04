@@ -29,8 +29,11 @@ local ground_fan = require("draw.shapes").ground_fan
 local tuned = require("evade.common").tuned
 local ticked = require("evade.common").ticked
 local tuning = require("evade.common").tuning
+local CELL = require("evade.common").CELL
+local WALK_SPEED = require("evade.common").WALK_SPEED
 local level = require("evade.zones").level
 local walk_speed = require("evade.hero").walk_speed
+local spot_score = require("evade.hazards").spot_score
 local score = require("simulator.score")
 
 local M = CFG.UNITS_PER_M
@@ -54,6 +57,8 @@ local COLOR = Color(255, 255, 255) -- every fake spell: white
 local KIND = { line = "lane", aura = "circle", arc = "circle", cone = "cone" } -- a `motion` as an area's kind
 local GUARD_ITEM = { lane = "Lines", circle = "Circles", cone = "Cones" } -- Block Entering's item per kind
 local DANGEROUS = 4 -- the danger level Dodge Only Dangerous keeps (evade/zones' DANGEROUS)
+local WEIGHTS = { "retreat", "team", "cover", "momentum" } -- the Evade Weights, as spot_score names them
+local EVEN = 0.05 * M -- units the weights must favour a spot by to have picked it (hazards' "even")
 
 -- The spells a fake copy can be made of: a line with a speed and a range, a ring or a cone. One
 -- cast at a hero has no area to fire, and a wall none that goes off
@@ -70,6 +75,7 @@ local fired_at = -math.huge -- the S.now the last wave was fired
 -- it, so dying mid-run doesn't end the run
 local running = false
 local planned_at = -math.huge -- the S.now the dodge last had a plan that sent something: Dodge Interval counts from it
+local weighed = {} -- the last plan looked at by `weights_of`, and what it gave: { plan, other, apart, pull, late }
 
 -- a slider's value in the Spell Simulator card, its default when it doesn't read
 local function num(k)
@@ -237,10 +243,76 @@ local function gave_up(p, sp)
   return false
 end
 
+-- Where plan `p` went against the shortest way out, the spot it would take with every Evade Weight
+-- at 0: a walk's nearest way out (`first`), the dash out soonest and an escape spell's plain spot
+-- (each its `over`, kept by the dodge only when it took another). Returns nil for a plan with no
+-- spot to choose (nothing sent, a parry, a block where you stand); false when it took the shortest,
+-- or another the weights didn't favour (a tie taken as the one nearest the walk's way out, a dash
+-- with too little to spare for them to pick); else true, the units between the two spots, the
+-- weight that counted most for the one taken, and the seconds later it has you out than the
+-- shortest would: a dash by the two dashes' times out, a walk by its longer path at your speed, an
+-- escape spell none (the flight takes as long to either spot).
+-- Looked at once a plan, as a wave's spells all note it and Cover traces to each enemy hero.
+local function weights_of(p)
+  if weighed.plan == p then
+    return weighed.other, weighed.apart, weighed.pull, weighed.late
+  end
+
+  local took, other
+  if p.mode == "walk" and p.goal then
+    took, other = p.goal, p.goal.score and p.first -- no score: the least bad spot, not one the weights picked
+  elseif p.mode == "dash" and p.dash then
+    took, other = p.dash, p.dash.over
+  elseif p.mode == "spell" and p.spell and not p.spell.block then
+    took, other = p.spell, p.spell.over
+  end
+
+  weighed = { plan = p }
+  if not took then
+    return nil
+  end
+
+  if not other or other == took then
+    weighed.other = false
+    return false
+  end
+
+  -- what each weight put in for the spot taken over the shortest: the most is what pulled it there
+  local a, b, most, sum, pull = {}, {}, 0, 0, nil
+  if pcall(spot_score, other, nil, b) and pcall(spot_score, took, nil, a) then
+    for _, k in ipairs(WEIGHTS) do
+      local gain = (b[k] or 0) - (a[k] or 0)
+      sum = sum + gain
+      if gain > most then
+        pull, most = k, gain
+      end
+    end
+  end
+
+  if sum <= EVEN then
+    weighed.other = false
+    return false
+  end
+
+  local late = 0
+  if p.mode == "dash" then
+    late = (took.time or 0) - (other.time or 0)
+  elseif p.mode == "walk" then
+    local ok, v = pcall(walk_speed)
+    -- `g`: a cell's path length from you, in cells
+    late = ((took.g or 0) - (other.g or 0)) * CELL / (ok and tonumber(v) or WALK_SPEED * M)
+  end
+
+  weighed.other, weighed.pull, weighed.late = true, pull, late
+  weighed.apart = sqrt((took.x - other.x) ^ 2 + (took.y - other.y) ^ 2)
+  return true, weighed.apart, pull, late
+end
+
 -- Notes the dodge's answer while `sp` is up, with you at `o`, a plan at a time as each is made
 -- since it showed: `modes`, every plan's mode in turn; `mode`, the last that sent something, what
 -- it is scored under ("none" when none did); that plan's walk in seconds with your reaction time,
--- how far off its safe spot was as it was made, and the hit it counted on; `why`, the last reasons
+-- how far off its safe spot was as it was made, the hit it counted on, and where the Evade Weights
+-- took it against the shortest way out (`weighted`, `apart`, `pull`, `late`); `why`, the last reasons
 -- no escape worked; `gave`, whether a plan gave its area up for the others; `react`, how long the
 -- first plan took. And what tells why there was none: a plan from before it showed that was kept
 -- (`older`), and a frame you stood in it with no plan inside Dodge Interval (`paused`).
@@ -267,6 +339,7 @@ local function note_plan(sp, o, within)
     if p.mode ~= "none" or not sp.mode or sp.mode == "none" then
       sp.mode, sp.walk, sp.hit_in = p.mode, p.walk, p.t
       sp.goal_d = p.goal and sqrt((p.goal.x - o.x) ^ 2 + (p.goal.y - o.y) ^ 2) or nil
+      sp.weighted, sp.apart, sp.pull, sp.late = weights_of(p)
     end
   elseif p then
     sp.older = p.mode
@@ -322,6 +395,13 @@ local function answer_text(sp)
     parts[#parts + 1] = U.fmt("hit due in %.2f s", sp.hit_in)
   end
 
+  if sp.weighted then
+    parts[#parts + 1] = U.fmt("weights took a spot %.2f m off the shortest way out%s, out %.2f s later",
+      sp.apart / M, sp.pull and " for " .. sp.pull or "", sp.late)
+  elseif sp.weighted == false then
+    parts[#parts + 1] = "the shortest way out"
+  end
+
   local out = sp.mode .. (#parts > 0 and " (" .. table.concat(parts, ", ") .. ")" or "")
   if #sp.modes > 1 then
     out = out .. ", plans: " .. table.concat(sp.modes, " > ")
@@ -362,7 +442,9 @@ local function finish(sp, result, clear, o)
   local mode = sp.mode or "no plan"
   local why = not dodged and sp.why or nil
   score.record({ name = sp.spell.name, result = result, sector = sp.sector, mode = mode,
-    warn = sp.warn, gave = sp.gave, gap = dodged and clear or nil,
+    warn = sp.warn, gave = sp.gave, weighted = sp.weighted, apart = sp.apart, pull = sp.pull,
+    late = sp.late,
+    gap = dodged and clear or nil,
     depth = not dodged and clear or nil, react = sp.react, why = why })
 
   local room = "never reached you"

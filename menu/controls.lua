@@ -475,7 +475,8 @@ local function sim_card(tab)
 
   ui.sp_sim_board = grp:Switch("Scoreboard", CFG.DEFAULTS.sp_sim_board, "\u{f091}") -- trophy
   ui.sp_sim_board:ToolTip("Show the scores: hits and dodges, the spells that hit most, and the\n"
-    .. "dodge rate by Evade's answer, by warning time and by side.\n"
+    .. "dodge rate by Evade's answer, by warning time, and by whether the\n"
+    .. "Evade Weights moved the dodge off the shortest way out.\n"
     .. "Starts from zero each time Simulate Spells is turned on,\n"
     .. "and stays up to be read after it is turned off.\n"
     .. "Each spell's own line is in the console log.")

@@ -25,7 +25,9 @@ local WHYS_MAX = 8 -- reasons for no way out it lists, the most common first
 local ROWS = 5 -- spells the scoreboard lists, those that hit most first
 local WHY_ROWS = 3 -- reasons for no way out it lists, the most common first
 local WHY_LEN = 38 -- characters of a reason that fit its row
-local MIN_SIDE = 3 -- spells from a side before it can be the best or the worst
+-- the Evade Weights, as the dodge names them, and as the scoreboard does
+local WEIGHTS = { "retreat", "team", "cover", "momentum" }
+local WEIGHT_NAME = { retreat = "Retreat", team = "Team", cover = "Cover", momentum = "Momentum" }
 -- the answers that sent something, and the two that sent nothing: those are scored by how seldom
 -- they come up, not by how many of their spells were dodged (few are, by their nature)
 local ANSWERED = { "walk", "dash", "spell", "counterspell" }
@@ -56,6 +58,10 @@ local function reset()
     names = {}, modes = {}, sides = {}, -- { key, n, hit } by spell name, by answer, by sector
     warns = {}, gave = {}, -- by warning time (WARN_NAME's index); by whether its area was given up (1 no, 2 yes)
     whys = {}, -- by the reason no way out was found, hits only
+    ways = {}, -- by where the plan went: 1 the shortest way out, 2 a spot the Evade Weights moved it to
+    pulls = {}, -- the spells of `ways[2]`, by the weight that counted most for the spot taken
+    apart_sum = 0, apart_n = 0, -- units between that spot and the shortest way out: summed, counted
+    late_sum = 0, late_max = 0, -- seconds later it had you out than the shortest would: summed, the most
     clipped = 0, square = 0, -- hits less deep in your body than CLIP, and the rest
     gap_sum = 0, gap_n = 0, close = nil, -- units a dodged spell's edge was from your body: summed, counted, the least
     react_sum = 0, react_n = 0, -- seconds from a spell showing to the dodge's first plan
@@ -121,7 +127,9 @@ end
 
 -- A judged spell: `name`, `result` ("hit", "dodged" or "blocked"), `sector` it came from (0: on
 -- you), the dodge's `mode` while it was up, `warn` (seconds it gave you from showing to hitting),
--- `gave` (a plan gave its area up to get out of the others), and when known `gap`
+-- `gave` (a plan gave its area up to get out of the others), `weighted` (false: its plan took the
+-- shortest way out; true: the Evade Weights took another spot, `apart` units off it, mostly for the
+-- weight `pull`, out `late` seconds later; nil: a plan with no spot to choose), and when known `gap`
 -- (units it missed your body by), `depth` (units a hit reached into your body), `react` (seconds
 -- until the dodge's first plan) and `why` (a hit's reasons for no way out).
 local function record(r)
@@ -136,6 +144,19 @@ local function record(r)
   bump(score.sides, r.sector, hit)
   bump(score.warns, warn_row(r.warn), hit)
   bump(score.gave, r.gave and 2 or 1, hit)
+  if r.weighted ~= nil then
+    bump(score.ways, r.weighted and 2 or 1, hit)
+  end
+
+  if r.weighted then
+    score.apart_sum, score.apart_n = score.apart_sum + r.apart, score.apart_n + 1
+    score.late_sum = score.late_sum + (r.late or 0)
+    score.late_max = math.max(score.late_max, r.late or 0)
+    if r.pull then
+      bump(score.pulls, r.pull, hit)
+    end
+  end
+
   if hit and r.depth then
     local clipped = r.depth < CLIP
     score.clipped = score.clipped + (clipped and 1 or 0)
@@ -217,6 +238,13 @@ local function summary()
   log_buckets("by given up", score.gave, { 1, 2 }, function(k) return k == 1 and "kept" or "given up" end)
   log_buckets("by answer", score.modes, MODES, function(k) return MODE_NAME[k] end)
   log_buckets("by side", score.sides, { 1, 2, 3, 4, 5, 6, 7, 8, 0 }, side_name)
+  log_buckets("by evade weights", score.ways, { 1, 2 },
+    function(k) return k == 1 and "the shortest way out" or "moved by the weights" end)
+  if score.apart_n > 0 then
+    log_buckets(fmt("those moved, %.1f m off the shortest and out %.2f s later on average (%.2f s at "
+      .. "most), by the weight that moved them", score.apart_sum / score.apart_n / m,
+      score.late_sum / score.apart_n, score.late_max), score.pulls, WEIGHTS, function(k) return k end)
+  end
 
   local spells, whys = {}, {}
   for i, b in ipairs(most_hit(score.names)) do
@@ -250,25 +278,10 @@ local function rate_color(f)
     math.floor(BAD.b + (GOOD.b - BAD.b) * f), 255)
 end
 
--- the sides dodged best and worst, of those with MIN_SIDE spells; nil with none yet
-local function best_worst()
-  local best, worst
-  for k = 1, #SECTORS do
-    local b = score.sides[k]
-    if b and b.n >= MIN_SIDE then
-      local f = (b.n - b.hit) / b.n
-      best = (not best or f > (best.n - best.hit) / best.n) and b or best
-      worst = (not worst or f < (worst.n - worst.hit) / worst.n) and b or worst
-    end
-  end
-
-  return best, worst
-end
-
 -- The scoreboard's rows, top to bottom: { left, right, color, font }. The totals; the spells that
--- hit most; then each breakdown the log's summary has, a row for each of its buckets with a spell
--- in it, as "dodged / spells  share", green the more were dodged. Unanswered counts the other way:
--- its rows are how many spells got no answer, green the fewer
+-- hit most; then the breakdowns (the log's summary has them all, and by side), a row for each of
+-- its buckets with a spell in it, as "dodged / spells  share", green the more were dodged.
+-- Unanswered counts the other way: its rows are how many spells got no answer, green the fewer
 local function board_rows()
   local rows = {}
   local function row(left, right, color, strong)
@@ -301,7 +314,9 @@ local function board_rows()
       break
     end
 
-    row(b.key, fmt("%d / %d", b.hit, b.n))
+    -- the share that hit, red the more of them did
+    row(b.key, fmt("%d / %d   %d%%", b.hit, b.n, math.floor(b.hit / b.n * 100 + 0.5)),
+      rate_color((b.n - b.hit) / b.n))
   end
 
   if n == 0 then
@@ -330,13 +345,25 @@ local function board_rows()
     end
   end
 
-  row("Side", "dodged / spells", DIM, true)
-  local best, bad = best_worst()
-  if best then
-    bucket("Best: " .. side_name(best.key), best)
-    bucket("Worst: " .. side_name(bad.key), bad)
-  else
-    row(fmt("%d spells a side first", MIN_SIDE), "", DIM)
+  -- Evade Weights: the spells whose plan took the shortest way out against those the weights
+  -- moved to another spot, how far off that was, and which weight moved it
+  if score.ways[1] or score.ways[2] then
+    row("Evade Weights", "dodged / spells", DIM, true)
+  end
+
+  if score.ways[1] then
+    bucket("Shortest Way Out", score.ways[1])
+  end
+
+  if score.ways[2] then
+    bucket("Moved by Weights", score.ways[2])
+    row("Moved on Average", fmt("%.1f m", score.apart_sum / score.apart_n / m))
+    row("Out Later By", fmt("%.2f s   (most %.2f s)", score.late_sum / score.apart_n, score.late_max))
+    for _, k in ipairs(WEIGHTS) do
+      if score.pulls[k] then
+        bucket("by " .. WEIGHT_NAME[k], score.pulls[k])
+      end
+    end
   end
 
   if score.gave[2] then
