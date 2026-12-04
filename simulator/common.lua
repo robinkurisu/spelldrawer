@@ -13,7 +13,7 @@ local UPM = CFG.UNITS_PER_M
 local NEAR = 8 -- meters from you a ranged spell is cast from, at the least...
 local FAR = 18 -- ...and at the most
 local MISS = 1.5 -- meters a spell may be aimed off you, each way
-local HERO_R = 20 -- units: your half-width, for whether a spell hit you
+local HERO_R = CFG.HERO_R -- your half-width, for whether a spell hit you
 local LINE_SPEED = 1500 -- units/s, for a line or dash without a `speed`
 
 -- a stand-in caster for the drawing code: valid, standing where `rec` has it now (`cur`, else

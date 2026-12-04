@@ -24,7 +24,7 @@ local world_ring = require("draw.shapes").world_ring
 local text = require("draw.shapes").text
 local fan = require("draw.shapes").fan
 
-local HERO_R = 20 -- units: a hero's half-width
+local HERO_R = CFG.HERO_R
 
 -- `tracked` (Decay): a shot that follows its target, once the scan has found it, is its own tell.
 -- Aimed at you when it heads your way (within 20 deg, from where it was first seen); it hits when

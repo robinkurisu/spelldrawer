@@ -4,6 +4,7 @@
 
 local U = require("utils.all")
 
+local CFG = U.CFG
 local S = U.state
 local sqrt = math.sqrt
 local abs = math.abs
@@ -25,7 +26,7 @@ local AURA_TIME = 1.5 -- seconds an aura is up, for one without a `duration`
 -- fall short.
 local function shape_dash(o, spell, rec, a, aim)
   local range = U.ability_value(nil, spell, spell.dash_range_prop, spell.dash_range)
-  rec.reach = U.ability_value(nil, spell, spell.radius_prop, spell.radius or 1.5)
+  rec.reach = U.ability_value(nil, spell, spell.radius_prop, spell.radius or CFG.AURA_RADIUS)
   rec.from = around(o, a, range / UPM * (0.5 + 0.7 * math.random()))
   local dx, dy = aim.x - rec.from.x, aim.y - rec.from.y
   local len = sqrt(dx * dx + dy * dy)
@@ -42,8 +43,8 @@ end
 -- `release`.
 local function shape_area(o, spell, rec, a)
   local cone = spell.motion == "cone"
-  rec.reach = cone and U.ability_value(nil, spell, spell.range_prop, spell.range or 5)
-    or U.ability_value(nil, spell, spell.radius_prop, spell.radius or 1.5)
+  rec.reach = cone and U.ability_value(nil, spell, spell.range_prop, spell.range or CFG.CONE_RANGE)
+    or U.ability_value(nil, spell, spell.radius_prop, spell.radius or CFG.AURA_RADIUS)
   rec.from = around(o, a, rec.reach / UPM * (0.3 + 0.5 * math.random()))
   rec.yaw = atan(o.y - rec.from.y, o.x - rec.from.x)
   rec.caster, rec.cone_at = caster(rec, rec.yaw), S.now
@@ -93,7 +94,8 @@ local function step(rec, o)
     return "hit"
   end
 
-  local half = math.rad((U.ability_number(nil, spell, spell.angle_prop) or spell.angle or 60) / 2)
+  local half = math.rad((U.ability_number(nil, spell, spell.angle_prop) or spell.angle
+    or CFG.CONE_ANGLE) / 2)
   local off = abs((atan(dy, dx) - rec.yaw + pi) % (2 * pi) - pi)
   return off <= half + HERO_R / d and "hit" or "dodged"
 end

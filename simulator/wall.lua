@@ -26,7 +26,7 @@ local function shape(o, spell, rec, a)
   rec.from = around(o, a, NEAR + math.random() * (FAR - NEAR))
   local dx, dy = o.x - rec.from.x, o.y - rec.from.y
   local n = sqrt(dx * dx + dy * dy)
-  local w = (spell.width or 0.75) * UPM
+  local w = (spell.width or U.CFG.LANE_WIDTH) * UPM
   local shift = (math.random() * 2 - 1) * w
   local c = Vector(o.x + dx / n * shift, o.y + dy / n * shift, o.z)
   local ux, uy = -dy / n * len / 2, dx / n * len / 2

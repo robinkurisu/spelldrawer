@@ -25,7 +25,7 @@ local DIVE_SPEED = 1500 -- units/s, for a dive without a `dive_speed` (Chimera M
 local function shape_dive(o, spell, rec, a, aim)
   rec.from = ranged_from(o, a, spell)
   rec.land, rec.aim = aim, aim
-  rec.reach = U.ability_value(nil, spell, spell.radius_prop, spell.radius or 7)
+  rec.reach = U.ability_value(nil, spell, spell.radius_prop, spell.radius or CFG.RADIUS)
   rec.hover = Vector(rec.from.x, rec.from.y, o.z + RISE * UPM)
   rec.up = RISE_TIME + HOVER_MIN + math.random() * (HOVER_MAX - HOVER_MIN)
   local d = sqrt((aim.x - rec.hover.x) ^ 2 + (aim.y - rec.hover.y) ^ 2 + (aim.z - rec.hover.z) ^ 2)
@@ -38,7 +38,7 @@ local function shape_lob(o, spell, rec, a, aim)
   rec.from = ranged_from(o, a, spell)
   rec.from = Vector(rec.from.x, rec.from.y, o.z + 2 * UPM)
   rec.land, rec.aim = aim, aim
-  rec.reach = U.ability_value(nil, spell, spell.radius_prop, spell.radius or 7)
+  rec.reach = U.ability_value(nil, spell, spell.radius_prop, spell.radius or CFG.RADIUS)
   rec.T = U.ability_number(nil, spell, spell.duration_prop) or spell.duration or ARC_TIME
   if spell.arm then
     rec.fly, rec.T = rec.T, rec.T + (type(spell.arm) == "table" and spell.arm[1] or spell.arm)

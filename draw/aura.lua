@@ -132,7 +132,7 @@ local function draw_aura(rec, owner, spell, color)
     o = Vector(o.x, o.y, math.min(o.z, rec.flat_z))
   end
 
-  local r = U.ability_value(owner, spell, spell.radius_prop, spell.radius or 1.5)
+  local r = U.ability_value(owner, spell, spell.radius_prop, spell.radius or CFG.AURA_RADIUS)
   if spell.dash_range_prop or spell.dash_range then
     draw_dash_lane(rec, o, owner, spell, r, color)
   end

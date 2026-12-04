@@ -23,7 +23,7 @@ local function shape(o, spell, rec, a, aim)
   local to = Vector(rec.from.x + dx / len * range, rec.from.y + dy / len * range, z)
   rec.path = { Vector(rec.from.x, rec.from.y, z), to }
   rec.land = Vector(to.x, to.y, o.z) -- where a lane that ends in an area has it
-  rec.reach, rec.speed = (spell.width or 0.75) * UPM, spell.speed or LINE_SPEED
+  rec.reach, rec.speed = (spell.width or CFG.LANE_WIDTH) * UPM, spell.speed or LINE_SPEED
   rec.windup = spell.windup or 0
   -- a held dash (`charge_max`): charged from when he can first let go to its most, untimed
   -- meanwhile
@@ -64,7 +64,7 @@ local function step(rec, o)
   end
 
   local at = U.ahead(rec.land, rec.path, spell.land_offset)
-  local r = U.ability_value(nil, spell, spell.radius_prop, spell.radius or 7)
+  local r = U.ability_value(nil, spell, spell.radius_prop, spell.radius or CFG.RADIUS)
   return sqrt((o.x - at.x) ^ 2 + (o.y - at.y) ^ 2) < r + HERO_R and "hit" or "dodged"
 end
 

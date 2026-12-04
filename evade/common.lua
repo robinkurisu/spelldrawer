@@ -9,7 +9,7 @@ local CFG = U.CFG
 local CELL = 40 -- grid step, units (about a metre)
 local REACH = 14 -- cells searched each way, so a safe spot at most ~14 m off
 local KNEE = 40 -- wall traces run this far above the floor, over steps and curbs
-local HULL = 20 -- units: about half a hero's width
+local HULL = CFG.HERO_R -- about half a hero's width
 local WALK_SPEED = 7 -- m/s, when your hero's EMaxMoveSpeed doesn't read
 
 local tuning = { -- the Tuning card's sliders (Evade tab), read once a frame by plan.update:

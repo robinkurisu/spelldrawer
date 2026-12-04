@@ -39,7 +39,7 @@ end
 -- `first`: the S.now its countdown began; `r`: units, in place of the spell's radius (where a
 -- grenade would touch you, `contact`); `pad`: units the dodge keeps clear of it past the ring.
 local function draw_marker(land, owner, spell, color, at, first, r, pad)
-  local radius = r or U.ability_value(owner, spell, spell.radius_prop, spell.radius or 7)
+  local radius = r or U.ability_value(owner, spell, spell.radius_prop, spell.radius or CFG.RADIUS)
   local center = project(land)
   zone({ kind = "circle", x = land.x, y = land.y, z = land.z, r = radius + (pad or 0), at = at })
   if not areas() then

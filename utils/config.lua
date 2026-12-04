@@ -5,6 +5,14 @@ local U = require("utils.base")
 U.CFG = {
   UNITS_PER_M = 39.37,
   HEAD = 70,
+  HERO_R = 20, -- units: a hero's half-width, and any unit's
+  -- the size of a spell whose entry names none, m: one number for the drawing, the dodge and the
+  -- simulator that scores it
+  RADIUS = 7,        -- the ring a spell lands in
+  AURA_RADIUS = 1.5, -- the ring on a hero
+  CONE_RANGE = 5,    -- a cone's reach
+  CONE_ANGLE = 60,   -- a cone's whole angle, degrees
+  LANE_WIDTH = 0.75, -- a lane's half-width
   BODY_Z = 36, -- a hero tracked as a projectile is followed this far above his feet
   HERO_KEEP = 6, -- m from enemy heroes a dodge prefers to end, out of melee range (0: off). Hero Distance's slider until 2026-11-17
   SCAN_EVERY = 0.25,

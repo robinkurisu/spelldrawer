@@ -111,7 +111,7 @@ local function draw_hands(pts, rec, spell, color, owner)
     return
   end
 
-  local w = (spell.width or 0.75) * M
+  local w = (spell.width or CFG.LANE_WIDTH) * M
   local segs = wall_segments(pts, w)
   if not areas() then
     return -- hidden, but Evade still dodges it

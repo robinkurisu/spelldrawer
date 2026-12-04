@@ -115,14 +115,15 @@ local function draw_cone(rec, owner, spell, color)
     return
   end
 
-  local r = U.ability_value(owner, spell, spell.range_prop, spell.range or 5)
+  local r = U.ability_value(owner, spell, spell.range_prop, spell.range or CFG.CONE_RANGE)
   -- abs: curtime restarts on each map
   if ui.sp_debug:Get() and math.abs(S.now - cone_logged_at) > 1 then
     log_cone(spell, owner, src, r)
   end
 
   o = Vector(o.x, o.y, o.z + 4) -- just above the floor, so it doesn't flicker into it
-  local half = math.rad((U.ability_number(owner, spell, spell.angle_prop) or spell.angle or 60) / 2)
+  local half = math.rad((U.ability_number(owner, spell, spell.angle_prop) or spell.angle
+    or CFG.CONE_ANGLE) / 2)
   local yaw = math.atan(f.y, f.x) -- flat: a ground fan turns with his aim but doesn't tilt
   -- a wave already `base` m wide a side at him (Sand Blast): a fan whose point lies `back` behind
   -- him, cut off at him

@@ -33,7 +33,7 @@ local HERO_BOX_BELOW = 0.5 -- meters: a hero's lane reaches this far under his f
 local HERO_BOX_HEIGHT = 2.5 -- meters above his feet, for spells without a `height`
 local SCAN_SPEED = 0.7 -- box scan slice, box lengths per second, for spells without a `speed`
 local DASH_STEPS = 16 -- segments per floor lane edge, so edges still draw when one end is off screen
-local UNIT_R = 20 -- units: a unit's half-width
+local UNIT_R = CFG.HERO_R -- a unit's half-width
 
 -- where the shot is now on the lane from `a` (`dx`, `dy`, `dz` to its end, `len3` long): a bullet
 -- by its speed since firing, else where it was seen (`live`), else the lane's start
@@ -471,7 +471,7 @@ local function draw_line(rec, owner, spell, color)
   -- to where it ends, a thread already past you included, and on while it sits there stopped
   local o = spell.hit_after and rec.land and not rec.sim and valid(rec.owner)
     and try(rec.owner, "get_origin")
-  local w = (spell.width or 0.75) * CFG.UNITS_PER_M
+  local w = (spell.width or CFG.LANE_WIDTH) * CFG.UNITS_PER_M
   -- a wind-up for more than one shot (Rallying Charge's knights abreast): as wide as all of them
   if not o and spell.charge_width and rec.charge_until and S.now < rec.charge_until then
     w = spell.charge_width * CFG.UNITS_PER_M
