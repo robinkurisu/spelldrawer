@@ -474,10 +474,11 @@ local function sim_card(tab)
     .. "A spell with a time of its own keeps that.")
 
   ui.sp_sim_board = grp:Switch("Scoreboard", CFG.DEFAULTS.sp_sim_board, "\u{f091}") -- trophy
-  ui.sp_sim_board:ToolTip("Show hits, dodges and the spells that hit most.\n"
+  ui.sp_sim_board:ToolTip("Show the scores: hits and dodges, the spells that hit most, and the\n"
+    .. "dodge rate by Evade's answer, by warning time and by side.\n"
     .. "Starts from zero each time Simulate Spells is turned on,\n"
     .. "and stays up to be read after it is turned off.\n"
-    .. "The full breakdown is in the console log.")
+    .. "Each spell's own line is in the console log.")
 
   local keys = { "sp_sim_rate", "sp_sim_burst", "sp_sim_warn", "sp_sim_board" }
   reset_button(grp, "Reset Simulator", keys, "simulator", "Reset all simulator settings.")

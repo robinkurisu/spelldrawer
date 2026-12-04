@@ -77,6 +77,6 @@ U.CFG = {
     sp_sim_rate = 1.5,   -- Interval: seconds between waves
     sp_sim_burst = 3,    -- Spells per Wave
     sp_sim_warn = 0.8,   -- Warning Time: seconds a circle or cone with no time of its own shows before it goes off
-    sp_sim_board = true, -- Scoreboard: hits, dodges and the spells that hit most, on screen
+    sp_sim_board = true, -- Scoreboard: the run's totals and breakdowns, on screen
   },
 }
