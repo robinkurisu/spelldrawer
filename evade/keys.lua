@@ -1,6 +1,6 @@
 -- Your keys as the dodge reads and sends them: the input bits, the keys a command holds, the Input
 -- Control menu, Debug Mode's names for each key you press, and your ping read from the game's ping
--- display (Auto Reaction Time and Set from Latency).
+-- display (Ping Compensation).
 
 local U = require("utils.all")
 local ui = require("menu.controls").ui
@@ -94,30 +94,31 @@ end
 -- Your ping, from the game's own ping display: the HUD's performance stats (HudPerfStatsBasics, a
 -- panel type with no id) show it in their net_basic_ping Label (" 19 ping"), about once a second,
 -- only while cl_hud_telemetry_ping_show is on (0 off, 1 only on a poor connection, 2 always).
--- The Latency card turns it on (2) and leaves it on. It replaces 1.5.7's timing of your shots, whose
+-- Ping Compensation turns it on (2) and leaves it on. It replaces 1.5.7's timing of your shots, whose
 -- decode of the bullet net message crashed the game (2026-12-03).
 -- seconds of Reaction Time that aren't ping: the next command, your hero speeding up. The default
--- 0.15 s worked at 52 ms ping (2026-12-02), so 0.10 + ping gives it back there
-local REACT_BASE = 0.10
-local REACT_MIN, REACT_MAX = 0.1, 0.5 -- the Reaction Time slider's range: Auto follows up to 400 ms
+-- 0.15 s worked at 52 ms ping (2026-12-02); 0.15 + 2 x ping by choice (2026-12-03): the default's
+-- 0.15 s, climbing faster than your ping
+local REACT_BASE, REACT_SLOPE = 0.15, 2
+local REACT_MIN, REACT_MAX = 0.1, 0.5 -- the Reaction Time slider's range: Ping Compensation follows up to 175 ms
 local READS_KEPT = 10 -- the ping is the median of the last this many readings, so a spike moves it little
 local ping_label, reads, read_at = nil, {}, -math.huge
-local shown, was_auto = nil, nil -- what the button and slider last showed
+local was_auto = nil -- Ping Compensation as the sliders last saw it
 
 -- turns the game's ping display on, so its number updates
 local function show_ping()
   local cv = convar and convar.cl_hud_telemetry_ping_show
   if cv and cv:int() ~= 2 then
     cv:int(2)
-    U.log("Latency: turned on the game's ping display, to read your ping")
+    U.log("Ping Compensation: turned on the game's ping display, to read your ping")
   end
 end
 
 -- once a second: the ping display's number into S.ping, the median of the last readings
-local function read_ping(auto)
+local function read_ping()
   if not panorama or not U.clock or U.clock() - read_at < 1 then return end
   read_at = U.clock()
-  if auto then show_ping() end
+  show_ping()
   if not (ping_label and ping_label:is_valid()) then -- a new map builds a new HUD
     local stats = panorama.get_panel_by_panel_type("HudPerfStatsBasics")
     ping_label = stats and stats:find_child_traverse("net_basic_ping")
@@ -135,34 +136,42 @@ end
 
 -- Reaction Time from your ping, in the slider's range; nil before a reading
 local function measured_react()
-  return S.ping and math.max(REACT_MIN, math.min(REACT_MAX, S.ping + REACT_BASE))
+  return S.ping and math.max(REACT_MIN, math.min(REACT_MAX, REACT_BASE + REACT_SLOPE * S.ping))
 end
 
--- once a frame: your ping read, shown on the Set from Latency button, and Auto Reaction Time moving
--- the slider
+-- Hit Buffer from your ping: the 0.40 s default at ~50 ms (guess: 2026-11-13's parries didn't log
+-- their ping), at most 0.55 s so a late hit still lands inside the parry's 0.8 s window; nil
+-- before a reading
+local LEAD_BASE, LEAD_MIN, LEAD_MAX = 0.35, 0.05, 0.55
+local function measured_lead()
+  return S.ping and math.max(LEAD_MIN, math.min(LEAD_MAX, S.ping + LEAD_BASE))
+end
+
+-- a slider moved to `v` (nil: left alone), unless it is already there
+local function follow(name, v)
+  local ok, now = pcall(function() return ui[name]:Get() end)
+  if v and ok and math.abs(v - (tonumber(now) or 0)) >= 0.005 then
+    pcall(ui[name].Set, ui[name], v)
+  end
+end
+
+-- once a frame, with Ping Compensation on: your ping read, and the Reaction Time and Hit Buffer
+-- sliders moved to it
 local function sync_react()
   local ok, auto = pcall(function() return ui.sp_react_auto:Get() end)
   auto = ok and auto == true
-  local read_ok, err = pcall(read_ping, auto)
-  if not read_ok and ui.sp_debug:Get() then U.log("Latency: couldn't read your ping: %s", err) end
-
-  local ms = S.ping and math.floor(S.ping * 1000 + 0.5)
-  if ms ~= shown then
-    shown = ms
-    pcall(ui.sp_react_ping.ForceLocalization, ui.sp_react_ping,
-      ms and ("Set from Latency (%d ms)"):format(ms) or "Set from Latency (no reading yet)")
-  end
-
   if auto ~= was_auto then
     was_auto = auto
-    pcall(ui.sp_react.Disabled, ui.sp_react, auto) -- Auto sets it; a drag would be undone
+    -- Ping Compensation sets them; a drag would be undone
+    pcall(ui.sp_react.Disabled, ui.sp_react, auto)
+    pcall(ui.sp_parry_lead.Disabled, ui.sp_parry_lead, auto)
   end
 
-  local react = auto and measured_react()
-  local ok2, now = pcall(function() return ui.sp_react:Get() end)
-  if react and ok2 and math.abs(react - (tonumber(now) or 0)) >= 0.005 then
-    pcall(ui.sp_react.Set, ui.sp_react, react)
-  end
+  if not auto then return end
+  local read_ok, err = pcall(read_ping)
+  if not read_ok and ui.sp_debug:Get() then U.log("Ping Compensation: couldn't read your ping: %s", err) end
+  follow("sp_react", measured_react())
+  follow("sp_parry_lead", measured_lead())
 end
 
 return {
@@ -179,7 +188,5 @@ return {
   axes = axes,
   own = own,
   log_presses = log_presses,
-  show_ping = show_ping,
-  measured_react = measured_react,
   sync_react = sync_react,
 }
