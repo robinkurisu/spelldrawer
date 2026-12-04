@@ -281,7 +281,6 @@ end
 -- to speak for themselves
 local USE_ON = { "Off", "Everything", "Dangerous", "Extreme" }
 local EVERYTHING = { -- on Everything by default (Unstoppable still only answers crowd control)
-  ["Counterspell"] = true,
   ["Warp Stone"] = true,
   ["Unstoppable"] = true,
 }
