@@ -49,7 +49,7 @@ local function plan_live(p)
 
   -- pressed at once, or (as in escape.cast) timed to the hit
   local sp = p.spell
-  local waits = sp.lead or (p.targeted or sp.block) and not sp.up
+  local waits = sp.lead or (p.targeted or sp.block or sp.timed) and not sp.up
   return not p.cast_at and (not waits or not left
     or left <= sp.cast + (sp.lead or math.min(tuning.counter_lead, sp.dur / 2)) + SPELL_HOLD)
 end

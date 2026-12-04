@@ -357,16 +357,26 @@ end
 
 -- Weighs the escape spell's spot at angle `a`, `dist` out, cut short at a wall, into `c`: the best
 -- clear of hazards by spot_score (of equals, the one nearest `goal`), the one taken with every
--- weight at 0 (`plain`, Debug Mode), and one ending in a hazard.
-local function weigh_blink(c, sp, o, goal, dist, a)
+-- weight at 0 (`plain`, Debug Mode), one ending in a hazard, and one ending in a big ring (`ring`).
+local function weigh_blink(c, sp, o, goal, dist, a, t)
   local ux, uy = math.cos(a), math.sin(a)
   local from = Vector(o.x, o.y, o.z + KNEE)
   local f = fraction(from, Vector(o.x + ux * dist, o.y + uy * dist, o.z + KNEE))
   local len = f >= 1 and dist or math.max(0, f * dist - CELL / 2) -- stopped short of a wall
   local x, y = o.x + ux * len, o.y + uy * len
   local z = floor_at(x, y, o.z)
-  if not z or danger(x, y, z) or in_big(x, y, z) then
+  if not z or danger(x, y, z, c.small) then
     return
+  end
+
+  -- In a big ring: a flight that has you untargetable, pressed so its blast lands in it (`timed`),
+  -- if the blast comes before the flight ends. Warp Stone (`solid`) leaves you targetable
+  local ring = in_big(x, y, z)
+  if ring then
+    local hit = t and time_left(ring, o)
+    if sp.solid or not hit or hit > t + sp.dur - math.min(tuning.counter_lead, sp.dur / 2) then
+      return
+    end
   end
 
   local spot = {
@@ -379,6 +389,16 @@ local function weigh_blink(c, sp, o, goal, dist, a)
   }
   local tie = 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len)
   local d = spot_score(spot) + tie
+  if ring then
+    -- only if no spot is clear of it
+    if not c.ring_d or d < c.ring_d then
+      spot.timed = true
+      c.ring, c.ring_d = spot, d
+    end
+
+    return
+  end
+
   local h = hazard(x, y)
   if h > 0 then
     -- by a turret or enemy hero: only if no spot is clear of them
@@ -401,19 +421,25 @@ end
 -- the escape spell's spot, of BLINK_DIRS ways round you at its range (5% short, so the spot aimed
 -- at is in range; one that goes its whole range whatever is aimed at, `solid`, is checked where it
 -- ends)
-local function blink_spot(sp, o, goal)
+local function blink_spot(sp, o, goal, t)
   local dist = sp.range * CFG.UNITS_PER_M * (sp.solid and 1 or 0.95)
-  local c = {}
+  local c = { small = {} } -- the areas but big rings, which weigh_blink checks itself
+  for _, zn in ipairs(frame.zones) do
+    if not zn.big then
+      c.small[#c.small + 1] = zn
+    end
+  end
+
   for k = 0, BLINK_DIRS - 1 do
-    weigh_blink(c, sp, o, goal, dist, k * 2 * pi / BLINK_DIRS)
+    weigh_blink(c, sp, o, goal, dist, k * 2 * pi / BLINK_DIRS, t)
   end
 
   if c.best then
     c.best.over = c.plain ~= c.best and c.plain or nil
   end
 
-  if c.best or c.risky then
-    return c.best or c.risky
+  if c.best or c.risky or c.ring then
+    return c.best or c.risky or c.ring
   end
 
   return nil, ("no %s spot within %.1f m is clear of it"):format(sp.name, dist / CFG.UNITS_PER_M)
@@ -446,7 +472,8 @@ end
 
 -- Your hero's escape spell `sp` (ability `ab`) cast at a spot clear of every area. Every area you
 -- stand in has to hit after the flight starts: you are untargetable from then, and at the clear
--- spot after. Else nil and why not. `targeted`: against a spell cast at you.
+-- spot after (or, in a big ring, its blast timed into the flight). Else nil and why not.
+-- `targeted`: against a spell cast at you.
 local function spell_out(sp, ab, o, t, goal, targeted)
   local why = spell_unready(sp, ab) or kept_for_worse(sp, o, targeted)
   if why then
@@ -526,7 +553,7 @@ local function spell_out(sp, ab, o, t, goal, targeted)
     return nil, why
   end
 
-  return blink_spot(sp, o, goal)
+  return blink_spot(sp, o, goal, t)
 end
 
 -- Each escape spell you own (U.EVADE_SPELLS, your hero's before an item), until one gets out.
@@ -575,9 +602,10 @@ local function cast(cmd, p)
   -- Against a spell cast at you it waits for the hit: pressed so the hit lands Hit Buffer into the
   -- flight (no later than halfway through it). One that blocks waits so against an area too, and is
   -- pressed where you look. One that takes you up (Flight) is pressed at once: the higher by the
-  -- hit. One given a `lead` (Warp Stone in a big ring) waits to be clear that long before it
+  -- hit. One given a `lead` (Warp Stone in a big ring) waits to be clear that long before it. One
+  -- landing in a big ring (`timed`) waits as against a spell cast at you
   local left = p.t and p.t - (S.now - p.at)
-  if (sp.lead or (p.targeted or sp.block) and not sp.up) and not p.cast_at
+  if (sp.lead or (p.targeted or sp.block or sp.timed) and not sp.up) and not p.cast_at
     and left > sp.cast + (sp.lead or math.min(tuning.counter_lead, sp.dur / 2)) then
     return
   end
