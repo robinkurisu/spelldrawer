@@ -4,6 +4,11 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.6.2", {
+    "New Ping Compensation switch in Tuning (off by default): turn it on and Reaction Time and Hit Buffer adjust to your ping automatically, so dodges stay on time on laggy servers.",
+    "Counterspell is now only used on dangerous spells by default, instead of on everything. Your saved setting is kept.",
+    "Sanguine Retreat and Quantum Entanglement work again against Concussive Combustion and Shocking Reanimation when you can't get out of the ring: they're cast just before the blast so it goes off while you're mid-flight and can't be hit.",
+  } },
   { "1.6.1", {
     "Vindicta's Flight traces for a ceiling and checks it can climb high enough before the spell hits, or it isn't used.",
   } },
