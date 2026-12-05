@@ -72,7 +72,7 @@ U.CFG = {
     sp_parry_lead = 0.4,  -- Tuning: seconds before the hit the parry (Counterspell or Auto Parry) is tapped
     sp_dodge_gap = 0.25, -- Tuning: seconds after a dodge ends before Evade starts another
     sp_replan = 0.15,    -- Tuning: seconds between Evade's searches for the way out while you dodge
-    -- Spell Simulator (Debug tab, simulator/spells.lua): the fake spells fired at you. Its switch has no
+    -- Spell Simulator (Debug tab, simulator/handlers.lua): the fake spells fired at you. Its switch has no
     -- default: off each time the script loads
     sp_sim_rate = 1.5,   -- Interval: seconds between waves
     sp_sim_burst = 3,    -- Spells per Wave

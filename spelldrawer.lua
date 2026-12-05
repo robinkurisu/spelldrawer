@@ -8,7 +8,7 @@
 --   draw/                   world-space drawing (draw/handlers.lua)
 --   evade/                  the dodge: its plan and its keys (evade/handlers.lua)
 --   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
---   simulator/              the Spell Simulator: fake spells for the dodge, scored in the log (simulator/spells.lua)
+--   simulator/              the Spell Simulator: fake spells for the dodge, scored in the log (simulator/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
 local VERSION = "1.6.2"
@@ -26,7 +26,8 @@ local MODULES = {
   "evade.hazards", "evade.search", "evade.parry", "evade.escape", "evade.guard", "evade.debuglog",
   "evade.plan", "evade.steer", "evade.handlers",
   "dispel.debuffs", "dispel.rules", "dispel.scan", "dispel.press", "dispel.handlers",
-  "simulator.score", "simulator.spells",
+  "simulator.score", "simulator.board", "simulator.spells", "simulator.answer",
+  "simulator.handlers",
 }
 
 -- require caches modules; without this a script reload would keep the old code and menu handles
@@ -40,7 +41,7 @@ local detect = require("detect.handlers")
 local draw = require("draw.handlers")
 local evade = require("evade.handlers")
 local dispel = require("dispel.handlers")
-local sim = require("simulator.spells")
+local sim = require("simulator.handlers")
 
 menu.build(SPELLS)
 

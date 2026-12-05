@@ -448,7 +448,7 @@ end
 
 -- the Spell Simulator card, under Logging: fake copies of real spells fired at you for Evade to
 -- dodge, each one logged and the run summed up in the log, and a small scoreboard
--- (simulator/spells.lua, simulator/score.lua)
+-- (simulator/handlers.lua)
 local function sim_card(tab)
   -- Left by name: with no side given the menu picks one itself, and it sat in Visuals' column
   local grp = tab:Create("Spell Simulator", Enum.GroupSide.Left)
