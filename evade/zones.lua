@@ -80,11 +80,14 @@ local function reach_over(zn, o)
   return zz + (zn.top or HEIGHT) - o.z
 end
 
--- whether (x, y) with feet at h is inside any of `list` (this frame's areas to leave by default)
+-- whether (x, y) with feet at h is inside any of `list` (by default this frame's areas to leave and
+-- those set aside, so no walk or dash ends in one)
 local function danger(x, y, h, list)
-  for _, zn in ipairs(list or frame.zones) do
-    if inside(zn, x, y, h) then
-      return true
+  for _, l in ipairs(list and { list } or { frame.zones, frame.aside }) do
+    for _, zn in ipairs(l) do
+      if inside(zn, x, y, h) then
+        return true
+      end
     end
   end
 
@@ -262,14 +265,17 @@ local function sort_zone(zn, o)
   -- a ring too big to walk out of (`big_area`) with its shape unguarded: never walked or dashed out
   -- of, only parried as a spell cast at you is, while you stand in it
   if zn.big and not guard_on(zn) then
-    list = o and inside(zn, o.x, o.y, o.z) and frame.targets or {}
+    list = o and inside(zn, o.x, o.y, o.z) and frame.targets or frame.aside
   end
 
   local free = o and list == frame.zones and not guard_on(zn) and walked_into(zn, o)
   -- a ring shown well before it goes off (`prep`: Burrow's, 2 s) with its shape unguarded: your
-  -- keys are yours until `prep` seconds before it. Guarded, it is walked out of as it appears
+  -- keys are yours until `prep` seconds before it, but no move ends in it. Guarded, it is walked
+  -- out of as it appears
   local early = zn.prep and zn.at and zn.at - S.now > zn.prep and not guard_on(zn)
-  if not free and not early then
+  if early then
+    table.insert(frame.aside, zn)
+  elseif not free then
     table.insert(list, zn)
   end
 
@@ -281,7 +287,7 @@ end
 
 -- Sorts this frame's drawn areas into frame.zones and frame.targets, once a frame.
 local function pick_zones()
-  frame.zones, frame.targets = {}, {}
+  frame.zones, frame.targets, frame.aside = {}, {}, {}
   local hp = health_share()
   frame.low_health = hp ~= nil and hp <= LOW_HEALTH
   forget_cleared()

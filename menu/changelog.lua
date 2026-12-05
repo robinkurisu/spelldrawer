@@ -4,6 +4,11 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.6.3", {
+    "With Circles off in Block Entering, dodges no longer end inside a big blast ring or Burrow's ring.",
+    "Fixed the auto-update saying it installed a new version when the file couldn't be written.",
+    "Your own and your allies' casts no longer cost frame time.",
+  } },
   { "1.6.2", {
     "New Ping Compensation switch in Tuning (off by default): turn it on and Reaction Time and Hit Buffer adjust to your ping automatically, so dodges stay on time on laggy servers.",
     "Counterspell is now only used on dangerous spells by default, instead of on everything. Your saved setting is kept.",

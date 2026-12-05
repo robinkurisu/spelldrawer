@@ -354,10 +354,10 @@ end
 
 -- The widest ring too big to walk out of (`big`) that (x, y) with feet at h is in, or nil: among
 -- the areas to leave, or with Circles unguarded among the spells cast at you, which no spot is
--- otherwise checked against
+-- otherwise checked against, or one you are outside of (`frame.aside`)
 local function in_big(x, y, h)
   local widest
-  for _, list in ipairs({ frame.zones, frame.targets }) do
+  for _, list in ipairs({ frame.zones, frame.targets, frame.aside }) do
     for _, zn in ipairs(list) do
       if zn.big and inside(zn, x, y, h) and (not widest or zn.r > widest.r) then
         widest = zn
@@ -436,10 +436,12 @@ end
 -- ends)
 local function blink_spot(sp, o, goal, t)
   local dist = sp.range * CFG.UNITS_PER_M * (sp.solid and 1 or 0.95)
-  local c = { small = {} } -- the areas but big rings, which weigh_blink checks itself
-  for _, zn in ipairs(frame.zones) do
-    if not zn.big then
-      c.small[#c.small + 1] = zn
+  local c = { small = {} } -- the areas and those set aside but big rings, which weigh_blink checks itself
+  for _, list in ipairs({ frame.zones, frame.aside }) do
+    for _, zn in ipairs(list) do
+      if not zn.big then
+        c.small[#c.small + 1] = zn
+      end
     end
   end
 
