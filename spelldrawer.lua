@@ -190,8 +190,12 @@ if SHIPPED and http and io then
       -- shortcut: written in place, not to a temp file and renamed; a crash mid-write leaves a broken file, reinstall by hand then
       local f, err = io.open(dir .. "evade.lua", "wb")
       if not f then return log("update: can't write %sevade.lua: %s", dir, tostring(err)) end
-      f:write(code)
-      f:close()
+      -- neither throws on a full or locked disk: both give nil and why. `have` stays, so the next check tries again
+      local wrote, werr = f:write(code)
+      local closed, cerr = f:close()
+      if not (wrote and closed) then
+        return log("update: v%s not written to %sevade.lua: %s", ver, dir, tostring(werr or cerr))
+      end
       have = ver
       log("update: v%s written over v%s; reload the scripts", ver, VERSION)
       if Notification then
