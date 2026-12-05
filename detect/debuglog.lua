@@ -19,7 +19,6 @@ local dist2 = P.dist2
 
 local debugging = require("detect.common").debugging
 local is_hero = require("detect.common").is_hero
-local is_enemy = require("detect.common").is_enemy
 local who = require("detect.common").who
 local mod_key = require("detect.common").mod_key
 local sound_name = require("detect.common").sound_name
@@ -345,10 +344,6 @@ end
 -- Debug Mode: an enemy's clips near you, each once per hero with its length: a cast clip can be
 -- a spell's earliest tell
 function debug_log.clip(ent, clip, name)
-  if not is_enemy(ent) then
-    return
-  end
-
   -- run, idle and lean clips tell nothing of a cast
   local moving = name:find("_idle", 1, true) or name:find("run_", 1, true)
     or name:find("loco_lean", 1, true)

@@ -198,7 +198,8 @@ end
 -- A hero started an animation clip. An enemy's cast delay doesn't reach the client, so clips are
 -- often the earliest tell of a cast.
 local function track_animation(ent, clip)
-  if not valid(ent) or not is_hero(ent) then
+  -- yours and your allies' are never drawn: no group, scan or wall trace for them
+  if not valid(ent) or not is_hero(ent) or not is_enemy(ent) then
     return
   end
 
@@ -209,9 +210,7 @@ local function track_animation(ent, clip)
   end
 
   throw_clips(ent, name)
-  if is_enemy(ent) then
-    enemy_clip(ent, name)
-  end
+  enemy_clip(ent, name)
 
   for _, s in ipairs(CHARGE_SPELLS) do
     charge_clip(s, ent, name)
