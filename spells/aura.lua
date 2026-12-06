@@ -242,7 +242,7 @@ return {
   {
     id = "ivy_stone_form",
     name = "Stone Form",
-    danger = 3, -- 1 (the default) to 5: escape spells with a `danger` floor answer it at low health
+    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
     hero = "Ivy",
     image = "panorama/images/hud/abilities/tengu/tengu_stone_form_psd.vtex_c", -- m_strAbilityImage

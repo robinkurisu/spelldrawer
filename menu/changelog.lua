@@ -11,7 +11,7 @@ local CHANGELOG = {
     "New escape: Rem's Tag Along jumps onto a nearby ally out of dangerous spells.",
     "New escape: Viscous's The Cube shields you from extreme spells.",
     "New shields: Dazzling Trick, Willpower and Plot Armor go up against dangerous spells when nothing else gets you out.",
-    "Sticky Bomb, Static Charge, Still Life, Entangling Bola and Mauling Leap now count as dangerous.",
+    "Sticky Bomb, Static Charge, Still Life, Entangling Bola, Mauling Leap, Stone Form and Dust Devil now count as dangerous.",
   } },
   { "1.6.3", {
     "With Circles off in Block Entering, dodges no longer end inside a big blast ring or Burrow's ring.",

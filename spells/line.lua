@@ -655,7 +655,7 @@ return {
     id = "mirage_dust_devil",
     name = "Dust Devil",
     cc = true, -- it lifts you: Unstoppable answers it
-    danger = 3, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
+    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Mirage",
     hero_image = "panorama/images/heroes/mirage_sm_psd.vtex_c",
     hero_id = 52,                                 -- hero_mirage.m_HeroID
