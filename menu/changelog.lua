@@ -5,6 +5,7 @@
 
 local CHANGELOG = {
   { "1.6.4", {
+    "Counterspell and escapes kept for dangerous spells are no longer spent on a weaker spell that hits first.",
     "Evade no longer clicks Fire while its own escape spell winds up.",
   } },
   { "1.6.3", {

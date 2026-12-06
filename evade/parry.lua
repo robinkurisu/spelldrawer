@@ -131,7 +131,8 @@ local function counterspell(o, t, targeted)
 
   -- the Items list in the Spells tab, and its Use On dropdown
   local floor = use_floor(U.COUNTERSPELL)
-  if not answers(o, targeted, "items", floor) then
+  local window = tonumber(U.try(item, "get_scaled_property", "SpellParryDuration")) or COUNTER_WINDOW
+  if not answers(o, targeted, "items", floor, nil, t, window) then
     return nil, floor and ("Counterspell kept for danger %d+ spells"):format(floor)
       or "Counterspell kept: unticked in the Items list"
   end
@@ -158,7 +159,7 @@ local function counterspell(o, t, targeted)
 
   return {
     item = item,
-    window = tonumber(U.try(item, "get_scaled_property", "SpellParryDuration")) or COUNTER_WINDOW,
+    window = window,
     cooldown = tonumber(U.try(item, "get_scaled_property", "AbilityCooldown")) or COUNTER_COOLDOWN,
   }
 end

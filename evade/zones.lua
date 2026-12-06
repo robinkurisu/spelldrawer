@@ -172,24 +172,6 @@ local function level(zn)
   return d
 end
 
--- Whether an escape may answer the spells you face: an area you stand in (or, `targeted`, a spell
--- cast at you) not unticked in its list (`list`: "items" or "escape", from the Spells tab), of
--- danger `floor` or worse and, with `cc`, one that stuns, roots, silences or disarms. With no such
--- area to judge by, only an escape kept for nothing may go, as before the lists.
-local function answers(o, targeted, list, floor, cc)
-  local seen = false
-  for _, zn in ipairs(targeted and frame.targets or frame.zones) do
-    if targeted or o and inside(zn, o.x, o.y, o.z) then
-      seen = true
-      if zn[list] ~= false and level(zn) >= (floor or 1) and (not cc or zn.cc) then
-        return true
-      end
-    end
-  end
-
-  return not seen and not floor and not cc
-end
-
 -- how an area stands against another when not both can be left: by its danger level, and of two at
 -- one level the one that stuns, sleeps, roots, silences or disarms (`cc`) over one that only hurts
 local function rank(zn)
@@ -327,6 +309,28 @@ local function time_left(zn, o)
   -- its front reaches you `r` before its centre does, and `ahead` sooner when it strikes that far
   -- in front of its caster (Boot Kick); a wind-up's shot leaves after `delay`
   return (zn.delay or 0) + math.max(0, d - zn.r - (zn.ahead or 0)) / zn.speed
+end
+
+-- Whether an escape may answer the spells you face: an area you stand in (or, `targeted`, a spell
+-- cast at you) not unticked in its list (`list`: "items" or "escape", from the Spells tab), of
+-- danger `floor` or worse and, with `cc`, one that stuns, roots, silences or disarms. With no such
+-- area to judge by, only an escape kept for nothing may go, as before the lists. With `t`, the hit
+-- it is timed to, a spell that lands over `span` (how long it blocks) later is one it misses.
+local function answers(o, targeted, list, floor, cc, t, span)
+  local seen = false
+  for _, zn in ipairs(targeted and frame.targets or frame.zones) do
+    if targeted or o and inside(zn, o.x, o.y, o.z) then
+      local left = t and (targeted and zn.at and zn.at - S.now or not targeted and time_left(zn, o))
+      if not (left and left > t + (span or 0)) then
+        seen = true
+        if zn[list] ~= false and level(zn) >= (floor or 1) and (not cc or zn.cc) then
+          return true
+        end
+      end
+    end
+  end
+
+  return not seen and not floor and not cc
 end
 
 -- Whether an area still threatens you at `o`; the seconds until the soonest one hits and that area

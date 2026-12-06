@@ -292,10 +292,11 @@ end
 -- an item, Escapes for your hero's own),
 -- of its Use On danger floor or worse (an area you stand in, or `targeted`, a spell cast at you),
 -- and one with `cc` (Unstoppable) only against spells that stun, sleep, root, silence or disarm.
+-- Timed to the hit `t`, a spell landing after its flight (`dur`) doesn't count.
 -- nil when it may go.
-local function kept_for_worse(sp, o, targeted)
+local function kept_for_worse(sp, o, targeted, t)
   local floor = use_floor(sp)
-  if answers(o, targeted, sp.item and "items" or "escape", floor, sp.cc) then
+  if answers(o, targeted, sp.item and "items" or "escape", floor, sp.cc, t, sp.dur) then
     return nil
   end
 
@@ -490,7 +491,7 @@ end
 -- spot after (or, in a big ring, its blast timed into the flight). Else nil and why not.
 -- `targeted`: against a spell cast at you.
 local function spell_out(sp, ab, o, t, goal, targeted)
-  local why = spell_unready(sp, ab) or kept_for_worse(sp, o, targeted)
+  local why = spell_unready(sp, ab) or kept_for_worse(sp, o, targeted, t)
   if why then
     return nil, why
   end
