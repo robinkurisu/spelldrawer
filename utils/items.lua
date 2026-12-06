@@ -89,6 +89,42 @@ U.EVADE_SPELLS = {
     peak = 13.7, takeoff = 0.25, climb = 12.5,
     hero = "Vindicta", hero_image = "panorama/images/heroes/hornet_sm_png.vtex_c",
     image = "panorama/images/hud/abilities/hornet/vindicta_flight_psd.vtex_c" },
+  -- Ability dashes (`dash`): your hero's own dash or leap the way it is aimed, hittable all the way,
+  -- so it is weighed as your dash is: out of each area before it hits, `cast` s (AbilityCastDelay)
+  -- after the press and then `range` m in `dur` s. Aimed silently at a spot its whole range off.
+  -- Numbers from vdata, as in spells/ for the same ability cast by an enemy. `danger` 4: kept for
+  -- Dangerous spells.
+  -- shortcut: none timed on you in game, and upgrades that lengthen them aren't used; Debug Mode's
+  -- "left ... after its press" and "check after" lines time them. Boot Kick and Mauling Leap stop on
+  -- the first enemy in the way, and Boot Kick flips back off him
+  { key = "ability_nano_dash", name = "Leaping Slash", dash = true, danger = 4, range = 9, cast = 0.1, dur = 0.15,
+    hero = "Calico", hero_image = "panorama/images/heroes/nano_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/nano/nano_dash_psd.vtex_c" },
+  { key = "mirage_tornado", name = "Dust Devil", dash = true, danger = 4, range = 20, cast = 0.1, dur = 0.85,
+    hero = "Mirage", hero_image = "panorama/images/heroes/mirage_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/mirage/mirage_tornado_psd.vtex_c" },
+  { key = "citadel_ability_shiv_dash", name = "Slice and Dice", dash = true, danger = 4, range = 12, cast = 0.25, dur = 0.2,
+    hero = "Shiv", hero_image = "panorama/images/heroes/shiv_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/shiv/shiv_flash_psd.vtex_c" },
+  { key = "ability_werewolf_kickflip", name = "Boot Kick", dash = true, danger = 4, range = 10.6, cast = 0.25, dur = 0.35,
+    hero = "Silver", hero_image = "panorama/images/heroes/werewolf_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/werewolf/werewolf_jumpback_psd.vtex_c" },
+  { key = "ability_werewolf_maulingleap", name = "Mauling Leap", dash = true, danger = 4, range = 18.1, cast = 0.35, dur = 0.55,
+    hero = "Silver", hero_image = "panorama/images/heroes/werewolf_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/werewolf/werewolf_wolfforward_psd.vtex_c" },
+  { key = "ability_punkgoat_goatflip", name = "Rising Ram", dash = true, danger = 4, range = 9, cast = 0.35, dur = 0.3,
+    hero = "Billy", hero_image = "panorama/images/heroes/punkgoat_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/punkgoat/goat_risingram_psd.vtex_c" },
+  -- Rem's Tag Along (ability_familiar_attach): he flies onto a friendly unit and rides it,
+  -- untargetable, for AbilityDuration 5.5 s; AbilityCastRange 23 m, AbilityCastDelay 0.5 s
+  -- (abilities.vdata, build 6860). `ally`: cast as a blink, at a friendly hero or trooper, not a
+  -- spot. Its targeting flags are Divine Barrier's, whose key only brought up its targeting: `click`
+  -- confirms it.
+  -- shortcut: untargetable from the end of its cast delay is taken from its card, not measured, and
+  -- the plan holds the whole 5.5 s even if you hop off sooner
+  { key = "ability_familiar_attach", name = "Tag Along", ally = true, click = true, range = 23, cast = 0.5, dur = 5.5,
+    hero = "Rem", hero_image = "panorama/images/heroes/familiar_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/familiar/familiar_tag_along_psd.vtex_c" },
   -- Warp Stone (upgrade_warp_stone), any hero's: "Teleport straight ahead", 11 m (deadlock.wiki).
   -- modifier_warp_stone_caster was on you 0.03 and 0.07 s after its key, 2 of 2 (2026-11-12).
   -- Last, so your hero's own escape is tried before it. `solid`: you stay targetable, so it is

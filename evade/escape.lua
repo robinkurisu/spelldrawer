@@ -87,12 +87,12 @@ local function exit_along(zn, pts)
   return exit
 end
 
--- Moving from `o` along `pts` (o first) at `v` units/s, `react` from now: the seconds until you are
--- out of every area for good; whether each one is left before it hits, each by its own time, not
--- the soonest (a wave, `grow`, is left by the time it is at its edge); and the least any hit is
--- beaten by (huge if none says when).
-local function way_out(o, pts, v)
-  local react = tuning.react
+-- Moving from `o` along `pts` (o first) at `v` units/s, `react` (and `delay`, an ability dash's cast
+-- delay) from now: the seconds until you are out of every area for good; whether each one is left
+-- before it hits, each by its own time, not the soonest (a wave, `grow`, is left by the time it is
+-- at its edge); and the least any hit is beaten by (huge if none says when).
+local function way_out(o, pts, v, delay)
+  local react = tuning.react + (delay or 0)
   local out, gain, fail = react, false, false
   local slack = math.huge
   for _, zn in ipairs(frame.zones) do
@@ -167,8 +167,8 @@ end
 -- ending in a hazard, and those clear (the best by spot_score, and the one out soonest). A dash a
 -- wall cuts short at all comes after every one that runs its length; one out with under DASH_SLACK
 -- to spare isn't the weights' to pick, the soonest out first; of equals, the one ending nearest
--- `goal`.
-local function weigh_dash(c, o, a, goal, dist, dur, v, air)
+-- `goal`. `delay`: an ability dash's cast delay.
+local function weigh_dash(c, o, a, goal, dist, dur, v, air, delay)
   local ux, uy = math.cos(a), math.sin(a)
   local f = dash_clear(o, ux, uy, dist)
   local len = f >= 1 and dist or math.max(0, f * dist - CELL / 2) -- stopped short of a wall
@@ -180,7 +180,7 @@ local function weigh_dash(c, o, a, goal, dist, dur, v, air)
     return
   end
 
-  local time, ok, slack = way_out(o, straight(o, x, y), v)
+  local time, ok, slack = way_out(o, straight(o, x, y), v, delay)
   local cut = f < 1 and CUT or 0
   local d = cut + (slack < DASH_SLACK and TIGHT + time or spot_score({ x = x, y = y, z = z })
     + 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len))
@@ -461,6 +461,58 @@ local function blink_spot(sp, o, goal, t)
   return nil, ("no %s spot within %.1f m is clear of it"):format(sp.name, dist / CFG.UNITS_PER_M)
 end
 
+-- Tag Along's spot (`ally`): of the friendly heroes and troopers in its range and in sight, outside
+-- every area, the one the weights like best (of equals, the nearest `goal`); one by a turret or
+-- enemy hero only if none is clear of them. `ent`: the unit, aimed at where it is at the press.
+-- shortcut: the neutrals and bosses it also takes aren't looked for
+local function ally_spot(sp, o, goal)
+  local reach = sp.range * CFG.UNITS_PER_M * 0.95 -- 5% short, as a blink's
+  local me, eye = U.handle(S.me), Vector(o.x, o.y, o.z + CFG.BODY_Z)
+  local best, best_d, risky, risky_h
+  for _, u in ipairs(U.units()) do
+    local p = u.mine and u.h ~= me and (u.kind == "hero" or u.kind == "trooper") and U.try(u.e, "get_origin")
+    if p and (p.x - o.x) ^ 2 + (p.y - o.y) ^ 2 + (p.z - o.z) ^ 2 <= reach * reach
+      and not danger(p.x, p.y, p.z) and fraction(eye, Vector(p.x, p.y, p.z + CFG.BODY_Z), true) >= 1 then
+      local spot = { x = p.x, y = p.y, z = p.z, ent = u.e, key = sp.key, name = sp.name, cast = sp.cast,
+        dur = sp.dur, click = sp.click }
+      local h = hazard(p.x, p.y)
+      local d = spot_score(spot) + 0.001 * (goal and sqrt((p.x - goal.x) ^ 2 + (p.y - goal.y) ^ 2) or 0)
+      if h > 0 then
+        if not risky_h or h < risky_h then
+          spot.haz, risky, risky_h = h, spot, h
+        end
+      elseif not best_d or d < best_d then
+        best, best_d = spot, d
+      end
+    end
+  end
+
+  if best or risky then
+    return best or risky
+  end
+
+  return nil, ("no ally within %.1f m is clear of it for %s"):format(reach / CFG.UNITS_PER_M, sp.name)
+end
+
+-- An ability dash's spot (`dash`), weighed as your dash's are: of BLINK_DIRS ways round you, its
+-- whole range cut short at a wall, out of each area before it hits, from its cast delay on
+local function dash_spot(sp, o, goal)
+  local dist = sp.range * CFG.UNITS_PER_M
+  local c = {}
+  for k = 0, BLINK_DIRS - 1 do
+    weigh_dash(c, o, k * 2 * pi / BLINK_DIRS, goal, dist, sp.dur, dist / sp.dur, false, sp.cast)
+  end
+
+  local spot = c.best or c.risky
+  if not spot then
+    return nil, c.late and ("%s gets out in %.2f s at the soonest"):format(sp.name, c.late)
+      or ("no %s spot within %.1f m is clear of it"):format(sp.name, sp.range)
+  end
+
+  spot.key, spot.name, spot.cast, spot.dash = sp.key, sp.name, sp.cast, true
+  return spot
+end
+
 -- Meters clear over your head at `o`, up to ROOM_TRACE: the least of five traces, your middle and
 -- HULL to each side, as one up the middle passes a door's lintel your shoulders hit. The world
 -- alone: a hero or trooper above you is no ceiling
@@ -558,6 +610,15 @@ local function spell_out(sp, ab, o, t, goal, targeted)
     return spot, why
   end
 
+  -- an ability dash outruns no spell cast at you, as your dash doesn't
+  if sp.dash then
+    if targeted then
+      return nil, sp.name .. " loses no spell cast at you"
+    end
+
+    return dash_spot(sp, o, goal)
+  end
+
   -- one that leaves you targetable (`solid`: Warp Stone) loses no spell that follows you; a `big`
   -- ring is warped out of
   if targeted and sp.solid and follows_you() then
@@ -567,6 +628,10 @@ local function spell_out(sp, ab, o, t, goal, targeted)
   why = flight_late(sp, o, targeted)
   if why then
     return nil, why
+  end
+
+  if sp.ally then
+    return ally_spot(sp, o, goal)
   end
 
   return blink_spot(sp, o, goal, t)
@@ -611,7 +676,8 @@ local function cast(cmd, p)
     return
   end
 
-  if p.cast_at and abs(S.now - p.cast_at) > sp.cast then
+  -- an ability dash is aimed on through the dash too, in case it follows your aim
+  if p.cast_at and abs(S.now - p.cast_at) > sp.cast + (sp.dash and sp.dur or 0) then
     return
   end
 
@@ -683,8 +749,11 @@ local function cast(cmd, p)
       S.now - p.at)
   end
 
+  -- Tag Along: at the unit's chest, where it is now
+  local at = sp.ent and U.try(sp.ent, "get_origin")
   S.evade_cmd = cmd
-  cmd:aim({ aim_pos = Vector(sp.x, sp.y, sp.z), ability_ent = ab,
+  cmd:aim({ aim_pos = at and Vector(at.x, at.y, at.z + CFG.BODY_Z) or Vector(sp.x, sp.y, sp.z),
+    target_ent = sp.ent, ability_ent = ab,
     aim_type = aim and aim.type.SILENT or 2,
     on_aimed_callback = function()
       if p.cast_at then

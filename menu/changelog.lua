@@ -7,6 +7,8 @@ local CHANGELOG = {
   { "1.6.4", {
     "Counterspell and escapes kept for dangerous spells are no longer spent on a weaker spell that hits first.",
     "Evade no longer clicks Fire while its own escape spell winds up.",
+    "New escapes: Leaping Slash, Dust Devil, Slice and Dice, Boot Kick, Mauling Leap and Rising Ram dash you out of dangerous spells.",
+    "New escape: Rem's Tag Along jumps onto a nearby ally out of dangerous spells.",
     "Sticky Bomb, Static Charge, Still Life, Entangling Bola and Mauling Leap now count as dangerous.",
   } },
   { "1.6.3", {
