@@ -351,7 +351,14 @@ local function escape_card(tab)
     if not s.item then by_hero[#by_hero + 1] = s end
   end
 
-  table.sort(by_hero, function(x, y) return x.hero < y.hero end)
+  -- those on Extreme by default (danger 5) at the bottom
+  table.sort(by_hero, function(x, y)
+    if (x.danger == 5) ~= (y.danger == 5) then
+      return y.danger == 5
+    end
+
+    return x.hero < y.hero
+  end)
   for _, s in ipairs(by_hero) do
     use_on(grp, s, escape_tip(s), escape_uses)
   end
