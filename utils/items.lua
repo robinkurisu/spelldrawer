@@ -115,6 +115,15 @@ U.EVADE_SPELLS = {
   { key = "ability_punkgoat_goatflip", name = "Rising Ram", dash = true, danger = 4, range = 9, cast = 0.35, dur = 0.3,
     hero = "Billy", hero_image = "panorama/images/heroes/punkgoat_sm_psd.vtex_c",
     image = "panorama/images/hud/abilities/punkgoat/goat_risingram_psd.vtex_c" },
+  -- Viscous's The Cube (viscous_restorative_goo): you held in a cube unhurt for AbilityDuration 3 s
+  -- after AbilityCastDelay 0.1 s (abilities.vdata, build 6860). Blocks where you stand, timed to the
+  -- hit like Ethereal Shift, pressed with the alternate cast (`self`: key, then middle click).
+  -- `danger`: kept for Extreme spells.
+  -- shortcut: `cast` is the cast delay, not measured, and the cube is taken as blocking from its end;
+  -- it can also go on an ally, which isn't used
+  { key = "viscous_restorative_goo", name = "The Cube", block = true, self = true, danger = 5, cast = 0.1, dur = 3,
+    hero = "Viscous", hero_image = "panorama/images/heroes/viscous_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/viscous/viscous_restorative_goo_psd.vtex_c" },
   -- Rem's Tag Along (ability_familiar_attach): he flies onto a friendly unit and rides it,
   -- untargetable, for AbilityDuration 5.5 s; AbilityCastRange 23 m, AbilityCastDelay 0.5 s
   -- (abilities.vdata, build 6860). `ally`: cast as a blink, at a friendly hero or trooper, not a

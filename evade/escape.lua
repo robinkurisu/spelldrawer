@@ -328,6 +328,7 @@ local function block_spot(sp, o, t)
     block = true,
     up = sp.up,
     cc = sp.cc,
+    self = sp.self,
   }
 end
 
@@ -722,7 +723,7 @@ local function cast(cmd, p)
     end
 
     p.cast_at, S.evade_cmd = S.now, cmd
-    HERO_LIB.cast_ability(cmd, S.me, ab)
+    HERO_LIB.cast_ability(cmd, S.me, ab, sp.self) -- `self`: the alternate cast, on yourself
     if ui.sp_debug:Get() then
       U.log("dodge: %s pressed, %s before the hit%s", sp.name, secs(p.t - (S.now - p.at)),
         sp.room and (" (%.1f m overhead, needs %.1f)"):format(sp.room, sp.need) or "")
