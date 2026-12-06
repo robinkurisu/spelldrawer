@@ -61,12 +61,13 @@ local DASH_RETRY = 0.04 -- the same while a parry roots you, to tap again close 
 -- you walk away from it, as a dash out of it after the parry has too little time left
 local LINGER_LEAD = 0.1
 -- the ways out once walking is too slow, tried in turn, cheapest first: each gets (o, t, goal) and
--- gives a plan or nil and why not
+-- gives a plan or nil and why not. A shield last of all: the hit still lands
 local ESCAPES = {
   { mode = "dash", try = dash_out },
   { mode = "spell", try = blink_out },
   { mode = "counterspell", try = function(o, t) return counterspell(o, t) end }, -- an area, not cast at you
-  { mode = "spell", try = function(o, t, goal) return blink_out(o, t, goal, false, true) end },
+  { mode = "spell", try = function(o, t, goal) return blink_out(o, t, goal, false, "late") end },
+  { mode = "spell", try = function(o, t, goal) return blink_out(o, t, goal, false, "shield") end },
 }
 
 local dodge_ended = -math.huge -- S.now the last dodge ended
@@ -198,12 +199,12 @@ local function plan_block(o, t)
 end
 
 -- An escape spell that was cast runs its course, its cast time and its flight: nothing is planned
--- over it (one that only holds crowd control off, `cc`, its cast time alone, as its damage still
--- lands). True while it runs.
+-- over it (one that only holds crowd control off, `cc`, or a shield, `shield`, its cast time alone,
+-- as the damage still lands). True while it runs.
 local function spell_running(p, o)
   local el = abs(S.now - p.cast_at) -- from the press, not until a time: curtime restarts on each map
   local moved = o and sqrt((o.x - p.from.x) ^ 2 + (o.y - p.from.y) ^ 2) / CFG.UNITS_PER_M
-  if el < p.spell.cast + (p.spell.cc and 0 or p.spell.dur) then
+  if el < p.spell.cast + ((p.spell.cc or p.spell.shield) and 0 or p.spell.dur) then
     -- Debug Mode, once: when you left the spot you cast from, which is its real cast time
     if ui.sp_debug:Get() and not p.flew and moved and moved > 1 then
       p.flew = true
@@ -309,12 +310,12 @@ local function walk_to(o, p, c, speed)
 end
 
 -- Escapes card, Escape Mode: Activation Time. A hit that close gets an escape spell before any walk or
--- dash, its switch and danger floor as ever.
+-- dash, its switch and danger floor as ever. Not a shield: it is kept for when nothing else gets out
 local function activation_spell(o, p, t)
   local def = CFG.DEFAULTS
   return t and tuned("sp_escape_mode", def.sp_escape_mode) == 1
     and t <= tuned("sp_escape_time", def.sp_escape_time)
-    and (blink_out(o, t, p.goal) or blink_out(o, t, p.goal, false, true))
+    and (blink_out(o, t, p.goal) or blink_out(o, t, p.goal, false, "late"))
 end
 
 -- No walk gets out: the ESCAPES in turn, and where each leaves the path. A Counterspell parry

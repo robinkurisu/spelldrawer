@@ -162,4 +162,23 @@ U.EVADE_SPELLS = {
   -- Mode finds it and time its modifier on you in a sandbox
   { key = "upgrade_unstoppable", name = "Unstoppable", item = true, block = true, late = true, cc = true, danger = 4, cast = 0.05, dur = 5.5,
     hero = "Items", image = "panorama/images/items/vitality/unstoppable_psd.vtex_c" },
+  -- Shields (`shield`): a barrier on you where you stand, so the hit still lands, soaked up. Timed to
+  -- the hit as one that blocks is, but last of all: against an area after every other escape,
+  -- Counterspell and the `late` items (plan.lua's ESCAPES), and last here, so last against a spell
+  -- cast at you too. No plan is held over one once pressed. `danger` 4: kept for Dangerous spells.
+  -- Numbers from abilities.vdata (build 6860).
+  -- shortcut: `cast` is the cast delay and a command or so, not measured
+  -- Celeste's Dazzling Trick: no target, on you as pressed; BuffDuration 4 s, CombatBarrier 100
+  { key = "ability_unicorn_prismaticguard", name = "Dazzling Trick", block = true, shield = true, danger = 4, cast = 0.05, dur = 4,
+    hero = "Celeste", hero_image = "panorama/images/heroes/unicorn_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/unicorn/unicorn_shield_psd.vtex_c" },
+  -- Warden's Willpower: on you as pressed; AbilityDuration 5 s, CombatBarrier 125
+  { key = "ability_warden_high_alert", name = "Willpower", block = true, shield = true, danger = 4, cast = 0.05, dur = 5,
+    hero = "Warden", hero_image = "panorama/images/heroes/warden_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/warden/warden_high_alert_psd.vtex_c" },
+  -- Paige's Plot Armor: cast at an ally, on you with the alternate cast (`self`: key, then middle
+  -- click); AbilityCastDelay 0.1 s, AbilityDuration 5 s, CombatBarrier 125
+  { key = "ability_bookworm_knightbarrier", name = "Plot Armor", block = true, shield = true, self = true, danger = 4, cast = 0.1, dur = 5,
+    hero = "Paige", hero_image = "panorama/images/heroes/bookworm_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/bookworm/bookworm_defendandfight_psd.vtex_c" },
 }

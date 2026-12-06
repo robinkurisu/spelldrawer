@@ -217,7 +217,7 @@ end
 -- Whether what the dodge has up takes a hit now: a Counterspell parry, or an escape spell it
 -- pressed that blocks where you stand (Shadow Transformation, Ethereal Shift, Riposte), from its
 -- cast time to the end of its `dur`, as the dodge itself counts that window. Not one that only holds
--- crowd control off (`cc`, Unstoppable): its damage lands.
+-- crowd control off (`cc`, Unstoppable) or a shield (`shield`): its damage lands.
 -- shortcut: only what the dodge pressed is seen; one you press yourself reads as a hit. Read its
 -- modifier on you instead if that is to count
 local function blocking()
@@ -227,7 +227,7 @@ local function blocking()
 
   local p = S.dodge
   local esc = p and p.cast_at and p.spell
-  if not (esc and esc.block and not esc.cc) then
+  if not (esc and esc.block and not esc.cc and not esc.shield) then
     return false
   end
 

@@ -328,6 +328,7 @@ local function block_spot(sp, o, t)
     block = true,
     up = sp.up,
     cc = sp.cc,
+    shield = sp.shield,
     self = sp.self,
   }
 end
@@ -639,12 +640,15 @@ local function spell_out(sp, ab, o, t, goal, targeted)
 end
 
 -- Each escape spell you own (U.EVADE_SPELLS, your hero's before an item), until one gets out.
--- Against an area they come in two passes, Counterspell between them: those kept for last (`late`
--- rows: Ethereal Shift, the longer cooldown) only with `late`. Against a spell cast at you, all.
-local function blink_out(o, t, goal, targeted, late)
+-- Against an area they come in passes (`pass`), Counterspell after the first: the rest, then those
+-- kept for last (`late` rows: Ethereal Shift, the longer cooldown) with "late", then the shields
+-- (`shield`: the hit still lands) with "shield". Against a spell cast at you, all, in the table's
+-- order, shields last.
+local function blink_out(o, t, goal, targeted, pass)
   local whys = {}
   for _, sp in ipairs(U.EVADE_SPELLS) do
-    local ab = (targeted or (sp.late or false) == (late or false)) and U.find_ability(S.me, sp.key)
+    local its = sp.shield and "shield" or sp.late and "late" or nil
+    local ab = (targeted or its == pass) and U.find_ability(S.me, sp.key)
     if ab then
       local spot, why = spell_out(sp, ab, o, t, goal, targeted)
       -- Warp Stone in a ring that follows its hero (`big`): pressed to be clear (`cast`) Hit Buffer
@@ -661,8 +665,8 @@ local function blink_out(o, t, goal, targeted, late)
     end
   end
 
-  if late and #whys == 0 then
-    return nil -- none kept for last: nothing to say
+  if pass and #whys == 0 then
+    return nil -- none in this pass: nothing to say
   end
 
   return nil, #whys > 0 and table.concat(whys, ", ") or "no evade spell"
