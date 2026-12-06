@@ -48,8 +48,9 @@ local function plan_live(p)
       and left > -0.1
   end
 
-  -- a wind-up of yours is let go at once, not at the press: its slash after holds the spell a while
-  if winding() then
+  -- a wind-up of yours is let go at once, not at the press: its slash after holds the spell a while.
+  -- Not once pressed: the wind-up is then the escape spell's own
+  if winding() and not p.cast_at then
     return true
   end
 

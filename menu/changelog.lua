@@ -4,6 +4,9 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.6.4", {
+    "Evade no longer clicks Fire while its own escape spell winds up.",
+  } },
   { "1.6.3", {
     "With Circles off in Block Entering, dodges no longer end inside a big blast ring or Burrow's ring.",
     "Fixed the auto-update saying it installed a new version when the file couldn't be written.",
