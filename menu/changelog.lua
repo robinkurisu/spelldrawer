@@ -7,6 +7,7 @@ local CHANGELOG = {
   { "1.6.4", {
     "Counterspell and escapes kept for dangerous spells are no longer spent on a weaker spell that hits first.",
     "Evade no longer clicks Fire while its own escape spell winds up.",
+    "Sticky Bomb, Static Charge, Still Life, Entangling Bola and Mauling Leap now count as dangerous.",
   } },
   { "1.6.3", {
     "With Circles off in Block Entering, dodges no longer end inside a big blast ring or Burrow's ring.",

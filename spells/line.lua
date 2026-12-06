@@ -891,7 +891,7 @@ return {
     id = "silver_entangling_bola",
     name = "Entangling Bola",
     cc = true, -- it locks out your movement abilities: Unstoppable answers it
-    danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
+    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Silver",
     image = "panorama/images/hud/abilities/werewolf/werewolf_bola_psd.vtex_c", -- m_strAbilityImage
     ability = "ability_werewolf_netshot",
@@ -915,7 +915,7 @@ return {
   {
     id = "silver_mauling_leap",
     name = "Mauling Leap",
-    danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
+    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Silver",
     image = "panorama/images/hud/abilities/werewolf/werewolf_wolfforward_psd.vtex_c", -- m_strAbilityImage
     ability = "ability_werewolf_maulingleap",
