@@ -56,7 +56,7 @@ return {
   {
     id = "bebop_sticky_bomb",
     name = "Sticky Bomb",
-    danger = 3, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
+    danger = 4, -- 1 (the default) to 5: escape spells with a `danger` floor (Shadow Transformation, 5) answer it
     hero = "Bebop",
     image = "panorama/images/hud/abilities/bebop/bebop_sticky_bomb_psd.vtex_c",
     ability = "citadel_ability_sticky_bomb",
@@ -214,7 +214,7 @@ return {
     id = "seven_static_charge",
     name = "Static Charge",
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
-    danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
+    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Seven",
     image = "panorama/images/hud/abilities/giga_static_psd.vtex_c", -- m_strAbilityImage
     ability = "citadel_ability_static_charge",
@@ -337,7 +337,7 @@ return {
     id = "violet_still_life",
     name = "Still Life",
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
-    danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
+    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Violet",
     image = "panorama/images/hud/abilities/artist/artist_portrait_psd.vtex_c", -- m_strAbilityImage
     ability = "ability_artist_tether",
