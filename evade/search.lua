@@ -4,7 +4,6 @@
 
 local U = require("utils.all")
 
-local CFG = U.CFG
 local S = U.state
 local abs = math.abs
 local sqrt = math.sqrt
@@ -24,8 +23,7 @@ local DROP = 120 -- deepest step walked down; deeper is a ledge the search won't
 local DANGER_COST = 5 -- a step into an area costs this many safe steps: the path leaves danger the quickest way
 local HAZARD_COST = 3 -- a step at a hazard's middle costs this many more safe steps, less nearer its edge
 local DETOUR = 16 -- cost (about cells) past the nearest way out the search goes on for one clear of hazards
-local AGGRO_DETOUR = 4 -- the same for Aggressive Dodge, for the way out ending nearest `toward`
-local AGGRO_KEEP = 3 * CFG.UNITS_PER_M -- Aggressive Dodge ends no nearer him than this
+local AGGRO_DETOUR = REACH -- the same for Aggressive Dodge, for the way out ending nearest `toward`
 local CHOICE = 4 -- ways out clear of hazards up to this much further than the nearest are scored
 local TURN = 0.02 -- a step turned back from `lean` costs this share more: only a tie-breaker
 local DIRS = { -- the 8 steps from a cell
@@ -152,8 +150,7 @@ local function settle(s, c)
   end
 
   local toward = around.toward
-  c.score = toward and math.max(AGGRO_KEEP ^ 2, (c.x - toward.x) ^ 2 + (c.y - toward.y) ^ 2)
-    or c.haz
+  c.score = toward and (c.x - toward.x) ^ 2 + (c.y - toward.y) ^ 2 or c.haz
   if not s.least or c.score < s.least.score then
     s.least = c
   end

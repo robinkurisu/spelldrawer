@@ -4,6 +4,10 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.6.5", {
+    "Aggressive Dodge now dodges toward the enemy hero at your crosshair, as close as it can get.",
+    "Aggressive Dodge's dashes and escape spells head for that hero too, including against spells cast at you.",
+  } },
   { "1.6.4", {
     "Counterspell and escapes kept for dangerous spells are no longer spent on a weaker spell that hits first.",
     "Evade no longer clicks Fire while its own escape spell winds up.",

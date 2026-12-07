@@ -235,7 +235,7 @@ local function walk_part(p, w)
 end
 
 -- the turrets and enemy heroes near enough to weigh in, and whether the move ends clear of them; or
--- for Aggressive Dodge how near the nearest enemy hero it ends
+-- for Aggressive Dodge how near the hero aimed at it ends
 local function hazards_part(p, o)
   local near = {}
   for _, hz in ipairs(around.hazards) do
@@ -249,9 +249,11 @@ local function hazards_part(p, o)
   local part = #near == 0 and "" or ("; %s, ends %s"):format(table.concat(near, ", "),
     p.goal and (p.goal.haz or 0) > 0 and "in one (nowhere clear of them)" or "clear of them")
   local toward = around.toward
-  if toward and p.goal then
-    part = ("; aggressive: ends %.1f m from the nearest enemy hero, %.1f m now"):format(
-      sqrt((p.goal.x - toward.x) ^ 2 + (p.goal.y - toward.y) ^ 2) / CFG.UNITS_PER_M,
+  -- where you land: the dash's or escape spell's spot, else the walk's
+  local at = p.mode == "dash" and p.dash or p.mode == "spell" and p.spell.x and p.spell or p.goal
+  if toward and at then
+    part = ("; aggressive: ends %.1f m from the hero aimed at, %.1f m now"):format(
+      sqrt((at.x - toward.x) ^ 2 + (at.y - toward.y) ^ 2) / CFG.UNITS_PER_M,
       sqrt((o.x - toward.x) ^ 2 + (o.y - toward.y) ^ 2) / CFG.UNITS_PER_M)
   end
 

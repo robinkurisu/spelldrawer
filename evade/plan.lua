@@ -168,6 +168,7 @@ local function plan_block(o, t)
     return
   end
 
+  pick_hazards(o) -- the heroes and Aggressive Dodge's key as they are now, not as the last area's plan left them
   local cs, why = counterspell(o, t, true)
   local sp, why_sp
   if not cs then

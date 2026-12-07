@@ -39,7 +39,7 @@ local TURRET_RANGE = { guardian = 34, walker = 24, patron = 34 }
 
 local around = { -- what a search weighs besides the spells, as of the last pick_hazards:
   hazards = {}, -- { x, y, r, kind }: enemy turrets and heroes, as circles on the flat
-  toward = nil, -- Aggressive Dodge: the nearest enemy hero, a dodge angled at him
+  toward = nil, -- Aggressive Dodge: the enemy hero at your crosshair, a dodge angled at him
   lean = nil, -- the way you are going, for ties (your run, else the last plan's spot)
   home = nil, -- the way back, a unit vector (Retreat)
   friends = {}, -- { x, y, keep, far }: ally heroes and your walkers (Team)
@@ -147,8 +147,15 @@ local function pick_lean(o, prev)
   around.lean = not around.toward and len > 1 and { x = hx / len, y = hy / len } or nil
 end
 
--- Aggressive Dodge: no hazards, and the dodge angled at the nearest enemy hero (`toward`)
+-- Aggressive Dodge: no hazards, and the dodge angled at the enemy hero nearest your crosshair
+-- (`toward`), else the nearest enemy hero
 local function aim_aggressive(o, me)
+  local ok, aimed = pcall(function() return utils.find_nearest_fov_enemy() end)
+  around.toward = ok and U.try(aimed, "get_origin") or nil
+  if around.toward then
+    return
+  end
+
   local best
   for _, u in ipairs(U.units(ui.sp_debug:Get())) do
     local q = u.kind == "hero" and not u.mine and u.h ~= me and U.try(u.e, "get_origin")

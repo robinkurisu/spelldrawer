@@ -33,6 +33,7 @@ local airborne = require("evade.hero").airborne
 local CLICK_KEY = require("evade.keys").CLICK_KEY
 local hazard = require("evade.hazards").hazard
 local spot_score = require("evade.hazards").spot_score
+local around = require("evade.hazards").around
 local floor_at = require("evade.search").floor_at
 local counter_down = require("evade.parry").counter_down
 local may_release = require("evade.casting").may_release
@@ -213,6 +214,7 @@ end
 -- wall, the best ending outside every area and crossing out of each before it hits; else nil and
 -- why not.
 local function dash_out(o, _, goal)
+  goal = around.toward or goal -- Aggressive Dodge: of equals, the dash ending nearest him
   local h = pinned()
   if h then
     return nil, "you are " .. h
@@ -645,6 +647,7 @@ end
 -- (`shield`: the hit still lands) with "shield". Against a spell cast at you, all, in the table's
 -- order, shields last.
 local function blink_out(o, t, goal, targeted, pass)
+  goal = around.toward or goal -- Aggressive Dodge: of equals, the spot nearest him
   local whys = {}
   for _, sp in ipairs(U.EVADE_SPELLS) do
     local its = sp.shield and "shield" or sp.late and "late" or nil
