@@ -7,6 +7,8 @@ local CHANGELOG = {
   { "1.6.5", {
     "Aggressive Dodge now dodges toward the enemy hero at your crosshair, as close as it can get.",
     "Aggressive Dodge's dashes and escape spells head for that hero too, including against spells cast at you.",
+    "Reaction Time now defaults to 0.25 s, and Auto Reaction Time starts from 0.25 s too.",
+    "Ping Compensation is renamed Auto Reaction Time.",
   } },
   { "1.6.4", {
     "Counterspell and escapes kept for dangerous spells are no longer spent on a weaker spell that hits first.",

@@ -584,7 +584,7 @@ local function update()
   pick_zones()
   -- after pick_zones: wind_up asks dire_now, which reads this frame's areas and your health
   frame.wind = wind_up()
-  sync_react() -- Ping Compensation moves the sliders before they are read
+  sync_react() -- Auto Reaction Time moves the sliders before they are read
   tuning.react = math.max(MIN_REACT, tuned("sp_react", CFG.DEFAULTS.sp_react)) + frame.wind
   log_counter()
   notify_stale()

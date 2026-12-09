@@ -443,12 +443,12 @@ local function tuning_card(tab)
     .. "Lower: follows spells that turn or move more closely.\nHigher: walks a steadier line.")
 
   -- Reaction Time and Hit Buffer from your ping (evade/keys.lua reads it)
-  ui.sp_react_auto = grp:Switch("Ping Compensation", CFG.DEFAULTS.sp_react_auto, "\u{f1eb}") -- wifi
-  ui.sp_react_auto:ToolTip("Keep Reaction Time at 0.15 s plus 2x your ping, as it changes.\n"
+  ui.sp_react_auto = grp:Switch("Auto Reaction Time", CFG.DEFAULTS.sp_react_auto, "\u{f1eb}") -- wifi
+  ui.sp_react_auto:ToolTip("Keep Reaction Time at 0.25 s plus 2x your ping, as it changes.\n"
     .. "And Hit Buffer at 0.35 s plus your ping, up to 0.55 s.\n"
     .. "Your ping is read from the game's ping display.")
 
-  -- Ping Compensation off first: on, it would move the sliders off their defaults again
+  -- Auto Reaction Time off first: on, it would move the sliders off their defaults again
   local keys = { "sp_react_auto", "sp_react", "sp_dodge_gap", "sp_margin", "sp_parry_lead", "sp_replan" }
   reset_button(grp, "Reset Tuning", keys, "tuning", "Reset all tuning settings.")
 end

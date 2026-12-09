@@ -63,8 +63,8 @@ U.CFG = {
     sp_escape_mode = 1,  -- Escapes card, Escape Mode: 0 Undodgeable (no walk or dash out), 1 Activation Time
     sp_escape_time = 0.5, -- Activation Time: a hit this many seconds off or sooner gets the escape spell first (0.1-1; a dash takes 0.2-0.3 s)
     sp_dodge_debug = false,
-    sp_react = 0.15,     -- Tuning: seconds from deciding to the move taking hold
-    sp_react_auto = false, -- Latency: Reaction Time and Hit Buffer follow your ping (Ping Compensation)
+    sp_react = 0.25,     -- Tuning: seconds from deciding to the move taking hold
+    sp_react_auto = false, -- Latency: Reaction Time and Hit Buffer follow your ping (Auto Reaction Time)
     sp_margin = 1.0,     -- Tuning: meters kept from an area's edge
     -- In a match the parry was up 0.14-0.24 s after its tap (18 parries, 2026-11-13): at 0.25 s 4
     -- of 9 blocked and 4 lost by 0.02-0.06 s. Its 0.8 s window leaves 0.35 s for a hit that comes

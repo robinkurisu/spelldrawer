@@ -1,6 +1,6 @@
 -- Your keys as the dodge reads and sends them: the input bits, the keys a command holds, the Input
 -- Control menu, Debug Mode's names for each key you press, and your ping read from the game's ping
--- display (Ping Compensation).
+-- display (Auto Reaction Time).
 
 local U = require("utils.all")
 local ui = require("menu.controls").ui
@@ -94,23 +94,23 @@ end
 -- Your ping, from the game's own ping display: the HUD's performance stats (HudPerfStatsBasics, a
 -- panel type with no id) show it in their net_basic_ping Label (" 19 ping"), about once a second,
 -- only while cl_hud_telemetry_ping_show is on (0 off, 1 only on a poor connection, 2 always).
--- Ping Compensation turns it on (2) and leaves it on. It replaces 1.5.7's timing of your shots, whose
+-- Auto Reaction Time turns it on (2) and leaves it on. It replaces 1.5.7's timing of your shots, whose
 -- decode of the bullet net message crashed the game (2026-12-03).
 -- seconds of Reaction Time that aren't ping: the next command, your hero speeding up. The default
--- 0.15 s worked at 52 ms ping (2026-12-02); 0.15 + 2 x ping by choice (2026-12-03): the default's
--- 0.15 s, climbing faster than your ping
-local REACT_BASE, REACT_SLOPE = 0.15, 2
-local REACT_MIN, REACT_MAX = 0.1, 0.5 -- the Reaction Time slider's range: Ping Compensation follows up to 175 ms
+-- 0.15 s worked at 52 ms ping (2026-12-02); 0.15 + 2 x ping by choice (2026-12-03); the default
+-- and the base raised to 0.25 s by choice (2026-12-08), climbing faster than your ping
+local REACT_BASE, REACT_SLOPE = 0.25, 2
+local REACT_MIN, REACT_MAX = 0.1, 0.5 -- the Reaction Time slider's range: Auto Reaction Time follows up to 125 ms
 local READS_KEPT = 10 -- the ping is the median of the last this many readings, so a spike moves it little
 local ping_label, reads, read_at = nil, {}, -math.huge
-local was_auto = nil -- Ping Compensation as the sliders last saw it
+local was_auto = nil -- Auto Reaction Time as the sliders last saw it
 
 -- turns the game's ping display on, so its number updates
 local function show_ping()
   local cv = convar and convar.cl_hud_telemetry_ping_show
   if cv and cv:int() ~= 2 then
     cv:int(2)
-    U.log("Ping Compensation: turned on the game's ping display, to read your ping")
+    U.log("Auto Reaction Time: turned on the game's ping display, to read your ping")
   end
 end
 
@@ -155,21 +155,21 @@ local function follow(name, v)
   end
 end
 
--- once a frame, with Ping Compensation on: your ping read, and the Reaction Time and Hit Buffer
+-- once a frame, with Auto Reaction Time on: your ping read, and the Reaction Time and Hit Buffer
 -- sliders moved to it
 local function sync_react()
   local ok, auto = pcall(function() return ui.sp_react_auto:Get() end)
   auto = ok and auto == true
   if auto ~= was_auto then
     was_auto = auto
-    -- Ping Compensation sets them; a drag would be undone
+    -- Auto Reaction Time sets them; a drag would be undone
     pcall(ui.sp_react.Disabled, ui.sp_react, auto)
     pcall(ui.sp_parry_lead.Disabled, ui.sp_parry_lead, auto)
   end
 
   if not auto then return end
   local read_ok, err = pcall(read_ping)
-  if not read_ok and ui.sp_debug:Get() then U.log("Ping Compensation: couldn't read your ping: %s", err) end
+  if not read_ok and ui.sp_debug:Get() then U.log("Auto Reaction Time: couldn't read your ping: %s", err) end
   follow("sp_react", measured_react())
   follow("sp_parry_lead", measured_lead())
 end

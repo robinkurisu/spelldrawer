@@ -99,7 +99,7 @@ local function log_run()
   local ok, speed = pcall(walk_speed)
   U.log("sim run: Interval %.1f s, %d a wave, Warning Time %.1f s; Reaction Time %.2f s, "
     .. "Safety Margin %.2f m, Hit Buffer %.2f s, Dodge Interval %.2f s, Path Refresh %.2f s, "
-    .. "Ping Compensation %s; Escape Mode %s, Activation Time %.2f s; Block Entering %s; weights: "
+    .. "Auto Reaction Time %s; Escape Mode %s, Activation Time %.2f s; Block Entering %s; weights: "
     .. "momentum %.2f, retreat %.2f, team %.2f, cover %.2f; your speed %s",
     num("sp_sim_rate"), num("sp_sim_burst"), num("sp_sim_warn"), num("sp_react"), num("sp_margin"),
     num("sp_parry_lead"), num("sp_dodge_gap"), num("sp_replan"),
