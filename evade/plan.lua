@@ -16,6 +16,8 @@ local tuning = require("evade.common").tuning
 local frame = require("evade.common").frame
 local tuned = require("evade.common").tuned
 local secs = require("evade.common").secs
+local move_floor = require("evade.common").move_floor
+local level = require("evade.zones").level
 local inside = require("evade.zones").inside
 local danger = require("evade.zones").danger
 local rank = require("evade.zones").rank
@@ -280,18 +282,21 @@ local function walk_on(prev)
   return goal and not danger(goal.x, goal.y, goal.z)
 end
 
--- The Dodge list: whether this dodge may walk and dash. Not when no area you stand in is ticked
--- in it: those are left to Counterspell and the escapes
+-- The Dodge list and the Dodge card: whether this dodge may walk, and dash. Only when an area you
+-- stand in is ticked in the list and at Walking's (Dashing's) danger or over: the rest are left to
+-- Counterspell and the escapes
 local function moves(o)
-  local listed = false
+  local walk_at, dash_at = move_floor("sp_walk"), move_floor("sp_dash")
+  local walk, dash = false, false
   for _, zn in ipairs(frame.zones) do
     if zn.dodge ~= false and inside(zn, o.x, o.y, o.z) and time_left(zn, o) ~= false then
-      listed = true
-      break
+      local lv = level(zn)
+      walk = walk or (walk_at and lv >= walk_at) or false
+      dash = dash or (dash_at and lv >= dash_at) or false
     end
   end
 
-  frame.walk = listed
+  frame.walk, frame.dash = walk, dash
 end
 
 -- the walk to cell `c` instead of the plan's goal, if walking it gets out in time; true when it
@@ -326,8 +331,8 @@ local function pick_escape(o, p, t, tz, walk_ok)
   local whys = {}
   for _, e in ipairs(ESCAPES) do
     local d, why
-    if e.mode == "dash" and not frame.walk then
-      why = "no dash: unticked in the Dodge list"
+    if e.mode == "dash" and not frame.dash then
+      why = "no dash: unticked in the Dodge list, or under Dashing"
     else
       d, why = e.try(o, t, p.goal)
     end
@@ -383,7 +388,7 @@ local function plan_once(o, prev, t, tz, urgent)
 
   local act = activation_spell(o, p, t)
   local quick = not act and walk_ok and not walk_on(prev) and not urgent and not airborne() and t
-    and p.walk + WALK_SLACK > t and frame.walk and dash_out(o, t, p.goal)
+    and p.walk + WALK_SLACK > t and frame.dash and dash_out(o, t, p.goal)
   if act then
     p.mode, p.spell = "spell", act
     if act.block then

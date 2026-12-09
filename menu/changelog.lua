@@ -9,6 +9,7 @@ local CHANGELOG = {
     "Aggressive Dodge's dashes and escape spells head for that hero too, including against spells cast at you.",
     "Reaction Time now defaults to 0.25 s, and Auto Reaction Time starts from 0.25 s too.",
     "Ping Compensation is renamed Auto Reaction Time.",
+    "New Dodge card in the Spells tab: Walking and Dashing pick which spells you walk or dash out of, or turn either off.",
   } },
   { "1.6.4", {
     "Counterspell and escapes kept for dangerous spells are no longer spent on a weaker spell that hits first.",

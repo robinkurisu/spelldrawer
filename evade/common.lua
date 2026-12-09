@@ -33,7 +33,8 @@ local frame = { -- what this frame found:
   last_dash = nil, -- where the last dash was tapped from and to, until it is checked
   mods = nil, -- your modifiers, as steer read them for the command it is on
   melee_tap = -math.huge, -- when a heavy melee's parry was last tapped: it roots you as a Counterspell parry does
-  walk = true, -- whether this dodge may walk and dash (plan's moves: the Dodge list)
+  walk = true, -- whether this dodge may walk (plan's moves: the Dodge list and Walking)
+  dash = true, -- whether it may dash (the Dodge list and Dashing)
 }
 
 -- whether `item` is ticked in the multi-select `menu` (its ui key); an unreadable setting counts as
@@ -71,6 +72,13 @@ local function use_floor(sp)
   return sp.danger
 end
 
+-- the Dodge card's Walking or Dashing (ui key `k`): the danger level from which it moves you out of
+-- a spell, or false when Off
+local function move_floor(k)
+  local i = tuned(k, CFG.DEFAULTS[k])
+  return i ~= 0 and (USE_ON[i] or 1)
+end
+
 -- seconds as text for Debug Mode's lines
 local function secs(t)
   return t and ("%.2f s"):format(t) or "no hit time"
@@ -95,6 +103,7 @@ return {
   tuned = tuned,
   use_floor = use_floor,
   use_off = use_off,
+  move_floor = move_floor,
   secs = secs,
   fraction = fraction,
 }

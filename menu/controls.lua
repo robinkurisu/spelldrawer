@@ -321,10 +321,28 @@ local function escape_mode(grp)
   end, true)
 end
 
+-- the Dodge card, over Items: the spells walked and dashed out of, as a Use On dropdown (evade/plan's
+-- moves). Game art, not Font Awesome: the game's own movement glyphs (SVG)
+local function dodge_card(tab)
+  local grp = tab:Create("Dodge", Enum.GroupSide.Right)
+  ui.sp_walk = grp:Combo("Walking", USE_ON, CFG.DEFAULTS.sp_walk)
+  pcall(ui.sp_walk.Image, ui.sp_walk, "panorama/images/hud/icons/icon_speed.vsvg_c")
+  ui.sp_walk:ToolTip("The spells Evade walks you out of.\n"
+    .. "Off: never walks. Dangerous, Extreme: only those spells.")
+  ui.sp_dash = grp:Combo("Dashing", USE_ON, CFG.DEFAULTS.sp_dash)
+  pcall(ui.sp_dash.Image, ui.sp_dash, "panorama/images/icons/properties/move_stamina.vsvg_c")
+  ui.sp_dash:ToolTip("The spells Evade dashes you out of.\n"
+    .. "Off: never dashes. Dangerous, Extreme: only those spells.")
+
+  reset_button(grp, "Reset Dodge", { "sp_walk", "sp_dash" }, "dodge",
+    "Set Walking and Dashing back to Everything.")
+end
+
 -- the Items card, then the Escapes card, beside the hero lists (U.EVADE_SPELLS): one Use On
 -- dropdown each, Off to turn it off. Items: the items you escape with, then Counterspell. Escapes:
 -- each hero's escape spell, by hero. Named after the Editing lists (2026-12-01)
 local function escape_card(tab)
+  dodge_card(tab) -- made first: cards stack in the order they are made
   local grp_items = tab:Create("Items", Enum.GroupSide.Right)
   local grp = tab:Create("Escapes", Enum.GroupSide.Right)
   escape_mode(grp)
