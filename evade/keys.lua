@@ -54,7 +54,7 @@ local function axes(keys)
 end
 
 -- Input Control (the menu): whether `menu` (sp_block, sp_release) is on for a dodge, `dire` if what
--- it is from is dangerous. Each is a dropdown: 0 None, 1 Only Dangerous, 2 Everything. A heavy
+-- it is from is dangerous. Each is a dropdown: 0 None, 1 Dangerous, 2 Everything. A heavy
 -- melee has its own switch, sp_melee_cast (Release Spells for Melee), on or off, read the same.
 local function own(menu, dire)
   local ok, v = pcall(function() return ui[menu]:Get() end)
@@ -98,9 +98,10 @@ end
 -- decode of the bullet net message crashed the game (2026-12-03).
 -- seconds of Reaction Time that aren't ping: the next command, your hero speeding up. The default
 -- 0.15 s worked at 52 ms ping (2026-12-02); 0.15 + 2 x ping by choice (2026-12-03); the default
--- and the base raised to 0.25 s by choice (2026-12-08), climbing faster than your ping
-local REACT_BASE, REACT_SLOPE = 0.25, 2
-local REACT_MIN, REACT_MAX = 0.1, 0.5 -- the Reaction Time slider's range: Auto Reaction Time follows up to 125 ms
+-- raised to 0.25 s by choice (2026-12-08), and both back to 0.15 s by choice (2026-12-10),
+-- climbing faster than your ping
+local REACT_BASE, REACT_SLOPE = 0.15, 2
+local REACT_MIN, REACT_MAX = 0.1, 0.5 -- the Reaction Time slider's range: Auto Reaction Time follows up to 175 ms
 local READS_KEPT = 10 -- the ping is the median of the last this many readings, so a spike moves it little
 local ping_label, reads, read_at = nil, {}, -math.huge
 local was_auto = nil -- Auto Reaction Time as the sliders last saw it

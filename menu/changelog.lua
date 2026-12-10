@@ -7,9 +7,10 @@ local CHANGELOG = {
   { "1.6.5", {
     "Aggressive Dodge now dodges toward the enemy hero at your crosshair, as close as it can get.",
     "Aggressive Dodge's dashes and escape spells head for that hero too, including against spells cast at you.",
-    "Reaction Time now defaults to 0.25 s, and Auto Reaction Time starts from 0.25 s too.",
     "Ping Compensation is renamed Auto Reaction Time.",
     "New Dodge card in the Spells tab: Walking and Dashing pick which spells you walk or dash out of, or turn either off.",
+    "Block Presses and Release Spells: Only Dangerous is renamed Dangerous.",
+    "Binding Word now counts as dangerous (not applied unless your Dangerous spells are reset).",
   } },
   { "1.6.4", {
     "Counterspell and escapes kept for dangerous spells are no longer spent on a weaker spell that hits first.",
@@ -18,7 +19,7 @@ local CHANGELOG = {
     "New escape: Rem's Tag Along jumps onto a nearby ally out of dangerous spells.",
     "New escape: Viscous's The Cube shields you from extreme spells.",
     "New shields: Dazzling Trick, Willpower and Plot Armor go up against dangerous spells when nothing else gets you out.",
-    "Sticky Bomb, Static Charge, Still Life, Entangling Bola, Mauling Leap, Stone Form and Dust Devil now count as dangerous.",
+    "Sticky Bomb, Static Charge, Still Life, Entangling Bola, Mauling Leap, Stone Form and Dust Devil now count as dangerous (not applied unless your Dangerous spells are reset).",
   } },
   { "1.6.3", {
     "With Circles off in Block Entering, dodges no longer end inside a big blast ring or Burrow's ring.",

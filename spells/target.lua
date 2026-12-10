@@ -289,7 +289,7 @@ return {
     id = "warden_binding_word",
     name = "Binding Word",
     cc = true, -- it stuns, sleeps, roots, silences or disarms: Unstoppable answers it
-    danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
+    danger = 4, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Warden",
     image = "panorama/images/hud/abilities/warden/warden_lock_down_psd.vtex_c", -- m_strAbilityImage
     ability = "ability_warden_lock_down",

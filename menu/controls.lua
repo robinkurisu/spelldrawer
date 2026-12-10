@@ -77,7 +77,7 @@ end
 
 -- Input Control, beside General: what Evade does with your own keys. Block Entering, your walking
 -- keys; the rest, your spells during a dodge (evade's own_spells). Dropdowns, not lists: Everything
--- takes in Only Dangerous. Not named "Cast Control": under that name these two saved a list's ticks
+-- takes in Dangerous. Not named "Cast Control": under that name these two saved a list's ticks
 -- (2026-11-21)
 local function input_card(tab)
   local grp = tab:Create("Input Control", Enum.GroupSide.Right)
@@ -88,19 +88,19 @@ local function input_card(tab)
     .. "Ticked shapes: your keys stop at their edge.\n"
     .. "Unticked: you walk in freely, but anything that lands on you is still dodged.")
 
-  local cast_items = { "None", "Only Dangerous", "Everything" }
+  local cast_items = { "None", "Dangerous", "Everything" }
   ui.sp_block = grp:Combo("Block Presses", cast_items, CFG.DEFAULTS.sp_block)
   pcall(ui.sp_block.Icon, ui.sp_block, "\u{f05e}") -- ban
   ui.sp_block:ToolTip("Ignores spell keys you press while Evade is dodging, "
     .. "and holds back a script's casts until it is done.\n"
-    .. "Only Dangerous: only while dodging a dangerous spell.")
+    .. "Dangerous: only while dodging a dangerous spell.")
   ui.sp_release = grp:Combo("Release Spells", cast_items, CFG.DEFAULTS.sp_release)
   pcall(ui.sp_release.Icon, ui.sp_release, "\u{f256}") -- open hand
   ui.sp_release:ToolTip("Lets Evade release the spell you are casting or holding, to dodge. "
     .. "The cast ends.\n"
     .. "A channel is never broken.\n"
     .. "None: your cast finishes. Evade only walks during it: no parry, dash or escape spell.\n"
-    .. "Only Dangerous: releases only for a dangerous spell.")
+    .. "Dangerous: releases only for a dangerous spell.")
 
   local melee_cast = CFG.DEFAULTS.sp_melee_cast
   ui.sp_melee_cast = grp:Switch("Release Spells for Melee", melee_cast, "\u{f255}") -- fist
@@ -462,7 +462,7 @@ local function tuning_card(tab)
 
   -- Reaction Time and Hit Buffer from your ping (evade/keys.lua reads it)
   ui.sp_react_auto = grp:Switch("Auto Reaction Time", CFG.DEFAULTS.sp_react_auto, "\u{f1eb}") -- wifi
-  ui.sp_react_auto:ToolTip("Keep Reaction Time at 0.25 s plus 2x your ping, as it changes.\n"
+  ui.sp_react_auto:ToolTip("Keep Reaction Time at 0.15 s plus 2x your ping, as it changes.\n"
     .. "And Hit Buffer at 0.35 s plus your ping, up to 0.55 s.\n"
     .. "Your ping is read from the game's ping display.")
 

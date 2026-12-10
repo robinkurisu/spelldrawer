@@ -43,7 +43,7 @@ U.CFG = {
     sp_list = 0,         -- Spells card, Editing: the list its hero icons are (0 Dodge, 1 Items, 2 Escapes, 3 Dangerous, 4 Extreme)
     sp_melee = { "Heroes", "Guardians" }, -- Auto Parry: whose melee is parried (a hero's heavy melee by his clips, a guardian's by its sound)
     -- Input Control: what a dodge does with your own spells (evade.lua's own_spells), each
-    -- 0 None, 1 Only Dangerous (spells of danger 4 and over), 2 Everything
+    -- 0 None, 1 Dangerous (spells of danger 4 and over), 2 Everything
     sp_block = 1,   -- Block Presses: a spell key pressed during a dodge is swallowed
     sp_melee_cast = true, -- Release Spells for Melee: a heavy melee's parry goes through your cast
     sp_release = 1, -- Release Spells: a held spell key is let go, and a parry, dash or escape spell goes through your cast
@@ -65,7 +65,7 @@ U.CFG = {
     sp_escape_mode = 1,  -- Escapes card, Escape Mode: 0 Undodgeable (no walk or dash out), 1 Activation Time
     sp_escape_time = 0.5, -- Activation Time: a hit this many seconds off or sooner gets the escape spell first (0.1-1; a dash takes 0.2-0.3 s)
     sp_dodge_debug = false,
-    sp_react = 0.25,     -- Tuning: seconds from deciding to the move taking hold
+    sp_react = 0.15,     -- Tuning: seconds from deciding to the move taking hold
     sp_react_auto = false, -- Latency: Reaction Time and Hit Buffer follow your ping (Auto Reaction Time)
     sp_margin = 1.0,     -- Tuning: meters kept from an area's edge
     -- In a match the parry was up 0.14-0.24 s after its tap (18 parries, 2026-11-13): at 0.25 s 4
