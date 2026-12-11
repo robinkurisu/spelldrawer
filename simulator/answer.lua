@@ -215,9 +215,11 @@ local function text(sp)
 end
 
 -- Whether what the dodge has up takes a hit now: a Counterspell parry, or an escape spell it
--- pressed that blocks where you stand (Shadow Transformation, Ethereal Shift, Riposte), from its
--- cast time to the end of its `dur`, as the dodge itself counts that window. Not one that only holds
--- crowd control off (`cc`, Unstoppable) or a shield (`shield`): its damage lands.
+-- pressed that blocks where you stand (Shadow Transformation, Ethereal Shift, Riposte) or flies you
+-- untargetable (Sanguine Retreat, Quantum Entanglement, Tag Along), from its cast time to the end of
+-- its `dur`, as the dodge itself counts that window. Not one that only holds crowd control off
+-- (`cc`, Unstoppable), a shield (`shield`), an ability dash (`dash`) or Warp Stone (`solid`): you
+-- are still hit.
 -- shortcut: only what the dodge pressed is seen; one you press yourself reads as a hit. Read its
 -- modifier on you instead if that is to count
 local function blocking()
@@ -227,7 +229,7 @@ local function blocking()
 
   local p = S.dodge
   local esc = p and p.cast_at and p.spell
-  if not (esc and esc.block and not esc.cc and not esc.shield) then
+  if not (esc and not esc.cc and not esc.shield and not esc.dash and not esc.solid) then
     return false
   end
 

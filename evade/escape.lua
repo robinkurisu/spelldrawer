@@ -404,6 +404,7 @@ local function weigh_blink(c, sp, o, goal, dist, a, t)
     cast = sp.cast,
     dur = sp.dur,
     click = sp.click,
+    solid = sp.solid, -- Warp Stone: you stay targetable (the simulator's `blocking` reads it)
   }
   local tie = 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len)
   local d = spot_score(spot) + tie
