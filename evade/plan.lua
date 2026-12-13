@@ -369,7 +369,7 @@ end
 -- a spot still safe).
 -- shortcut: air strafing is never planned for itself, only walked when no dash or parry answers
 local function plan_once(o, prev, t, tz, urgent)
-  local p = search(o)
+  local p = search(o, ui.sp_dodge_debug:Get())
   local speed, slow, crawl = walk_speed()
   local hold = pinned()
   walk_info.slow, walk_info.crawl, walk_info.hold = slow, crawl and speed, hold

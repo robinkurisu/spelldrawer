@@ -31,28 +31,38 @@ local DIRS = { -- the 8 steps from a cell
   { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 },
 }
 
-local memo, memo_at = {}, nil -- this frame's traces: give_up searches the same cells again
+local fmemo, cmemo, memo_at = nil, nil, nil -- this frame's traces: give_up searches the same cells again
 
--- fraction from (ax, ay, az) to (bx, by, bz), each trace run once a frame
-local function traced(ax, ay, az, bx, by, bz)
-  if memo_at ~= S.now then
-    memo, memo_at = {}, S.now
+-- walks `t` to its table at key `k`, making it as needed: the memos are nested numbers, where the
+-- string keys they used to be keyed by cost six number->string conversions a trace
+local function branch(t, k)
+  local n = t[k]
+  if not n then
+    n = {}
+    t[k] = n
   end
 
-  local k = ax .. " " .. ay .. " " .. az .. " " .. bx .. " " .. by .. " " .. bz
-  local f = memo[k]
-  if not f then
-    f = fraction(Vector(ax, ay, az), Vector(bx, by, bz))
-    memo[k] = f
-  end
-
-  return f
+  return n
 end
 
 -- the floor under (x, y) within a step up or a drop down from height z; nil for a wall (the trace
--- starts in it or lands on top of it) or a ledge (nothing below)
+-- starts in it or lands on top of it) or a ledge (nothing below). Each trace runs once a frame
 local function floor_at(x, y, z)
-  local f = traced(x, y, z + KNEE, x, y, z - DROP)
+  if memo_at ~= S.now then
+    fmemo, cmemo, memo_at = {}, {}, S.now
+  end
+
+  local u = branch(branch(fmemo, x), y)
+  local f = u[z]
+  if f == nil then
+    f = fraction(Vector(x, y, z + KNEE), Vector(x, y, z - DROP))
+    if f ~= f then -- a NaN fraction would poison every key and height built from it
+      f = 0
+    end
+
+    u[z] = f
+  end
+
   if f >= 1 then
     return nil
   end
@@ -67,11 +77,24 @@ end
 
 -- nothing in the way between two cells, at knee height so steps aren't walls. The trace runs HULL
 -- past `b`: a cell with a wall that near ahead is one you'd be walked into, your body being wider
--- than the line
+-- than the line. Memoized by the cells' coordinates: a frame's give-up searches re-run the same
+-- steps over the same cells
 local function clear(a, b)
-  local dx, dy = b.x - a.x, b.y - a.y
-  local k = HULL / math.max(1, sqrt(dx * dx + dy * dy))
-  return traced(a.x, a.y, a.z + KNEE, b.x + dx * k, b.y + dy * k, b.z + KNEE) >= 1
+  if memo_at ~= S.now then
+    fmemo, cmemo, memo_at = {}, {}, S.now
+  end
+
+  local t = branch(branch(branch(cmemo, a.x), a.y), a.z)
+  t = branch(branch(t, b.x), b.y)
+  local f = t[b.z]
+  if f == nil then
+    local dx, dy = b.x - a.x, b.y - a.y
+    local k = HULL / math.max(1, sqrt(dx * dx + dy * dy))
+    f = fraction(Vector(a.x, a.y, a.z + KNEE), Vector(b.x + dx * k, b.y + dy * k, b.z + KNEE)) >= 1
+    t[b.z] = f
+  end
+
+  return f
 end
 
 -- pushes step `c` ({ g, n, from }: cell `n` reached from `from` at path cost `g`) on heap `h`,
@@ -174,18 +197,34 @@ local function settle(s, c)
   end
 end
 
--- the cell at grid (i, j), traced once when first reached from height `from_z`: its floor (none:
--- blocked), whether it is in an area, and how deep in the hazards
+-- the cell at grid (i, j): its floor is traced the first time a search of the frame reaches it
+-- from height `from_z`; a later search of the frame (a give-up try) re-reads it against its own
+-- areas, and re-resolves the floor only from a height it hasn't read it from (the memo makes that
+-- free when heights repeat)
 local function cell_at(s, i, j, from_z)
   local key = (i + REACH) * s.W + j + REACH
   local n = s.cells[key]
   if n then
+    if n.try ~= s.try then -- the areas narrowed between tries: danger is all that reads them
+      n.try, n.done, n.from, n.g, n.score = s.try, nil, nil, nil, nil
+      if n.i ~= 0 or n.j ~= 0 then
+        if n.z_from ~= from_z then
+          local z = floor_at(n.x, n.y, from_z)
+          n.z, n.blocked, n.z_from = z or from_z, not z, from_z
+        end
+
+        n.hot = not n.blocked and danger(n.x, n.y, n.z) or false
+      else
+        n.hot = true -- the spot you stand on: always hot, its height yours
+      end
+    end
+
     return n
   end
 
   local x, y = s.o.x + i * CELL, s.o.y + j * CELL
   local z = floor_at(x, y, from_z)
-  n = { i = i, j = j, x = x, y = y, z = z or from_z, blocked = not z }
+  n = { i = i, j = j, x = x, y = y, z = z or from_z, blocked = not z, z_from = from_z, try = s.try }
   n.hot = z ~= nil and danger(x, y, z)
   n.haz = hazard(x, y)
   s.cells[key] = n
@@ -220,15 +259,33 @@ local function expand(s, c)
   end
 end
 
+-- this frame's traced cells, shared by the frame's searches: a give-up try re-runs its steps over
+-- them instead of tracing them again. `grid_o`: the spot they reach out from, which a frame's
+-- searches share
+local grid, grid_at, grid_o = nil, nil, nil
+local try_n = 0 -- which search of the frame last read a cell
+
 -- The search out from `o`: the first cell out of every area to come off the heap is the cheapest to
 -- reach, so it is both the safe spot and the end of the path there. Returns a plan: every cell
 -- looked at, the spot (`goal`) and the path to it, the nearest way out (`near`, hazards or not) and
--- the nearest clear of hazards (`first`).
-local function search(o)
+-- the nearest clear of hazards (`first`). `keep_cells`: gather the cells into the plan, which only
+-- the Dodge Debug drawing reads
+local function search(o, keep_cells)
   local W = 2 * REACH + 1
-  local haz = hazard(o.x, o.y)
-  local start = { i = 0, j = 0, x = o.x, y = o.y, z = o.z, g = 0, hot = true, haz = haz }
-  local s = { o = o, W = W, cells = { [REACH * W + REACH] = start }, heap = { { g = 0, n = start } } }
+  if grid_at ~= S.now or grid_o ~= o then
+    grid, grid_at, grid_o, try_n = {}, S.now, o, 0
+  end
+
+  try_n = try_n + 1
+  local s = { o = o, W = W, try = try_n, cells = grid, heap = {} }
+  local start = s.cells[REACH * W + REACH]
+  if not start then
+    start = { i = 0, j = 0, x = o.x, y = o.y, z = o.z, haz = hazard(o.x, o.y) }
+    s.cells[REACH * W + REACH] = start
+  end
+
+  start.try, start.hot, start.done, start.from, start.g, start.score = try_n, true, nil, nil, 0, nil
+  s.heap[1] = { g = 0, n = start }
   local detour = detour_for(o)
   while #s.heap > 0 do
     local e = pop(s.heap)
@@ -258,8 +315,12 @@ local function search(o)
     near = s.near,
     first = s.first,
   }
-  for _, c in pairs(s.cells) do
-    table.insert(plan.cells, c)
+  if keep_cells then
+    for _, c in pairs(s.cells) do
+      if c.try == s.try then
+        table.insert(plan.cells, c)
+      end
+    end
   end
 
   if goal then
