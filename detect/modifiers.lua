@@ -66,12 +66,17 @@ end
 
 -- Every frame: whether a modifier spell just came on a hero, so the scan runs now instead of up
 -- to 0.25 s late. Only the moment it appears counts, or an out-of-range hero would force a scan
--- every frame.
-local function modifier_started()
+-- every frame. Only heroes in range are read: a dash can only matter in range, and one that starts
+-- out of range is caught by the next scan, which reads everyone anyway. The scan's own read after
+-- its lists changed (`force`) reads everyone too: its S.near is not filled yet
+local function modifier_started(force)
   local started = false
   for _, e in ipairs(S.mod_pawns or S.pawns or {}) do
-    if read_modifiers(e) then
-      started = true
+    local h = valid(e) and handle(e)
+    if force or (h and S.near[h]) then
+      if read_modifiers(e) then
+        started = true
+      end
     end
   end
 

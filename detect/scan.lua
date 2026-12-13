@@ -564,7 +564,7 @@ local function scan()
   scan_heroes(spells)
   S.mod_pawns = modifier_pawns()
   if not same_poll(old_pawns, old_spells) then
-    modifier_started()
+    modifier_started(true)
   end
 
   t = lap("scan: heroes", t)
