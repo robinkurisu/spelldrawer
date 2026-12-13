@@ -344,7 +344,11 @@ local function arc_flight(g, spell, s, p, v)
     s.lands_at = nil
   end
 
-  local ok, land, path = pcall(P.predict_arc, p, v, spell, g.landing_ent)
+  -- the sample's two path buffers take turns: the one being rewritten is never the one being
+  -- drawn, so a prediction that finds no landing leaves the last path up
+  s.arc_a, s.arc_b = s.arc_a or {}, s.arc_b or {}
+  local buf = s.path == s.arc_a and s.arc_b or s.arc_a
+  local ok, land, path = pcall(P.predict_arc, p, v, spell, g.landing_ent, buf)
   if spell.dive_min_speed and debugging() then
     debug_log.flight(spell, s, v)
   end

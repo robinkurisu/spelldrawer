@@ -15,7 +15,35 @@ local DIVE_DOWN = math.sin(math.rad(20)) -- a dive heads 20+ deg down (vdata 30,
 local DIVE_MIN_PITCH = 30 -- deg down a hero must aim to dive (m_flMinAimAngle)
 local DIVE_FROM = 52 -- units above the feet a dive is aimed from (measured)
 local ARC_STRIDE = 5 -- arc points per wall trace: one per point was too slow
+local ARC_UP = 2 * M -- how far above where an arc is traced from a wall trace waits: nothing plausibly in the way up there
+local ARC_WAIT = 15 -- arc points a waiting trace covers at most, so the chord a hit lands on stays short
 local LINE_STEPS = 24 -- lane segments, so a partly off-screen lane still draws
+
+-- whether the engine lets a Vector's fields be written: probed once, so a rebuilt path can reuse
+-- its points instead of making a new one a step (~250 an arc). Two are made and only one written,
+-- so a write that reached them both would show here
+local WRITES_VECTORS = false
+do
+  local ok, wrote = pcall(function()
+    local a, b = Vector(1, 2, 3), Vector(1, 2, 3)
+    a.x, a.y, a.z = 7, 8, 9
+    return a.x == 7 and a.y == 8 and a.z == 9 and b.x == 1 and b.y == 2 and b.z == 3
+  end)
+  WRITES_VECTORS = ok and wrote == true
+end
+
+-- the points a rebuilt path holds past its length: the stale tail is nilled against this, so
+-- #path stays the path's flight time
+local path_len = setmetatable({}, { __mode = "k" })
+
+-- drops the stale points a rebuilt path holds past `n` and notes its length
+local function trim(path, n)
+  for k = path_len[path] or 0, n + 1, -1 do
+    path[k] = nil
+  end
+
+  path_len[path] = n
+end
 
 -- a vector's length
 local function len(v)
@@ -86,10 +114,11 @@ local function diving(v, spell)
 end
 
 -- ends an arc's path where it hit, `frac` of the way from `from` (path point `from_n`) to `to`;
--- the points past the hit go, so the path's length stays its flight time
-local function end_at_hit(path, from, to, from_n, frac)
+-- the points past the hit go, so the path's length stays its flight time. `n` is the path's
+-- length: the chord a hit lands on may span more than ARC_STRIDE points, where a trace waited
+local function end_at_hit(path, from, to, from_n, frac, n)
   local hit = lerp(from, to, frac, 4)
-  for k = #path, from_n + math.floor(frac * ARC_STRIDE) + 1, -1 do
+  for k = n, from_n + math.floor(frac * (n - from_n)) + 1, -1 do
     path[k] = nil
   end
 
@@ -99,7 +128,10 @@ end
 
 -- "arc" motion from `o` at `v`: where it lands and its path, one point per CFG.ARC_DT, so the
 -- path's length is its flight time. nil if it never lands. `ignore`: the projectile itself.
-local function predict_arc(o, v, spell, ignore)
+-- `buf`: a path to rebuild instead of a new one — a sample's, handed over with its other one so
+-- the path being drawn is never the one being written, and one that finds no landing leaves the
+-- last path up
+local function predict_arc(o, v, spell, ignore, buf)
   -- drawn only once he dives
   if spell.dive_min_speed and not diving(v, spell) then
     return nil
@@ -120,33 +152,67 @@ local function predict_arc(o, v, spell, ignore)
   end
 
   local dt = CFG.ARC_DT
-  local pos = Vector(o.x, o.y, o.z)
+  local z0 = o.z
   local vz = v.z
-  local path = { pos }
+  local path = buf or {}
+  local pos = WRITES_VECTORS and path[1]
+  if pos then
+    pos.x, pos.y, pos.z = o.x, o.y, o.z
+  else
+    pos = Vector(o.x, o.y, o.z)
+  end
+
+  path[1] = pos
   local from = pos
   local from_n = 1
+  local n = 1
+  local waited = 0 -- points of chord the last wall trace has covered
 
   for i = 1, 250 do
-    pos = Vector(pos.x + v.x * dt, pos.y + v.y * dt, pos.z + vz * dt + 0.5 * g * dt * dt)
+    local x = pos.x + v.x * dt
+    local y = pos.y + v.y * dt
+    local z = pos.z + vz * dt + 0.5 * g * dt * dt
+    local p = WRITES_VECTORS and path[i + 1]
+    if p then
+      p.x, p.y, p.z = x, y, z
+      pos = p
+    else
+      pos = Vector(x, y, z)
+    end
+
+    n = i + 1
+    path[n] = pos
     vz = vz + g * dt
-    table.insert(path, pos)
 
-    -- one wall trace per ARC_STRIDE points along their chord: the arc sags ~1 unit off it
+    -- one wall trace per ARC_STRIDE points along their chord: the arc sags ~1 unit off it. High
+    -- above where the arc is traced from, nothing plausibly in the way: the trace waits, over at
+    -- most ARC_WAIT points of chord, and the next one covers the wait — the hit still lands on
+    -- the chord, and its time is still the path's length
     if i % ARC_STRIDE == 0 then
-      local frac = trace_frac(from, pos, ignore)
-      if frac and frac < 1 then
-        return end_at_hit(path, from, pos, from_n, frac)
-      end
+      if waited < ARC_WAIT and from.z > z0 + ARC_UP and pos.z > z0 + ARC_UP then
+        waited = waited + ARC_STRIDE
+      else
+        waited = 0
+        local frac = trace_frac(from, pos, ignore)
+        if frac and frac < 1 then
+          trim(path, n)
+          local hit, hit_path = end_at_hit(path, from, pos, from_n, frac, n)
+          trim(hit_path, #hit_path)
+          return hit, hit_path
+        end
 
-      if pos.z < -12000 then
-        return nil
-      end
+        if pos.z < -12000 then
+          trim(path, n)
+          return nil
+        end
 
-      from = pos
-      from_n = #path
+        from = pos
+        from_n = n
+      end
     end
   end
 
+  trim(path, n)
   return nil
 end
 
@@ -155,6 +221,7 @@ end
 -- predict_arc) runs to the next touch, `v` is its velocity now, `left` the seconds to the blast.
 -- Returns where it blows and its path up to there.
 -- shortcut: every touch is taken for the floor, so a wall sends it on instead of back
+local hop = {} -- the next hop's path: rebuilt per hop, its points copied onto the blast's path
 local function bounce_on(path, v, left, spell, ignore)
   local dt = CFG.ARC_DT
   local g = gravity_of(spell)
@@ -166,7 +233,7 @@ local function bounce_on(path, v, left, spell, ignore)
     end
 
     v = Vector(v.x, v.y, -(v.z + g * (#path - from) * dt) * spell.bounce)
-    local ok, land, more = pcall(predict_arc, path[#path], v, spell, ignore)
+    local ok, land, more = pcall(predict_arc, path[#path], v, spell, ignore, hop)
     if not (ok and land) then
       break
     end
@@ -176,6 +243,8 @@ local function bounce_on(path, v, left, spell, ignore)
       table.insert(path, more[k])
     end
   end
+
+  trim(path, #path)
 
   -- the blast lies between two points, by time
   local at = math.max(0, math.min(#path - 1, left / dt))
