@@ -31,10 +31,28 @@ local DIRS = { -- the 8 steps from a cell
   { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 },
 }
 
+local memo, memo_at = {}, nil -- this frame's traces: give_up searches the same cells again
+
+-- fraction from (ax, ay, az) to (bx, by, bz), each trace run once a frame
+local function traced(ax, ay, az, bx, by, bz)
+  if memo_at ~= S.now then
+    memo, memo_at = {}, S.now
+  end
+
+  local k = ax .. " " .. ay .. " " .. az .. " " .. bx .. " " .. by .. " " .. bz
+  local f = memo[k]
+  if not f then
+    f = fraction(Vector(ax, ay, az), Vector(bx, by, bz))
+    memo[k] = f
+  end
+
+  return f
+end
+
 -- the floor under (x, y) within a step up or a drop down from height z; nil for a wall (the trace
 -- starts in it or lands on top of it) or a ledge (nothing below)
 local function floor_at(x, y, z)
-  local f = fraction(Vector(x, y, z + KNEE), Vector(x, y, z - DROP))
+  local f = traced(x, y, z + KNEE, x, y, z - DROP)
   if f >= 1 then
     return nil
   end
@@ -53,11 +71,11 @@ end
 local function clear(a, b)
   local dx, dy = b.x - a.x, b.y - a.y
   local k = HULL / math.max(1, sqrt(dx * dx + dy * dy))
-  return fraction(Vector(a.x, a.y, a.z + KNEE), Vector(b.x + dx * k, b.y + dy * k, b.z + KNEE)) >= 1
+  return traced(a.x, a.y, a.z + KNEE, b.x + dx * k, b.y + dy * k, b.z + KNEE) >= 1
 end
 
--- pushes cell `c` on heap `h` (cells by path cost, cheapest on top); a cell is pushed again when
--- its cost drops, and its stale copies are skipped when popped
+-- pushes step `c` ({ g, n, from }: cell `n` reached from `from` at path cost `g`) on heap `h`,
+-- cheapest on top
 local function push(h, c)
   local i = #h + 1
   h[i] = c
@@ -167,7 +185,7 @@ local function cell_at(s, i, j, from_z)
 
   local x, y = s.o.x + i * CELL, s.o.y + j * CELL
   local z = floor_at(x, y, from_z)
-  n = { i = i, j = j, x = x, y = y, z = z or from_z, g = math.huge, blocked = not z }
+  n = { i = i, j = j, x = x, y = y, z = z or from_z, blocked = not z }
   n.hot = z ~= nil and danger(x, y, z)
   n.haz = hazard(x, y)
   s.cells[key] = n
@@ -188,17 +206,15 @@ local function step_cost(c, d, n)
   return c.g + (diag and 1.414 or 1) * turn * ((n.hot and DANGER_COST or 1) + HAZARD_COST * n.haz)
 end
 
--- pushes the neighbours of `c` that are cheaper to reach through it: on a floor, no taller a step
--- up than STEP_UP, and nothing in the way (traced only when that step would be taken)
+-- pushes the steps from `c` to its neighbours on a floor, no taller a step up than STEP_UP; what is
+-- in the way is traced when a step comes off the heap, not here
 local function expand(s, c)
   for _, d in ipairs(DIRS) do
     local i, j = c.i + d[1], c.j + d[2]
     if abs(i) <= REACH and abs(j) <= REACH then
       local n = cell_at(s, i, j, c.z)
-      local g = step_cost(c, d, n)
-      if not n.blocked and not n.done and g < n.g and n.z - c.z <= STEP_UP and clear(c, n) then
-        n.g, n.from = g, c
-        push(s.heap, n)
+      if not n.blocked and not n.done and n.z - c.z <= STEP_UP then
+        push(s.heap, { g = step_cost(c, d, n), n = n, from = c })
       end
     end
   end
@@ -212,16 +228,18 @@ local function search(o)
   local W = 2 * REACH + 1
   local haz = hazard(o.x, o.y)
   local start = { i = 0, j = 0, x = o.x, y = o.y, z = o.z, g = 0, hot = true, haz = haz }
-  local s = { o = o, W = W, cells = { [REACH * W + REACH] = start }, heap = { start } }
+  local s = { o = o, W = W, cells = { [REACH * W + REACH] = start }, heap = { { g = 0, n = start } } }
   local detour = detour_for(o)
   while #s.heap > 0 do
-    local c = pop(s.heap)
-    if s.near and c.g > s.near.g + detour or s.first and c.g > s.first.g + CHOICE then
+    local e = pop(s.heap)
+    if s.near and e.g > s.near.g + detour or s.first and e.g > s.first.g + CHOICE then
       break
     end
 
-    if not c.done then
-      c.done = true
+    -- the wall trace only for the cheapest step to a cell, and the next if that one is walled
+    local c = e.n
+    if not c.done and (not e.from or clear(e.from, c)) then
+      c.done, c.g, c.from = true, e.g, e.from
       if not c.hot then
         settle(s, c)
       end

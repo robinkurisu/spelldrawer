@@ -5,6 +5,7 @@
 
 local CHANGELOG = {
   { "1.6.5", {
+    "Dodging costs less frame time.",
     "Aggressive Dodge now dodges toward the enemy hero at your crosshair, as close as it can get.",
     "Aggressive Dodge's dashes and escape spells head for that hero too, including against spells cast at you.",
     "Ping Compensation is renamed Auto Reaction Time.",
