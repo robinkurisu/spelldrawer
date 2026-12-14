@@ -569,7 +569,13 @@ local function build(spells)
   debug_cards()
 end
 
+-- whether Debug Mode is on: every module reads the switch through this one helper
+local function debugging()
+  return ui.sp_debug:Get()
+end
+
 return {
   ui = ui,
   build = build,
+  debugging = debugging,
 }

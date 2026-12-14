@@ -5,7 +5,7 @@
 -- over it.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -103,7 +103,7 @@ local function draw_hands(pts, rec, spell, color, owner)
     return (p.x - a.x) * ux + (p.y - a.y) * uy < (q.x - a.x) * ux + (q.y - a.y) * uy
   end)
 
-  if ui.sp_debug:Get() and S.now - (rec.wall_log or -math.huge) > 1 then
+  if debugging() and S.now - (rec.wall_log or -math.huge) > 1 then
     log_wall(rec, pts, spell, span, ok, a, ux, uy)
   end
 
@@ -198,7 +198,7 @@ end
 local function clip_wall_replaced(w, walls, spell)
   for _, v in ipairs(walls) do
     if not v.aimed and v.first >= w.first and #v.pts >= WALL_MIN then
-      if ui.sp_debug:Get() and not w.rec.compared then
+      if debugging() and not w.rec.compared then
         log_clip_wall(w, v, spell)
       end
 

@@ -3,7 +3,7 @@
 -- a dodge went against its first plan.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -112,7 +112,7 @@ end
 -- Debug Mode: each loss of health, so the log alone says what got through; returns your health
 -- (nil with Debug Mode off)
 local function log_health_loss(o)
-  local hp = ui.sp_debug:Get() and S.me and tonumber((select(2, pcall(HERO_LIB.get_health, S.me))))
+  local hp = debugging() and S.me and tonumber((select(2, pcall(HERO_LIB.get_health, S.me))))
   if hp and last_hp and hp < last_hp - 0.5 then
     U.log("you lost %.0f health, %.0f left", last_hp - hp, hp)
     if last_hp - hp >= BIG_HIT then

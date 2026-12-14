@@ -5,7 +5,7 @@
 -- hit. If nothing works it sends nothing (mode "none"): an input that can't save you is wasted.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -141,7 +141,7 @@ local function check_dash(o)
     p.dashed, p.dash_until, p.at = nil, nil, -math.huge
   end
 
-  if ui.sp_debug:Get() then
+  if debugging() then
     log_dash_check(d, o, okd, dashing)
   end
 end
@@ -195,7 +195,7 @@ local function plan_block(o, t)
   end
 
   S.dodge = p
-  if ui.sp_debug:Get() and plan_log_due(p.mode) then
+  if debugging() and plan_log_due(p.mode) then
     mark_logged(p.mode)
     log_block(p, cs, sp, why, t)
   end
@@ -209,7 +209,7 @@ local function spell_running(p, o)
   local moved = o and sqrt((o.x - p.from.x) ^ 2 + (o.y - p.from.y) ^ 2) / CFG.UNITS_PER_M
   if el < p.spell.cast + ((p.spell.cc or p.spell.shield) and 0 or p.spell.dur) then
     -- Debug Mode, once: when you left the spot you cast from, which is its real cast time
-    if ui.sp_debug:Get() and not p.flew and moved and moved > 1 then
+    if debugging() and not p.flew and moved and moved > 1 then
       p.flew = true
       U.log("dodge: %s left %.2f s after its press (planned on %.2f s)", p.spell.name, el,
         p.spell.cast)
@@ -218,7 +218,7 @@ local function spell_running(p, o)
     return true
   end
 
-  if ui.sp_debug:Get() and not p.landed and o and not p.spell.block then
+  if debugging() and not p.landed and o and not p.spell.block then
     p.landed = true
     U.log("dodge: %s check after %.2f s: moved %.1f m, %.1f m from the spot aimed at",
       p.spell.name, el, moved,
@@ -243,7 +243,7 @@ local function dash_running(p, o, hot, t)
 
   p.mode, p.counterspell, p.t, p.at = "counterspell", cs, t, S.now
   p.dashed, p.dash_until, p.goal, p.path = nil, nil, nil, nil
-  if ui.sp_debug:Get() then
+  if debugging() then
     U.log("dodge: counterspell mid-dash, hits in %s", secs(t))
   end
 end
@@ -252,7 +252,7 @@ end
 -- Dodge Interval after it.
 local function dodge_over(o, hp)
   local r = S.dodge and S.dodge.run
-  if r and o and ui.sp_debug:Get() then
+  if r and o and debugging() then
     log_dodge_over(r, o, hp)
   end
 
@@ -448,7 +448,7 @@ local function plan_without(g, gave, t, tz, urgent)
     return false
   end
 
-  if ui.sp_debug:Get() and (g.on or plan_log_due(q.mode)) then
+  if debugging() and (g.on or plan_log_due(q.mode)) then
     log_given_up(gave, g.tries, g.on, q.mode)
   end
 
@@ -549,7 +549,7 @@ local function plan_new(o, prev, t, tz, urgent, hp)
   local p = plan_once(o, prev, t, tz, urgent)
   if p.mode == "none" and not walk_info.hold and walk_on(prev) then
     prev.at, prev.t = S.now, t
-    if ui.sp_debug:Get() then
+    if debugging() then
       U.log("dodge: walk kept on, a new one reads as too late (%s)", p.why or "")
     end
 
@@ -567,7 +567,7 @@ local function plan_new(o, prev, t, tz, urgent, hp)
     end
   end
 
-  if ui.sp_debug:Get() then
+  if debugging() then
     log_spell_change(prev, p)
   end
 
@@ -576,7 +576,7 @@ local function plan_new(o, prev, t, tz, urgent, hp)
     plan = p.mode == "walk" and p.walk or p.mode == "dash" and p.dash.time or nil }
   p.run.n = p.run.n + 1
   S.dodge = p
-  if ui.sp_debug:Get() and plan_log_due(p.mode) then
+  if debugging() and plan_log_due(p.mode) then
     mark_logged(p.mode)
     log_plan(p, o, t, walk_info)
   end
@@ -632,7 +632,7 @@ local function update()
     return dodge_over(o, hp)
   end
 
-  if ui.sp_debug:Get() then
+  if debugging() then
     log_stats()
   end
 

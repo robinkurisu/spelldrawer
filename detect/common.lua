@@ -1,7 +1,6 @@
 -- Small helpers every detect module uses: menu switches, Debug Mode, who a hero is to you.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
 
 local S = U.state
 local try = U.try
@@ -18,9 +17,7 @@ local function enabled(s)
 end
 
 -- whether Debug Mode is on
-local function debugging()
-  return ui.sp_debug:Get()
-end
+local debugging = require("menu.controls").debugging
 
 -- at most one line every 0.5 s
 local function log_throttled(msg, ...)

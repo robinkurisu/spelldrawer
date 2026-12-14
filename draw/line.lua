@@ -3,7 +3,7 @@
 -- floor.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -331,7 +331,7 @@ local function draw_dash_lane(rec, o, owner, spell, r, color)
     delay = rec.fires_at and math.max(0, rec.fires_at - S.now),
   })
 
-  if ui.sp_debug:Get() and S.now - (rec.dash_log or -1) >= 0.1 then
+  if debugging() and S.now - (rec.dash_log or -1) >= 0.1 then
     log_dash(rec, o, from, spell, speed)
   end
 
@@ -395,7 +395,7 @@ local function blocked_lane(rec, owner, spell, w)
   local so = spell.ally_pass and try(owner, "get_origin")
   local pass2 = so and (spell.ally_pass * CFG.UNITS_PER_M) ^ 2
   local best, by = rec.stopped, nil
-  local units = rec.stopped and {} or U.blockers(owner, spell.blocked_by, ui.sp_debug:Get())
+  local units = rec.stopped and {} or U.blockers(owner, spell.blocked_by, debugging())
   for _, u in ipairs(units) do
     local t = blocker_t(u, a, ex, ey, ez, len2, t0, w, so, pass2)
     if t and (not best or t < best) then
@@ -408,7 +408,7 @@ local function blocked_lane(rec, owner, spell, w)
     return nil
   end
 
-  if by and ui.sp_debug:Get() and rec.blocked_by ~= by.e then
+  if by and debugging() and rec.blocked_by ~= by.e then
     rec.blocked_by = by.e
     U.log("%s stopped by a %s %.1f m along its lane", spell.name, by.kind,
       best * math.sqrt(len2) / CFG.UNITS_PER_M)

@@ -3,7 +3,7 @@
 -- display (Auto Reaction Time).
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -68,7 +68,7 @@ end
 -- Debug Mode: names each key you press yourself (other than moving), to tell which InputBitMask_t
 -- bit a game action sends
 local function log_presses(cmd)
-  if not ui.sp_debug:Get() or not InputBitMask_t then
+  if not debugging() or not InputBitMask_t then
     return
   end
 
@@ -170,7 +170,7 @@ local function sync_react()
 
   if not auto then return end
   local read_ok, err = pcall(read_ping)
-  if not read_ok and ui.sp_debug:Get() then U.log("Auto Reaction Time: couldn't read your ping: %s", err) end
+  if not read_ok and debugging() then U.log("Auto Reaction Time: couldn't read your ping: %s", err) end
   follow("sp_react", measured_react())
   follow("sp_parry_lead", measured_lead())
 end

@@ -2,7 +2,7 @@
 -- with a wave rolling out to its reach as it hits.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -117,7 +117,7 @@ local function draw_cone(rec, owner, spell, color)
 
   local r = U.ability_value(owner, spell, spell.range_prop, spell.range or CFG.CONE_RANGE)
   -- abs: curtime restarts on each map
-  if ui.sp_debug:Get() and math.abs(S.now - cone_logged_at) > 1 then
+  if debugging() and math.abs(S.now - cone_logged_at) > 1 then
     log_cone(spell, owner, src, r)
   end
 

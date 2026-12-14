@@ -3,7 +3,7 @@
 -- with left clicks. Never through a stun or sleep, and never on a command Evade just used.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -81,7 +81,7 @@ local function confirming(cmd)
     or c.had and c.taken and not delay) or false
   if not item or landed or abs(S.now - c.at) > CONFIRM then
     confirm = nil
-    if ui.sp_debug:Get() then
+    if debugging() then
       log_confirm(c, landed)
     end
 
@@ -147,7 +147,7 @@ local function held_by_stun(waited)
   end
 
   local since = ME.since or ALLY.since
-  if ui.sp_debug:Get() and told.what ~= since then
+  if debugging() and told.what ~= since then
     U.log("dispel: wanted, but you are stunned or asleep, %s", waited and ME.why or ALLY.why)
   end
 
@@ -170,7 +170,7 @@ local function press_mine(cmd, waited, early)
 
   ME.pressed_at, ME.go, ME.since, ME.last = S.now, false, nil, nil
   HERO_LIB.cast_ability(cmd, S.me, item, it.self) -- `self`: the alternate cast, on yourself
-  if ui.sp_debug:Get() then
+  if debugging() then
     U.log("dispel: %s pressed after %.2f s%s, %s", it.name, waited, early, ME.why)
   end
 end
@@ -199,7 +199,7 @@ local function press_ally(cmd, waited, early)
     HERO_LIB.cast_ability(cmd, S.me, item)
     confirm = { ally = ally, key = it.key, name = it.name, buff = it.buff, at = S.now, n = 0,
       had = U.has_modifier(ally, it.buff) }
-    if ui.sp_debug:Get() then
+    if debugging() then
       U.log("dispel: %s pressed at an ally after %.2f s%s, %s", it.name, waited, early, why)
     end
   end)
@@ -208,7 +208,7 @@ local function press_ally(cmd, waited, early)
     return
   end
 
-  if ui.sp_debug:Get() and told.what ~= "aim" .. tostring(status) .. tostring(ALLY.since) then
+  if debugging() and told.what ~= "aim" .. tostring(status) .. tostring(ALLY.since) then
     told.what = "aim" .. tostring(status) .. tostring(ALLY.since)
     U.log("dispel: aiming %s at an ally, aim status %s", it.name, tostring(status))
   end

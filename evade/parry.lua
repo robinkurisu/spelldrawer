@@ -16,7 +16,7 @@
 -- parried too
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -97,14 +97,14 @@ end
 -- Debug Mode: Counterspell's cooldown as it changes, with every reading, so one real block in a
 -- real match shows which of them tracks it (a sandbox has no cooldowns)
 local function log_counter()
-  local item = ui.sp_debug:Get() and S.me and U.find_ability(S.me, "upgrade_counterspell")
+  local item = debugging() and S.me and U.find_ability(S.me, "upgrade_counterspell")
   local down, detail = false, nil
   if item then
     down, detail = counter_down(item)
   end
 
   local now = not item and "none" or down and "down" or "ready"
-  if not ui.sp_debug:Get() or now == counter_was then
+  if not debugging() or now == counter_was then
     return
   end
 
@@ -200,7 +200,7 @@ end
 local function tap_again(p)
   if not p.up and parry_up() then
     parry_came_up(p)
-    if ui.sp_debug:Get() then
+    if debugging() then
       U.log("dodge: parry up %s after its tap (%d)", secs(S.now - p.tap_at), p.taps)
     end
   end
@@ -223,7 +223,7 @@ local function parry(cmd, p)
   -- gone on cooldown since it was planned (a heavy melee's parry): told once
   local down, detail = parry_down()
   if down then
-    if ui.sp_debug:Get() and not p.parried and not p.cd_told then
+    if debugging() and not p.parried and not p.cd_told then
       U.log("dodge: Counterspell parry not tapped, parry on cooldown (%s)", detail)
     end
 
@@ -234,7 +234,7 @@ local function parry(cmd, p)
   -- the first tap only: after it, the parry is itself a cast
   local busy = not p.parried and casting(cmd, p.dire)
   if busy then
-    if ui.sp_debug:Get() and not p.cast_told then
+    if debugging() and not p.cast_told then
       U.log("dodge: Counterspell parry not tapped, you are casting (%s)", busy)
     end
 
@@ -246,7 +246,7 @@ local function parry(cmd, p)
   local waited = p.tap_at and S.now - p.tap_at
   p.taps, p.tap_at = (p.taps or 0) + 1, S.now
   if p.parried then
-    if ui.sp_debug:Get() then
+    if debugging() then
       U.log("dodge: parry not up %s after its tap, tapped again (%d)", secs(waited), p.taps)
     end
 
@@ -255,7 +255,7 @@ local function parry(cmd, p)
 
   p.parried, p.parry_until = true, S.now + p.counterspell.window
   S.parry = { from = S.now, to = p.parry_until, cooldown = p.counterspell.cooldown }
-  if ui.sp_debug:Get() then
+  if debugging() then
     -- what the item says of its own cooldown, to learn whether a real block puts it down
     local _, item = counter_down(p.counterspell.item)
     U.log("dodge: Counterspell parry tapped, %s before the hit, blocks for %s (item: %s; parry: " ..
@@ -298,7 +298,7 @@ local function tap_melee(cmd, m, d, off, left)
   local down, detail = parry_down()
   if down then
     -- a tap would bring nothing up; not told when it is your own tap that took it
-    if ui.sp_debug:Get() and not m.taps and not m.cd_told then
+    if debugging() and not m.taps and not m.cd_told then
       U.log("dodge: %s not parried, parry on cooldown (%s), %s before the hit, %.1f m off",
         m.what or "heavy melee", detail, secs(left), d / CFG.UNITS_PER_M)
     end
@@ -308,7 +308,7 @@ local function tap_melee(cmd, m, d, off, left)
   end
 
   if not m.taps and casting(cmd, nil, "sp_melee_cast") then
-    if ui.sp_debug:Get() and not m.cast_told then
+    if debugging() and not m.cast_told then
       U.log("dodge: %s not parried, you are casting (%s)",
         m.what or "heavy melee", casting(cmd, nil, "sp_melee_cast"))
     end
@@ -320,7 +320,7 @@ local function tap_melee(cmd, m, d, off, left)
   tap_parry(cmd, own("sp_melee_cast"))
   m.taps, m.tap_at = (m.taps or 0) + 1, S.now
   frame.melee_tap = S.now
-  if ui.sp_debug:Get() then
+  if debugging() then
     U.log("dodge: %s parry tapped (%d), %s before the hit, %.1f m off%s (parry: %s)",
       m.what or "heavy melee",
       m.taps, secs(left), d / CFG.UNITS_PER_M,

@@ -19,7 +19,7 @@
 --   common.lua    the spell being drawn, the Draw switches, and the danger areas for Evade
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -95,11 +95,11 @@ local function filtered(rec, owner, spell, worn)
   -- a carried ring (`carried`) is seen where its carrier is
   local seen_by = spell.carried and valid(rec.caster) and rec.caster or owner
   if ui.sp_fog and ui.sp_fog:Get() then
-    rec.in_sight = rec.in_sight or U.in_sight(seen_by, ui.sp_debug:Get())
+    rec.in_sight = rec.in_sight or U.in_sight(seen_by, debugging())
     if not rec.in_sight then
       return true
     end
-  elseif ui.sp_debug:Get() then
+  elseif debugging() then
     U.in_sight(owner, true) -- off, the three are still logged, to see what they say
   end
 

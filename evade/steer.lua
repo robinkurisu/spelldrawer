@@ -8,7 +8,7 @@
 -- movement key is let go, yours included. A plan that can't escape sends nothing.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local S = U.state
 local abs = math.abs
@@ -113,7 +113,7 @@ local function try_dash(cmd, p, o, keys, was_held, charging, acting)
 
   local busy = charging or casting(cmd, p.dire) or acting
   if busy then
-    if ui.sp_debug:Get() and not p.cast_told then
+    if debugging() and not p.cast_told then
       U.log("dodge: dash not tapped, you are casting (%s)", busy)
     end
 
@@ -128,7 +128,7 @@ local function try_dash(cmd, p, o, keys, was_held, charging, acting)
   cmd:tap(DASH_KEY)
   p.dashed, p.dashed_at, p.dash_until = true, S.now, S.now + p.dash.dur + tuning.react
   frame.last_dash = { x = o.x, y = o.y, to = p.dash, rt = S.rt, t = S.now }
-  if ui.sp_debug:Get() then
+  if debugging() then
     U.log("dodge: dash tapped, holding %s", key_names(keys))
   end
 end
@@ -142,7 +142,7 @@ local function stunned()
   end
 
   held = nil
-  if ui.sp_debug:Get() and not stun_told and (S.dodge or next(S.melee or {})) then
+  if debugging() and not stun_told and (S.dodge or next(S.melee or {})) then
     U.log("dodge: you are stunned, knocked down or dragged: nothing pressed until it lets go")
   end
 
@@ -154,7 +154,7 @@ end
 -- parry isn't; once pressed it is its own
 local function steer_spell(cmd, p, charging)
   local busy = not p.cast_at and (charging or casting(cmd, p.dire))
-  if busy and ui.sp_debug:Get() and not p.cast_told then
+  if busy and debugging() and not p.cast_told then
     U.log("dodge: %s not pressed, you are casting (%s)", p.spell.name, busy)
   end
 
@@ -190,7 +190,7 @@ local function steer_walk(cmd, p, was_held, charging, acting)
   held = keys
 
   -- Debug Mode, twice a second: what went out, and whether you are actually moving
-  if ui.sp_debug:Get() and abs(S.now - steer_logged_at) > 0.5 then
+  if debugging() and abs(S.now - steer_logged_at) > 0.5 then
     steer_logged_at = S.now
     local v = U.try(S.me, "get_velocity")
     U.log("dodge move: hold %s%s, fwd %d left %d, yaw %.0f from %s, speed %.0f u/s",

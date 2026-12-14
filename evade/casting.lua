@@ -9,7 +9,7 @@
 -- Mode logs the one that held a parry
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local S = U.state
 local abs = math.abs
@@ -182,7 +182,7 @@ local function let_go(cmd)
   let_go_n = let_go_n + 1
   if let_go_n == 1 then
     let_go_at = S.now
-    if ui.sp_debug:Get() then
+    if debugging() then
       U.log("dodge: %s winding up, Fire clicked to let it go", name)
     end
   end

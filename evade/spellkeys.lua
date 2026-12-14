@@ -8,7 +8,7 @@
 -- covered
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local S = U.state
 local abs = math.abs
@@ -86,7 +86,7 @@ local function own_spells(cmd, p)
     S.spell_key_at = S.now -- for steer's dash: busy after it
   end
 
-  if ui.sp_debug:Get() then
+  if debugging() then
     if probe_at and S.now >= probe_at then
       probe_at = nil
       cast_state_log()
@@ -112,7 +112,7 @@ local function own_spells(cmd, p)
 
   spell_blocked = spell_blocked & down
 
-  if ui.sp_debug:Get() and p and new ~= 0 and abs(S.now - key_told) > 0.5 then
+  if debugging() and p and new ~= 0 and abs(S.now - key_told) > 0.5 then
     log_spell_key(p, new, raw, cur, live)
   end
 

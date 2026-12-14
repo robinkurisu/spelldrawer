@@ -3,7 +3,7 @@
 -- Sets the two tracks, ME and ALLY, each with its own wait, for press.lua.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -64,7 +64,7 @@ local function counts(ent, m, name, row, left, stacks)
   end
 
   local n, max = tonumber(U.field(m, "m_iStackCount")), tonumber(U.field(m, "m_iMaxStackCount"))
-  if ent == S.me and ui.sp_debug:Get() then
+  if ent == S.me and debugging() then
     local s = stacks[name] or { 0 }
     s[1], s[2] = math.max(s[1], n or 0), max and max > 1 and max or row[3]
     stacks[name] = s
@@ -206,7 +206,7 @@ local function allies()
   local near = ("%d within 38 m, %d in the Dodge Arc, %d in sight"):format(
     passed[3], passed[4], #out)
   local said = heroes .. near
-  if ui.sp_debug:Get() and said ~= allies_logged then
+  if debugging() and said ~= allies_logged then
     U.log("dispel: allies: %s", said)
   end
 
@@ -245,7 +245,7 @@ local function scan_me(item, it)
   local ok, why, urgent = decide(levels, low)
   local on = table.concat(names, ", ")
   local same = on:gsub(", [%d.]+ s left", "") -- without the times: said once, not every read
-  if not ok and ui.sp_debug:Get() and same ~= held_logged then
+  if not ok and debugging() and same ~= held_logged then
     U.log("dispel: held, not enough yet: %s", on)
   end
 
@@ -256,7 +256,7 @@ local function scan_me(item, it)
 
   -- once a second, whatever is on you: an aura's debuff coming and going makes each read a new list
   local told_lately = told.what == "cd" .. same or abs(S.now - (told.at or -math.huge)) <= 1
-  if ok and ui.sp_debug:Get() and not told_lately then
+  if ok and debugging() and not told_lately then
     U.log("dispel: wanted, but %s isn't ready, %s: %s", it, why, on)
     told.what, told.at = "cd" .. same, S.now
   end
@@ -278,7 +278,7 @@ end
 -- one lower on health; only one whose debuffs call for a dispel
 local function weigh_ally(a, best)
   local levels, names, short = read(a)
-  if ui.sp_debug:Get() then
+  if debugging() then
     log_ally(a, names)
   end
 
@@ -311,7 +311,7 @@ end
 -- for you, so an ally is looked at only with another ready for him. Returns the verdict for ALLY.
 local function scan_allies(mine, it)
   local for_ally = pick(true, mine and it or nil)
-  if ui.sp_debug:Get() and (for_ally ~= nil) ~= ally_item_logged then
+  if debugging() and (for_ally ~= nil) ~= ally_item_logged then
     ally_item_logged = for_ally ~= nil
     U.log("dispel: an item to cast on allies is %s",
       for_ally and "ready: reading their debuffs" or "not ready: allies not read")

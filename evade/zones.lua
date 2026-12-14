@@ -3,7 +3,7 @@
 -- each area's danger level, and when it hits you.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -280,7 +280,7 @@ local function sort_zone(zn, o)
     table.insert(list, zn)
   end
 
-  if free and ui.sp_debug:Get() and abs(S.now - free_logged_at) > 1 then
+  if free and debugging() and abs(S.now - free_logged_at) > 1 then
     free_logged_at = S.now
     U.log("dodge: you walked into a %s yourself (Block Entering off for it): not dodged", zn.kind)
   end

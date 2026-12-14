@@ -12,7 +12,7 @@
 --   Momentum: units gained along `lean`, the way you were going
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -162,7 +162,7 @@ local function aim_aggressive(o, me)
   end
 
   local best
-  for _, u in ipairs(U.units(ui.sp_debug:Get())) do
+  for _, u in ipairs(U.units(debugging())) do
     local q = u.kind == "hero" and not u.mine and u.h ~= me and U.try(u.e, "get_origin")
     local d = q and (q.x - o.x) ^ 2 + (q.y - o.y) ^ 2
     if d and (not best or d < best) then
@@ -256,7 +256,7 @@ local function pick_hazards(o)
   local sx, sy, base = 0, 0, nil -- the enemy heroes in sight, summed, and your Patron
   local posts = {} -- your guardians and walkers
   local outnumbered = -1 -- enemy heroes within FIGHT, less your side's there: you and each ally hero
-  for _, u in ipairs(U.units(ui.sp_debug:Get())) do
+  for _, u in ipairs(U.units(debugging())) do
     local item = TURRET_ITEM[u.kind]
     local q = u.h ~= me and (u.kind == "hero" or item) and U.try(u.e, "get_origin")
     if q and u.kind == "hero" and (q.x - o.x) ^ 2 + (q.y - o.y) ^ 2 < FIGHT * FIGHT then

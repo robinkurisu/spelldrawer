@@ -3,7 +3,7 @@
 -- and pressed here too, aimed silently).
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -281,7 +281,7 @@ local function spell_unready(sp, ab)
     return nil
   end
 
-  if not ui.sp_debug:Get() then
+  if not debugging() then
     return sp.name .. " not ready"
   end
 
@@ -704,7 +704,7 @@ local function cast(cmd, p)
   -- one that waited and can no longer be clear by the hit isn't pressed: it would be spent for
   -- nothing. The next plan finds it too late and tries the rest
   if sp.lead and not p.cast_at and left < sp.cast then
-    if ui.sp_debug:Get() and not p.late_told then
+    if debugging() and not p.late_told then
       p.late_told = true
       U.log("dodge: %s not pressed, %s before the hit is under its %s", sp.name, secs(left),
         secs(sp.cast))
@@ -716,7 +716,7 @@ local function cast(cmd, p)
   -- your own cast still holds it (a charge being let go, or its slash after): a press now is lost,
   -- so it waits and goes the command it comes free
   if not p.cast_at and busy(ab) then
-    if ui.sp_debug:Get() and not p.busy_told then
+    if debugging() and not p.busy_told then
       p.busy_told = true
       U.log("dodge: %s held back by your cast, %s before the hit: pressed once free", sp.name,
         secs(left or 0))
@@ -732,7 +732,7 @@ local function cast(cmd, p)
 
     p.cast_at, S.evade_cmd = S.now, cmd
     HERO_LIB.cast_ability(cmd, S.me, ab, sp.self) -- `self`: the alternate cast, on yourself
-    if ui.sp_debug:Get() then
+    if debugging() then
       U.log("dodge: %s pressed, %s before the hit%s", sp.name, secs(p.t - (S.now - p.at)),
         sp.room and (" (%.1f m overhead, needs %.1f)"):format(sp.room, sp.need) or "")
     end
@@ -752,7 +752,7 @@ local function cast(cmd, p)
   end
 
   -- Debug Mode, once a plan: a press the aim has held up
-  if ui.sp_debug:Get() and not p.cast_at and not p.slow and S.now - p.at > 0.05 then
+  if debugging() and not p.cast_at and not p.slow and S.now - p.at > 0.05 then
     p.slow = true
     U.log("dodge: %s not pressed %.2f s after its plan: its aim isn't on the spot yet", sp.name,
       S.now - p.at)
@@ -771,7 +771,7 @@ local function cast(cmd, p)
 
       p.cast_at = S.now -- before the press: one that fails isn't pressed again every command
       HERO_LIB.cast_ability(cmd, S.me, ab)
-      if ui.sp_debug:Get() then
+      if debugging() then
         U.log("dodge: %s pressed, aimed silently", sp.name)
       end
     end })

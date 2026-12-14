@@ -4,7 +4,7 @@
 -- kept, so you slide along the edge; any other way is yours.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local S = U.state
 local abs = math.abs
@@ -71,7 +71,7 @@ local function guard(cmd)
   cmd:release(down & ~keep)
   cmd.forwardmove, cmd.leftmove = axes(keep)
 
-  if ui.sp_debug:Get() and abs(S.now - guard_logged_at) > 0.5 then
+  if debugging() and abs(S.now - guard_logged_at) > 0.5 then
     guard_logged_at = S.now
     U.log("dodge guard: let go of %s (it walks you into an area)%s", key_names(down & ~keep),
       keep ~= 0 and (", kept " .. key_names(keep)) or "")

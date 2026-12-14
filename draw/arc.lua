@@ -2,7 +2,7 @@
 -- landing marker where it comes down, timed by its fuse or its flight.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -87,7 +87,7 @@ local function arc_cut(rec, owner, spell, k)
   end
 
   if ui.sp_collide and ui.sp_collide:Get() then
-    for _, u in ipairs(U.blockers(owner, spell.blocked_by, ui.sp_debug:Get())) do
+    for _, u in ipairs(U.blockers(owner, spell.blocked_by, debugging())) do
       feet[#feet + 1] = try(u.e, "get_origin")
     end
   end
