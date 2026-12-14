@@ -137,16 +137,22 @@ end
 -- that came onto you (a lane its caster turned, a ball's ring rolling up) is still left.
 local function walked_into(zn, o)
   local c = cleared_as(zn)
+  local in_now = inside(zn, o.x, o.y, o.z)
+  local prev = c and c.zn
+  -- where you stood last frame against last frame's area, and your spot now against last frame's
+  local was_in = prev and was and inside(prev, was.x, was.y, was.z)
+  local was_here = prev and inside(prev, o.x, o.y, o.z)
+
   -- it follows one that moves (a cone's caster) or grows
   if c then
-    c.seen, c.x, c.y, c.r = S.now, zn.x, zn.y, zn.r
+    c.seen, c.x, c.y, c.r, c.zn = S.now, zn.x, zn.y, zn.r, zn
   end
 
-  if not inside(zn, o.x, o.y, o.z) then
+  if not in_now then
     if c then
       c.own = nil
     else
-      table.insert(cleared, { kind = zn.kind, x = zn.x, y = zn.y, r = zn.r, seen = S.now })
+      table.insert(cleared, { kind = zn.kind, x = zn.x, y = zn.y, r = zn.r, seen = S.now, zn = zn })
     end
 
     return false
@@ -156,8 +162,11 @@ local function walked_into(zn, o)
     return false
   end
 
-  -- one that came onto you takes in where you stood last frame too: not walked into, and dodged
-  c.own = c.own or not (was and inside(zn, was.x, was.y, was.z))
+  -- one that came onto you is not walked into: only one already at your spot when you stepped in
+  if not was_in then
+    c.own = c.own or was_here
+  end
+
   return c.own
 end
 

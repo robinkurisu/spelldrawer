@@ -335,11 +335,15 @@ local function block_spot(sp, o, t)
   }
 end
 
--- Why a flight would come too late (an area you stand in hits before it starts), or there is
--- nothing left to fly from (an area that has gone off, drawn a moment longer); nil when it is in
--- time.
-local function flight_late(sp, o, targeted)
+-- Why a flight would come too late (an area you stand in, or a spell cast at you, hits before it
+-- starts), or there is nothing left to fly from (an area that has gone off, drawn a moment
+-- longer); nil when it is in time.
+local function flight_late(sp, o, targeted, hit)
   local lead = sp.cast + frame.wind
+  if targeted and hit and hit < lead then
+    return ("%s flies in %.2f s at the soonest"):format(sp.name, lead)
+  end
+
   local due = targeted
   for _, zn in ipairs(frame.zones) do
     local t = inside(zn, o.x, o.y, o.z) and time_left(zn, o)
@@ -630,7 +634,7 @@ local function spell_out(sp, ab, o, t, goal, targeted)
     return nil, sp.name .. " loses no spell cast at you"
   end
 
-  why = flight_late(sp, o, targeted)
+  why = flight_late(sp, o, targeted, t)
   if why then
     return nil, why
   end

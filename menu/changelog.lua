@@ -7,6 +7,8 @@ local CHANGELOG = {
   { "1.6.6", {
     "More frame time saved, all over: the per-frame modifier check on enemy heroes no longer re-reads and re-matches every modifier name each frame, and dodging, drawing and your own casts do less work per frame.",
     "The dodge's searches build no garbage per cell, and menu settings are read without a fresh closure each time.",
+    "Escape spells are no longer wasted on hits that would land before the cast finishes.",
+    "Areas that move or turn onto you are dodged again when Block Entering is off for their shape.",
   } },
   { "1.6.5", {
     "Dodging costs less frame time.",
