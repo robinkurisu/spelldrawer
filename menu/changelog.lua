@@ -4,6 +4,10 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.6.6", {
+    "More frame time saved, all over: the per-frame modifier check on enemy heroes no longer re-reads and re-matches every modifier name each frame, and dodging, drawing and your own casts do less work per frame.",
+    "The dodge's searches build no garbage per cell, and menu settings are read without a fresh closure each time.",
+  } },
   { "1.6.5", {
     "Dodging costs less frame time.",
     "Aggressive Dodge now dodges toward the enemy hero at your crosshair, as close as it can get.",

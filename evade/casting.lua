@@ -36,6 +36,11 @@ local CHANNEL_MODS = {
   -- shortcut: that this check knows Hyper Beam isn't measured; cast_state_log's line tells
   abilities = { "citadel_ability_bebop_laser_beam" }, -- Bebop, Hyper Beam
 }
+
+local CHANNEL_SET = {} -- name -> true: one hash look-up per modifier, not a pass over the list
+for _, c in ipairs(CHANNEL_MODS) do
+  CHANNEL_SET[c] = true
+end
 -- seconds from the first press of a wind-up's key to its let go
 -- shortcut: 0.13 s is Power Slash let go with a Fire click, taken for every spell and for its key
 local RELEASE = 0.13
@@ -69,10 +74,8 @@ local function channeling(fresh)
   local mods = not fresh and frame.mods or S.me and U.try(S.me, "get_modifiers")
   for _, m in ipairs(type(mods) == "table" and mods or {}) do
     local n = U.try(m, "get_name") or ""
-    for _, c in ipairs(CHANNEL_MODS) do
-      if n == c then
-        return c -- the whole name: one under it (a slow on those it hits) isn't yours
-      end
+    if CHANNEL_SET[n] then
+      return n -- the whole name: one under it (a slow on those it hits) isn't yours
     end
   end
 

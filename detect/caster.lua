@@ -95,13 +95,21 @@ local function has_any(names, keys)
   return false
 end
 
--- whether `str` contains any of `keys`, ignoring case; nil if not
+-- whether `str` contains any of `keys`, ignoring case; nil if not. No table built per call: it
+-- runs per matched particle every scan
 local function match_text(str, keys)
   if not str or str == "" then
     return nil
   end
 
-  return has_any({ str:lower() }, keys) or nil
+  local low = str:lower()
+  for i = 1, #keys do
+    if low:find(keys[i], 1, true) then
+      return true
+    end
+  end
+
+  return nil
 end
 
 -- the first of `list` in `active` (any, without it)

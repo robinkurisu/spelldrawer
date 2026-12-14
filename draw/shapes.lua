@@ -147,13 +147,15 @@ local function world_pin(o, color)
   world_ring(o, 10 + 3 * sin(S.rt * 4), rgba(color, 150), 1.5, 20)
 end
 
+local SHADOW = Color(0, 0, 0, 220) -- the label shadow, one for every label
+
 -- a label at screen point `pos`, with a drop shadow
 local function text(pos, str, color)
   if not font or not str then
     return
   end
 
-  Render.Text(font, 11, str, Vec2(pos.x + 1, pos.y + 1), Color(0, 0, 0, 220))
+  Render.Text(font, 11, str, Vec2(pos.x + 1, pos.y + 1), SHADOW)
   Render.Text(font, 11, str, pos, color)
 end
 

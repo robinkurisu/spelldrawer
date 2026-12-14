@@ -9,32 +9,34 @@ local try = U.try
 local valid = U.valid
 local handle = U.handle
 
-local has_text = require("detect.caster").has_text
 local in_cast = require("detect.caster").in_cast
 local pawn_id = require("detect.caster").pawn_id
 local modifier_group = require("detect.groups").modifier_group
 
 local mod_on = {} -- hero handle -> spell id -> whether its modifier was on at the last read
+local prev_on = {} -- the same, as read the last time: to tell a modifier just come on
+
+-- modifier names repeat every read: lower each spelling once, not once per read per hero
+local lower_cache = {}
+
+local function lower_of(name)
+  if not name or name == "" then
+    return nil
+  end
+
+  local low = lower_cache[name]
+  if not low then
+    low = name:lower()
+    lower_cache[name] = low
+  end
+
+  return low
+end
 
 -- whether `s`'s modifier was on hero `h` at the last read
 local function is_on(h, s)
   local on = mod_on[h or 0]
   return on and on[s.id]
-end
-
--- the names of the modifiers on `e`, lowercased
-local function modifier_names(e)
-  local names = {}
-  local mods = valid(e) and try(e, "get_modifiers")
-  if type(mods) ~= "table" then
-    return names
-  end
-
-  for _, m in ipairs(mods) do
-    table.insert(names, (try(m, "get_name") or ""):lower())
-  end
-
-  return names
 end
 
 -- whether spell `s` can be on a hero of id `id` (0: unread): another hero's spell isn't looked up
@@ -43,22 +45,67 @@ local function wearable(s, id)
   return s.carried or not (id > 0 and s.hero_id and id ~= s.hero_id)
 end
 
--- records which modifier spells are on hero `e`; whether one just came on
-local function read_modifiers(e)
-  local names = modifier_names(e)
-  local h = handle(e) or 0
-  mod_on[h] = mod_on[h] or {}
-  local on_e = mod_on[h]
-  local id = pawn_id(e)
+-- lowered modifier name -> the mod spells whose `modifier_low` it holds. Names are few and
+-- fixed, so each is matched against the spell list once, and every read after is a hash look-up
+-- (was: every spell's key searched in every name, spells x names, every read)
+local hit_cache, hit_for = {}, nil
 
-  local started = false
-  for _, s in ipairs(S.mod_spells or {}) do
-    local on = s.modifier_low and wearable(s, id) and has_text(names, s.modifier_low) or false
-    if on and not on_e[s.id] then
-      started = true
+local function name_hits(low)
+  local hit = hit_for and hit_cache[low]
+  if hit == nil and hit_for then
+    hit = {}
+    for _, s in ipairs(hit_for) do
+      if s.modifier_low and low:find(s.modifier_low, 1, true) then
+        hit[#hit + 1] = s
+      end
     end
 
-    on_e[s.id] = on
+    hit_cache[low] = hit
+  end
+
+  return hit
+end
+
+-- records which modifier spells are on hero `e`; whether one just came on
+local function read_modifiers(e)
+  local h = handle(e) or 0
+  local on_e = mod_on[h]
+  if not on_e then
+    on_e = {}
+    mod_on[h] = on_e
+  end
+
+  local id = pawn_id(e)
+
+  -- what was on at the last read, then cleared, so a spell seen no more reads off
+  local prev = prev_on[h]
+  if not prev then
+    prev = {}
+    prev_on[h] = prev
+  end
+
+  for _, s in ipairs(S.mod_spells or {}) do
+    prev[s.id] = on_e[s.id] == true
+    on_e[s.id] = false
+  end
+
+  local started = false
+  local mods = valid(e) and try(e, "get_modifiers")
+  if type(mods) == "table" then
+    for _, m in ipairs(mods) do
+      local low = lower_of(try(m, "get_name"))
+      if low then
+        for _, s in ipairs(name_hits(low) or {}) do
+          if wearable(s, id) then
+            if not prev[s.id] then
+              started = true
+            end
+
+            on_e[s.id] = true
+          end
+        end
+      end
+    end
   end
 
   return started
@@ -88,6 +135,7 @@ local function modifier_spells(spells)
     end
   end
 
+  hit_cache, hit_for = {}, list
   return list
 end
 

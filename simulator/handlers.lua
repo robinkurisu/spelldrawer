@@ -40,7 +40,12 @@ end
 
 -- whether switch `k` of the menu is on; off when it doesn't read
 local function switched(k)
-  local ok, v = pcall(function() return ui[k]:Get() end)
+  local ctl = ui[k]
+  if not ctl then
+    return false
+  end
+
+  local ok, v = pcall(ctl.Get, ctl)
   return ok and v == true
 end
 

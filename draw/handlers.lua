@@ -146,9 +146,18 @@ end
 -- shortcut: an area's radius isn't counted, so one centred just past Max Distance that reaches you
 -- is dropped; add the spell's radius if low settings miss big areas
 local function too_far(rec, o, me, md)
-  local d = math.huge
-  for _, p in pairs({ o, rec.land, rec.warning, rec.aim_spot }) do
-    d = math.min(d, seg_dist(me, p, p))
+  local d = seg_dist(me, o, o)
+  -- the three may be nil, as the old table walk skipped nils
+  if rec.land then
+    d = math.min(d, seg_dist(me, rec.land, rec.land))
+  end
+
+  if rec.warning then
+    d = math.min(d, seg_dist(me, rec.warning, rec.warning))
+  end
+
+  if rec.aim_spot then
+    d = math.min(d, seg_dist(me, rec.aim_spot, rec.aim_spot))
   end
 
   local path = rec.path or {}

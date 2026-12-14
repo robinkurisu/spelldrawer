@@ -129,7 +129,12 @@ end
 
 -- whether Aggressive Dodge's key is held
 local function aggressive()
-  local ok, down = pcall(function() return ui.sp_aggro:IsDown() end)
+  local ctl = ui.sp_aggro
+  if not ctl then
+    return false
+  end
+
+  local ok, down = pcall(ctl.IsDown, ctl)
   return ok and down == true
 end
 

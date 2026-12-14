@@ -81,13 +81,27 @@ local function reach_over(zn, o)
 end
 
 -- whether (x, y) with feet at h is inside any of `list` (by default this frame's areas to leave and
--- those set aside, so no walk or dash ends in one)
+-- those set aside, so no walk or dash ends in one). No table built per call: the search asks it per cell
 local function danger(x, y, h, list)
-  for _, l in ipairs(list and { list } or { frame.zones, frame.aside }) do
-    for _, zn in ipairs(l) do
+  if list then
+    for _, zn in ipairs(list) do
       if inside(zn, x, y, h) then
         return true
       end
+    end
+
+    return false
+  end
+
+  for _, zn in ipairs(frame.zones) do
+    if inside(zn, x, y, h) then
+      return true
+    end
+  end
+
+  for _, zn in ipairs(frame.aside) do
+    if inside(zn, x, y, h) then
+      return true
     end
   end
 
@@ -226,7 +240,12 @@ end
 
 -- this frame's drawn areas, less those under DANGEROUS while Dodge Only Dangerous's key is held
 local function frame_areas()
-  local ok, only = pcall(function() return ui.sp_danger_only:IsDown() end)
+  local ctl = ui.sp_danger_only
+  if not ctl then
+    return S.zones
+  end
+
+  local ok, only = pcall(ctl.IsDown, ctl)
   if not (ok and only == true) then
     return S.zones
   end

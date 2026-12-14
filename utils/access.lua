@@ -61,13 +61,24 @@ function U.handle(e)
   return e and U.try(e, "get_handle")
 end
 
+-- modifier names repeat: lower each spelling once, not once per ask
+local low_cache = {}
+
 -- whether `e` wears a modifier whose name, lower-cased, contains `key`
 function U.has_modifier(e, key)
   local mods = e and U.try(e, "get_modifiers")
   for _, m in ipairs(type(mods) == "table" and mods or {}) do
     local n = U.try(m, "get_name")
-    if n and n:lower():find(key, 1, true) then
-      return true
+    if n then
+      local low = low_cache[n]
+      if not low then
+        low = n:lower()
+        low_cache[n] = low
+      end
+
+      if low:find(key, 1, true) then
+        return true
+      end
     end
   end
 

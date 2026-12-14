@@ -38,15 +38,25 @@ local frame = { -- what this frame found:
 }
 
 -- whether `item` is ticked in the multi-select `menu` (its ui key); an unreadable setting counts as
--- on
+-- on. pcall'd without a closure: these are read dozens of times a frame
 local function ticked(menu, item)
-  local ok, on = pcall(function() return ui[menu]:Get(item) end)
+  local ctl = ui[menu]
+  if not ctl then
+    return true
+  end
+
+  local ok, on = pcall(ctl.Get, ctl, item)
   return not ok or on ~= false
 end
 
 -- a Tuning slider's value, or `default` when it doesn't read
 local function tuned(k, default)
-  local ok, v = pcall(function() return ui[k]:Get() end)
+  local ctl = ui[k]
+  if not ctl then
+    return default
+  end
+
+  local ok, v = pcall(ctl.Get, ctl)
   return ok and tonumber(v) or default
 end
 
@@ -57,14 +67,24 @@ local USE_ON = { [2] = 4, [3] = 5 }
 -- escape `sp` (or Counterspell) set to Off in its Use On dropdown: never used. One that doesn't
 -- read counts as on
 local function use_off(sp)
-  local ok, i = pcall(function() return sp.use_ui:Get() end)
+  local ctl = sp.use_ui
+  if not ctl then
+    return false
+  end
+
+  local ok, i = pcall(ctl.Get, ctl)
   return ok and tonumber(i) == 0
 end
 
 -- The danger level escape `sp` (or Counterspell) is kept for: its Use On dropdown, else the
 -- `danger` it comes with (utils/items.lua); nil when it goes on anything
 local function use_floor(sp)
-  local ok, i = pcall(function() return sp.use_ui:Get() end)
+  local ctl = sp.use_ui
+  if not ctl then
+    return sp.danger
+  end
+
+  local ok, i = pcall(ctl.Get, ctl)
   if ok and tonumber(i) then
     return USE_ON[tonumber(i)]
   end
