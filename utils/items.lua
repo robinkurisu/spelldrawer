@@ -100,6 +100,15 @@ U.EVADE_SPELLS = {
   { key = "ability_nano_dash", name = "Leaping Slash", dash = true, danger = 4, range = 9, cast = 0.1, dur = 0.15,
     hero = "Calico", hero_image = "panorama/images/heroes/nano_sm_psd.vtex_c",
     image = "panorama/images/hud/abilities/nano/nano_dash_psd.vtex_c" },
+  -- Calico's Return to Shadows (ability_nano_shadow_pulse): an instant cast (AbilityCastDelay 0)
+  -- that turns her to shadows for AbilityChannelTime 3 s, invulnerable and untargetable where she
+  -- stands (abilities.vdata's channel state mask), then bursts. Blocks there, timed to the hit.
+  -- `danger` 5: kept for Extreme spells.
+  -- shortcut: `cast` 0.05 s is a command or so, not measured; a stun ends the channel early and
+  -- items that scale its duration lengthen it, neither tracked
+  { key = "ability_nano_shadow_pulse", name = "Return to Shadows", block = true, danger = 5, cast = 0.05, dur = 3,
+    hero = "Calico", hero_image = "panorama/images/heroes/nano_sm_psd.vtex_c",
+    image = "panorama/images/hud/abilities/nano/nano_shadow_pulse_psd.vtex_c" },
   { key = "mirage_tornado", name = "Dust Devil", dash = true, danger = 4, range = 20, cast = 0.1, dur = 0.85,
     hero = "Mirage", hero_image = "panorama/images/heroes/mirage_sm_psd.vtex_c",
     image = "panorama/images/hud/abilities/mirage/mirage_tornado_psd.vtex_c" },

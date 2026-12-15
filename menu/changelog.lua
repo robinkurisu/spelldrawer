@@ -9,6 +9,7 @@ local CHANGELOG = {
     "The dodge's searches build no garbage per cell, and menu settings are read without a fresh closure each time.",
     "Escape spells are no longer wasted on hits that would land before the cast finishes.",
     "Areas that move or turn onto you are dodged again when Block Entering is off for their shape.",
+    "New escape: Calico's Return to Shadows makes you untargetable for 3 s against extreme spells.",
   } },
   { "1.6.5", {
     "Dodging costs less frame time.",
