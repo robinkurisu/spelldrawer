@@ -10,6 +10,7 @@ local CHANGELOG = {
     "Escape spells are no longer wasted on hits that would land before the cast finishes.",
     "Areas that move or turn onto you are dodged again when Block Entering is off for their shape.",
     "New escape: Calico's Return to Shadows makes you untargetable for 3 s against extreme spells.",
+    "Low-health dodging now kicks in at 50% health or less, up from 40%, matching Dispel Magic.",
   } },
   { "1.6.5", {
     "Dodging costs less frame time.",

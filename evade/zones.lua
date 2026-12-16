@@ -19,7 +19,7 @@ local ticked = require("evade.common").ticked
 local HEIGHT = 150 -- an area further than this above or below your feet is on another floor
 local DANGEROUS = 4 -- the danger level (spells.lua) from which a spell counts as dangerous
 local DEADLY = 5 -- the top danger level: Use On's Extreme
-local LOW_HEALTH = 0.4 -- at or under this share of your health, levels 3 and 4 count one higher
+local LOW_HEALTH = 0.5 -- at or under this share of your health, levels 3 and 4 count one higher
 local SAME_SPOT = CFG.UNITS_PER_M -- an area's start within this of a cleared one's last frame is that one
 local CLEARED_KEEP = 0.5 -- seconds a cleared spot outlives its area: a frame it isn't drawn
 local GUARD_ITEM = { lane = "Lines", circle = "Circles", cone = "Cones" } -- Block Entering's item per shape
