@@ -433,7 +433,6 @@ return {
   THROW_SPELLS = THROW_SPELLS,
   CAST_SOUNDS = CAST_SOUNDS,
   active_spells = active_spells,
-  has_text = has_text,
   match_text = match_text,
   match_particle = match_particle,
   match_class = match_class,

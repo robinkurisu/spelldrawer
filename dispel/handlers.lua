@@ -10,13 +10,8 @@
 --   scan.lua      reads the debuffs on you and your allies, and who needs a dispel
 --   press.lua     presses the item, aimed at an ally when it is his
 
-local rules = require("dispel.rules")
 local press = require("dispel.press")
 
 return {
   steer = press.steer,
-  find = rules.find,
-  maxed = rules.maxed,
-  decide = rules.decide,
-  score = rules.score,
 }

@@ -137,6 +137,5 @@ local function draw_changelog()
 end
 
 return {
-  wrap = wrap,
   draw_changelog = draw_changelog,
 }
