@@ -23,6 +23,13 @@ return function(t)
       "release workflow must not depend on untracked tools/")
   end)
 
+  t.test("simulator card keeps the internal seed, ability sizes and scenarios out of the menu", function()
+    local src = t.read_file(t.root .. "/menu/controls.lua")
+    for _, key in ipairs({ "sp_sim_seed", "sp_sim_real", "sp_sim_scenarios" }) do
+      t.ok(not src:find(key, 1, true), key .. " must stay an internal default, not a menu setting")
+    end
+  end)
+
   t.test("update module validates the Umbrella Lua 5.4 header", function()
     local src = t.read_file(t.root .. "/utils/update.lua")
     t.contains(src, "0x66")

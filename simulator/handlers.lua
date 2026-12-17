@@ -310,6 +310,7 @@ local function update()
 
   if not running then
     running = true
+    fired_at = -math.huge -- a new run fires its first wave at once, not on the old run's timer
     run_number = run_number + 1
     current_seed = record.seed(num("sp_sim_seed"), S.now, os and os.time and os.time() or 0)
     math.randomseed(current_seed)

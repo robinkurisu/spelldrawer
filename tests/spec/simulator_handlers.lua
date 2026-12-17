@@ -1,12 +1,13 @@
--- simulator/handlers integration: seeded runs, complete settings logging, JSON settings and
--- per-spell machine records, without a game client.
+-- simulator/handlers integration: logged seeds, complete settings logging, JSON settings and
+-- per-spell machine records, without a game client or extra menu settings.
 
 return function(t)
   local U = require("utils.all")
   local ui = require("menu.controls").ui
+  local CFG = U.CFG
   local handlers = require("simulator.handlers")
   local S = U.state
-  local M = U.CFG.UNITS_PER_M
+  local M = CFG.UNITS_PER_M
 
   local point = { x = 0, y = 0, z = 0 }
   local me = {
@@ -27,16 +28,13 @@ return function(t)
     logs[#logs + 1] = U.fmt(f, ...)
   end
 
-  local function reset_ui(on, seed, overrides)
+  local function reset_ui(on, overrides)
     for k in pairs(ui) do ui[k] = nil end
     ui.sp_sim = ctl(on)
-    ui.sp_sim_seed = ctl(seed or 0)
     ui.sp_sim_rate = ctl(100.0) -- one wave per run
     ui.sp_sim_burst = ctl(2)
     ui.sp_sim_warn = ctl(0.5)
     ui.sp_sim_board = ctl(false)
-    ui.sp_sim_real = ctl(true)
-    ui.sp_sim_scenarios = ctl(true)
     ui.sp_react_auto = ctl(false)
     ui.sp_guard = { Get = function(self, item) return item == "Lines" or item == "Cones" end }
     ui.sp_turrets = { Get = function(self, item) return true end }
@@ -55,8 +53,19 @@ return function(t)
     return out
   end
 
-  local function run_once(seed, base, overrides)
-    reset_ui(true, seed, overrides)
+  local function with_clock(wall, fn)
+    local saved = os.time
+    os.time = function() return wall end
+    local ok, a, b = pcall(fn)
+    os.time = saved
+    if not ok then
+      error(a, 2)
+    end
+    return a, b
+  end
+
+  local function run_once(base, overrides)
+    reset_ui(true, overrides)
     S.now, S.rt, S.prev_now = base, base, base
     S.me, S.dodge, S.parry, S.zones, S.list = me, nil, nil, {}, {}
     logs = {}
@@ -87,11 +96,16 @@ return function(t)
     return out
   end
 
-  t.test("a seeded run logs its seed, every setting and a settings JSON line", function()
-    local lines = run_once(321, 1000)
+  local function logged_seed(lines)
     local first = pick_log(lines, "sim run: ")[1]
-    t.ok(first, "run header should be logged")
-    t.contains(first, "Seed 321")
+    return first and tonumber(first:match("Seed (%d+)$"))
+  end
+
+  t.test("a run logs its internally picked seed, every setting and a settings JSON line", function()
+    local lines = with_clock(123456, function() return run_once(1000) end)
+    local seed = logged_seed(lines)
+    t.ok(seed and seed >= 1 and seed <= 999999, "the logged seed must fit the internal range")
+    local first = pick_log(lines, "sim run: ")[1]
     t.contains(first, "Interval 100.0 s")
     t.contains(first, "a wave", "Spells per Wave should be logged")
     t.ok(#pick_log(lines, "sim run, dodge: ") == 1, "dodge settings line missing")
@@ -116,7 +130,7 @@ return function(t)
 
     local settings = pick_log(lines, "sim settings: ")[1]
     t.ok(settings, "machine-readable settings line missing")
-    t.contains(settings, '"seed":321')
+    t.contains(settings, '"seed":' .. tostring(seed))
     t.contains(settings, '"walking":1')
     t.contains(settings, '"dashing":1')
     t.contains(settings, '"max_distance":60')
@@ -131,12 +145,13 @@ return function(t)
   end)
 
   t.test("judged spells emit stable machine-readable records", function()
-    local lines = run_once(321, 2000)
+    local lines = with_clock(223456, function() return run_once(2000) end)
+    local seed = logged_seed(lines)
     local records = pick_log(lines, "sim record: ")
     t.ok(#records >= 2, "expected a record for each spawned spell")
     for _, rec in ipairs(records) do
       t.contains(rec, '"v":1')
-      t.contains(rec, '"seed":321')
+      t.contains(rec, '"seed":' .. tostring(seed))
       t.contains(rec, '"spell":')
       t.contains(rec, '"result":')
       t.contains(rec, '"kind":')
@@ -150,43 +165,46 @@ return function(t)
     end
   end)
 
-  t.test("same seed reproduces the same judgeable record sequence", function()
-    local a = strip_run(pick_log(run_once(321, 3000), "sim record: "))
-    local b = strip_run(pick_log(run_once(321, 4000), "sim record: "))
+  t.test("the same clock and tick reproduce the same record sequence", function()
+    local function records(base, wall)
+      return with_clock(wall, function()
+        return strip_run(pick_log(run_once(base), "sim record: "))
+      end)
+    end
+    local a = records(3000, 323456)
+    local b = records(3000, 323456)
     t.ok(#a >= 2 and #b >= 2)
     t.eq(a, b, "same seed and settings must produce identical records")
-    local c = strip_run(pick_log(run_once(654, 5000), "sim record: "))
+    local c = records(3100, 323456)
     t.ok(table.concat(a) ~= table.concat(c), "a different seed should change the run")
   end)
 
-  t.test("seed 0 picks and logs a seed that fits the slider", function()
-    local lines = run_once(0, 6000)
-    local first = pick_log(lines, "sim run: ")[1]
-    local seed = first and tonumber(first:match("Seed (%d+)$"))
-    t.ok(seed and seed >= 1 and seed <= 999999, "seed 0 must resolve to a slider-sized seed")
+  t.test("seed defaults internally to a fresh clock seed, with no menu slider", function()
+    t.eq(CFG.DEFAULTS.sp_sim_seed, 0, "internal seed default must stay 0")
+    local lines = run_once(6000)
+    t.eq(ui.sp_sim_seed, nil, "there is no Seed control")
+    local seed = logged_seed(lines)
+    t.ok(seed and seed >= 1 and seed <= 999999, "seed 0 must resolve to a valid seed")
     local settings = pick_log(lines, "sim settings: ")[1]
     t.contains(settings, '"seed":' .. tostring(seed))
-    local rec = pick_log(lines, "sim record: ")[1]
-    t.contains(rec, '"seed":' .. tostring(seed))
   end)
 
-  t.test("turning Ability Sizes and Scenarios off is recorded", function()
-    local lines = run_once(123, 7000, {
-      sp_sim_real = ctl(false), sp_sim_scenarios = ctl(false),
-    })
+  t.test("ability sizes and scenarios stay on internally without menu controls", function()
+    t.eq(CFG.DEFAULTS.sp_sim_real, true, "ability sizes must default on internally")
+    t.eq(CFG.DEFAULTS.sp_sim_scenarios, true, "scenarios must default on internally")
+    local lines = run_once(7000)
+    t.eq(ui.sp_sim_real, nil, "there is no Ability Sizes control")
+    t.eq(ui.sp_sim_scenarios, nil, "there is no Scenarios control")
     local input = pick_log(lines, "sim run, input: ")[1]
-    t.contains(input, "Ability Sizes off")
-    t.contains(input, "Scenarios off")
+    t.contains(input, "Ability Sizes on")
+    t.contains(input, "Scenarios on")
     local settings = pick_log(lines, "sim settings: ")[1]
-    t.contains(settings, '"ability_sizes":false')
-    t.contains(settings, '"scenarios":false')
-    for _, rec in ipairs(pick_log(lines, "sim record: ")) do
-      t.contains(rec, '"scenario":"normal"')
-    end
+    t.contains(settings, '"ability_sizes":true')
+    t.contains(settings, '"scenarios":true')
   end)
 
   t.test("human-readable per-spell log line is preserved", function()
-    local lines = run_once(321, 8000)
+    local lines = run_once(8000)
     local spell = pick_log(lines, "sim: ")[1]
     t.ok(spell, "human sim line missing")
     t.contains(spell, "warning; in it as it showed:")
