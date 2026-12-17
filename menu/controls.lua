@@ -476,8 +476,8 @@ end
 -- (simulator/handlers.lua)
 local function sim_card(tab)
   -- Left by name: with no side given the menu picks one itself, and it sat in Visuals' column
-  local grp = tab:Create("Spell Simulator", Enum.GroupSide.Left)
-  ui.sp_sim = grp:Switch("Enable", false, "\u{f011}") -- power
+  local grp = tab:Create("Test Spells", Enum.GroupSide.Left)
+  ui.sp_sim = grp:Switch("Spell Simulator", false, "\u{f140}") -- bullseye target
   ui.sp_sim:ToolTip("Fire fake copies of real spells at you, a random spell from a random side.\n"
     .. "Each is logged to the console as hit or dodged, with a summary of the run\n"
     .. "when this is turned off.\n"
