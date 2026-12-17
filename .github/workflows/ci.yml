@@ -26,4 +26,4 @@ jobs:
           done < <(git ls-files -co --exclude-standard '*.lua' | grep -v '^release/')
           exit $status
       - name: lua tests
-        run: lua tests/run.lua
+        run: lua test/run.lua

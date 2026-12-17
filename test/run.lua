@@ -1,14 +1,14 @@
--- Headless test suite: run with `lua tests/run.lua` from the repository root (stock Lua 5.4,
--- no game client). Each spec gets a table of assertions and returns nothing; failures are caught
--- per test so one broken check does not hide the others.
+-- Headless test suite: run with `lua test/run.lua` from the repository root (stock Lua 5.4,
+-- no game client). Each test file gets a table of assertions and returns nothing; failures are
+-- caught per test so one broken check does not hide the others.
 
 local here = arg[0]:match("^(.*)[/\\][^/\\]+$") or "."
-local root = here:match("^(.*)[/\\]tests$")
+local root = here:match("^(.*)[/\\]test$")
 if not root then
-  root = here == "tests" and "." or here
+  root = here == "test" and "." or here
 end
 
--- allow running from inside tests/ as well as `lua tests/run.lua` from the repository root
+-- allow running from inside test/ as well as `lua test/run.lua` from the repository root
 local probe = io.open(root .. "/spelldrawer.lua", "rb")
 if not probe and root ~= ".." then
   root = ".."
@@ -145,7 +145,7 @@ local specs = {
 }
 
 for _, name in ipairs(specs) do
-  local path = root .. "/tests/spec/" .. name .. ".lua"
+  local path = root .. "/test/" .. name .. ".lua"
   local chunk, err = loadfile(path)
   if not chunk then
     error("cannot load " .. path .. ": " .. tostring(err))
