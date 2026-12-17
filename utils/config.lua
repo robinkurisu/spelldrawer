@@ -80,5 +80,8 @@ U.CFG = {
     sp_sim_burst = 3,    -- Spells per Wave
     sp_sim_warn = 0.8,   -- Warning Time: seconds a circle or cone with no time of its own shows before it goes off
     sp_sim_board = true, -- Scoreboard: the run's totals and breakdowns, on screen
+    sp_sim_seed = 0,     -- Seed: 0 picks a new seed each run; any other value (1-999999) repeats a run
+    sp_sim_real = true,  -- Ability Sizes: fake spell sizes and timings read through U.ability_value
+    sp_sim_scenarios = true, -- Scenarios: mix growing waves and lingering areas into the fake spells
   },
 }

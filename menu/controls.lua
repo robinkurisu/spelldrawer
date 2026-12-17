@@ -498,6 +498,22 @@ local function sim_card(tab)
   ui.sp_sim_warn:ToolTip("Seconds a circle or cone shows before it goes off.\n"
     .. "A spell with a time of its own keeps that.")
 
+  ui.sp_sim_seed = grp:Slider("Seed", 0, 999999, CFG.DEFAULTS.sp_sim_seed, "%d")
+  pcall(ui.sp_sim_seed.Icon, ui.sp_sim_seed, "\u{f074}") -- random
+  ui.sp_sim_seed:ToolTip("Fixed seed for the fake spells: the same seed brings up the same spells\n"
+    .. "from the same sides in the same order.\n"
+    .. "0 picks a new seed each run; the seed used is logged at the start of the run.")
+
+  ui.sp_sim_real = grp:Switch("Ability Sizes", CFG.DEFAULTS.sp_sim_real, "\u{f31e}") -- expand arrows
+  ui.sp_sim_real:ToolTip("Read fake spell sizes and timings through the spells' ability values,\n"
+    .. "as real drawn spells are sized.\n"
+    .. "Off: the raw values in the spell list.")
+
+  ui.sp_sim_scenarios = grp:Switch("Scenarios", CFG.DEFAULTS.sp_sim_scenarios, "\u{f5fd}") -- layer group
+  ui.sp_sim_scenarios:ToolTip("Mix growing shockwaves and lingering areas in with the usual circles,\n"
+    .. "lanes and cones, so the planner fields those spells use get exercised.\n"
+    .. "Off: only the base spell shapes.")
+
   ui.sp_sim_board = grp:Switch("Scoreboard", CFG.DEFAULTS.sp_sim_board, "\u{f091}") -- trophy
   ui.sp_sim_board:ToolTip("Show the scores: hits and dodges, the spells that hit most, and the\n"
     .. "dodge rate by Evade's answer, by warning time, and by whether the\n"
@@ -506,7 +522,10 @@ local function sim_card(tab)
     .. "and stays up to be read after it is turned off.\n"
     .. "Each spell's own line is in the console log.")
 
-  local keys = { "sp_sim_rate", "sp_sim_burst", "sp_sim_warn", "sp_sim_board" }
+  local keys = {
+    "sp_sim_rate", "sp_sim_burst", "sp_sim_warn", "sp_sim_seed", "sp_sim_real",
+    "sp_sim_scenarios", "sp_sim_board",
+  }
   reset_button(grp, "Reset Simulator", keys, "simulator", "Reset all simulator settings.")
 end
 

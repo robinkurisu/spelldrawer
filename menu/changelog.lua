@@ -11,6 +11,12 @@ local CHANGELOG = {
     "Areas that move or turn onto you are dodged again when Block Entering is off for their shape.",
     "New escape: Calico's Return to Shadows makes you untargetable for 3 s against extreme spells.",
     "Low-health dodging now kicks in at 50% health or less, up from 40%, matching Dispel Magic.",
+    "Lingering areas already past their hit no longer drop the walk, dash or escape plan while you are still inside them.",
+    "Escape landings are sampled across several distances and tighter angles, and wide areas search farther for a way out.",
+    "Kept walks are rechecked when areas shift or a hit moves earlier; cover traces and repeated menu reads cost less.",
+    "Spell Simulator runs can be made repeatable with a Seed, log every setting that can change a run, and write a machine-readable record line for each spell.",
+    "The simulator's fake spells are sized through ability values and can include growing shockwaves and lingering areas.",
+    "Auto-update now verifies the download, writes it to a temp file, keeps a backup of the old build and rolls back if the swap fails.",
   } },
   { "1.6.5", {
     "Dodging costs less frame time.",

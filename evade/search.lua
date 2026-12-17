@@ -10,9 +10,13 @@ local sqrt = math.sqrt
 
 local CELL = require("evade.common").CELL
 local REACH = require("evade.common").REACH
+local MAX_REACH = require("evade.common").MAX_REACH
 local KNEE = require("evade.common").KNEE
 local HULL = require("evade.common").HULL
+local tuning = require("evade.common").tuning
+local frame = require("evade.common").frame
 local fraction = require("evade.common").fraction
+local inside = require("evade.zones").inside
 local danger = require("evade.zones").danger
 local around = require("evade.hazards").around
 local hazard = require("evade.hazards").hazard
@@ -130,15 +134,38 @@ local function path_to(c)
   return path
 end
 
+-- How many cells each way to search from `o`: the base reach, or as far as you can walk before
+-- `t` (less reaction), and at least out of a circle you stand in (a wide ring).
+local function reach_for(o, t, speed)
+  local reach = REACH
+  if t and speed and t > 0 then
+    reach = math.max(reach, math.ceil(math.max(0, t - tuning.react) * speed / CELL) + 2)
+  end
+
+  if o then
+    for _, zn in ipairs(frame.zones) do
+      if zn.kind == "circle" and inside(zn, o.x, o.y, o.z) then
+        local out = zn.r + tuning.margin
+          - sqrt((o.x - zn.x) ^ 2 + (o.y - zn.y) ^ 2)
+        if out > 0 then
+          reach = math.max(reach, math.ceil(out / CELL) + 2)
+        end
+      end
+    end
+  end
+
+  return math.max(REACH, math.min(MAX_REACH, reach))
+end
+
 -- How far past the nearest way out the search goes on: DETOUR for one clear of hazards; a quarter
 -- of that inside a turret whose range takes in all the search reaches (there is no cell out of it
 -- to look for, only the least deep); AGGRO_DETOUR for Aggressive Dodge.
-local function detour_for(o)
+local function detour_for(o, reach)
   if around.toward then
     return AGGRO_DETOUR
   end
 
-  local corner = REACH * CELL * 1.415
+  local corner = reach * CELL * 1.415
   for _, hz in ipairs(around.hazards) do
     if hz.r > corner and (o.x - hz.x) ^ 2 + (o.y - hz.y) ^ 2 < (hz.r - corner) ^ 2 then
       return DETOUR / 4
@@ -177,7 +204,7 @@ end
 -- the cell at grid (i, j), traced once when first reached from height `from_z`: its floor (none:
 -- blocked), whether it is in an area, and how deep in the hazards
 local function cell_at(s, i, j, from_z)
-  local key = (i + REACH) * s.W + j + REACH
+  local key = (i + s.reach) * s.W + j + s.reach
   local n = s.cells[key]
   if n then
     return n
@@ -211,7 +238,7 @@ end
 local function expand(s, c)
   for _, d in ipairs(DIRS) do
     local i, j = c.i + d[1], c.j + d[2]
-    if abs(i) <= REACH and abs(j) <= REACH then
+    if abs(i) <= s.reach and abs(j) <= s.reach then
       local n = cell_at(s, i, j, c.z)
       if not n.blocked and not n.done and n.z - c.z <= STEP_UP then
         push(s.heap, { g = step_cost(c, d, n), n = n, from = c })
@@ -220,16 +247,19 @@ local function expand(s, c)
   end
 end
 
--- The search out from `o`: the first cell out of every area to come off the heap is the cheapest to
--- reach, so it is both the safe spot and the end of the path there. Returns a plan: every cell
--- looked at, the spot (`goal`) and the path to it, the nearest way out (`near`, hazards or not) and
--- the nearest clear of hazards (`first`).
-local function search(o)
-  local W = 2 * REACH + 1
+-- The search out from `o` (`reach`: cells each way, base REACH when nil): the first cell out of
+-- every area to come off the heap is the cheapest to reach, so it is both the safe spot and the
+-- end of the path there. Returns a plan: every cell looked at, the spot (`goal`) and the path to
+-- it, the nearest way out (`near`, hazards or not) and the nearest clear of hazards (`first`).
+local function search(o, reach_arg)
+  local reach = math.floor(math.max(REACH, math.min(MAX_REACH,
+    tonumber(reach_arg) or REACH)) + 0.5)
+  local W = 2 * reach + 1
   local haz = hazard(o.x, o.y)
   local start = { i = 0, j = 0, x = o.x, y = o.y, z = o.z, g = 0, hot = true, haz = haz }
-  local s = { o = o, W = W, cells = { [REACH * W + REACH] = start }, heap = { { g = 0, n = start } } }
-  local detour = detour_for(o)
+  local s = { o = o, W = W, reach = reach, cells = { [reach * W + reach] = start },
+    heap = { { g = 0, n = start } } }
+  local detour = detour_for(o, reach)
   while #s.heap > 0 do
     local e = pop(s.heap)
     if s.near and e.g > s.near.g + detour or s.first and e.g > s.first.g + CHOICE then
@@ -257,6 +287,7 @@ local function search(o)
     from = start,
     near = s.near,
     first = s.first,
+    reach = reach,
   }
   for _, c in pairs(s.cells) do
     table.insert(plan.cells, c)
@@ -272,5 +303,6 @@ end
 return {
   floor_at = floor_at,
   path_to = path_to,
+  reach_for = reach_for,
   search = search,
 }

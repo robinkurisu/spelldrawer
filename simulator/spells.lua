@@ -52,6 +52,52 @@ for _, s in ipairs(SPELLS) do
   end
 end
 
+-- The seeded scenarios that can be mixed into a spawn: a shockwave rolling out from where it
+-- lands (a spell with a wave), and an area that stays dangerous after it goes off (an aura that
+-- lingers). Built from the spell registry so their sizes and times are the real ones.
+local WAVES, LINGERS = {}, {}
+do
+  for _, s in ipairs(SPELLS) do
+    if s.wave_radius and s.wave_time then
+      WAVES[#WAVES + 1] = s
+    end
+
+    if s.motion == "aura" and s.lingers ~= false
+      and (s.duration or s.duration_prop or s.prepare) then
+      LINGERS[#LINGERS + 1] = s
+    end
+  end
+end
+
+-- units of `prop` through the ability-scaling path, or `default_m` meters; `scaled` false keeps
+-- the raw entry values the simulator used before the ability path
+local function size(owner, spell, prop, default_m, scaled)
+  if not scaled then
+    return default_m * M
+  end
+
+  return U.ability_value(owner, spell, prop, default_m)
+end
+
+-- seconds of `prop` when the ability reads one, else `fallback`; `scaled` false keeps the raw entry
+local function timing(owner, spell, prop, fallback, scaled)
+  if not scaled then
+    return fallback
+  end
+
+  local v = prop and U.ability_number(owner, spell, prop)
+  return v or fallback
+end
+
+-- a cone's whole angle in degrees, read through its ability property when scaled
+local function cone_angle(owner, spell, scaled)
+  if scaled then
+    return U.ability_number(owner, spell, spell.angle_prop) or spell.angle or CFG.CONE_ANGLE
+  end
+
+  return spell.angle or CFG.CONE_ANGLE
+end
+
 -- the side world angle `a` from you is on, with you looking along `yaw`: 1 your front, then
 -- clockwise (score's SECTORS). A yaw turns left as it grows
 local function sector(a, yaw)
@@ -59,26 +105,51 @@ local function sector(a, yaw)
 end
 
 -- A new fake spell at you, standing at `o` and looking along `yaw`: a copy of a spell of REAL
--- picked at random, from a side picked at random.
+-- picked at random, from a side picked at random. `opts` may carry:
+--   owner      the ability owner whose scaling to read (nil: the spells' baseline values)
+--   scaled     false keeps the raw entry sizes/timings (the old simulator behavior)
+--   scenarios  false keeps only the base shapes, with no seeded waves or lingering areas
 --   kind, spell (its entry), born (S.now), sector, z, r; warn, the seconds it gives you from
 --   showing to hitting; ox, oy, where you stood; stamina, yours then (nil when it doesn't read)
 --   lane:   x, y to bx, by, `len` long; speed (units/s); rt0, the S.rt it showed, and `delay`,
 --           the seconds its shot waits before it leaves
---   circle: x, y; at, the S.now it goes off
+--   circle: x, y; at, the S.now it goes off; grow (units/s), lingers, big, prep for the planner
 --   cone:   x, y its caster's spot, yaw its aim, half its half angle; at
--- Its sizes are its entry's, read as the drawers do without an ability to ask. `warn`: Warning
--- Time, the seconds a circle or cone with no time of its own gives you
-local function spawn(o, yaw, warn)
-  local real = REAL[math.random(#REAL)]
-  local kind = KIND[real.motion]
+-- `warn`: Warning Time, the seconds a circle or cone with no time of its own gives you
+local function spawn(o, yaw, warn, opts)
+  opts = opts or {}
+  local owner = opts.owner
+  local scaled = opts.scaled ~= false
+  local scenarios = opts.scenarios ~= false
+  local real, kind, scenario
+  if scenarios and math.random() < 0.25 then
+    if #LINGERS > 0 and (#WAVES == 0 or math.random() < 0.5) then
+      real, kind, scenario = LINGERS[math.random(#LINGERS)], "circle", "linger"
+    elseif #WAVES > 0 then
+      real, kind, scenario = WAVES[math.random(#WAVES)], "circle", "grow"
+    end
+  end
+
+  if not real then
+    real = REAL[math.random(#REAL)]
+    kind = KIND[real.motion]
+  end
+
   -- where it is aimed: up to SCATTER off you (a big circle further), a circle toward the side it
   -- is said to come from
   local a = math.random() * 2 * pi
   local off = math.random() * SCATTER
-  local radius = kind == "circle"
-    and (real.radius or real.motion == "aura" and CFG.AURA_RADIUS or CFG.RADIUS) * M
-  if radius and radius > BIG then
-    off = radius - BIG_IN
+  local radius
+  if scenario == "grow" then
+    radius = size(owner, real, real.wave_radius_prop, real.wave_radius, scaled)
+    -- start the wave somewhere across you so its front has to reach you
+    off = radius * (0.2 + 1.2 * math.random())
+  elseif kind == "circle" then
+    radius = size(owner, real, real.radius_prop,
+      real.radius or (real.motion == "aura" and CFG.AURA_RADIUS or CFG.RADIUS), scaled)
+    if radius > BIG then
+      off = radius - BIG_IN
+    end
   end
 
   local oa = kind == "circle" and a or math.random() * 2 * pi
@@ -89,28 +160,46 @@ local function spawn(o, yaw, warn)
     born = S.now,
     z = o.z,
     sector = (kind ~= "circle" or off > M) and sector(a, yaw) or 0,
+    scenario = scenario,
   }
 
   if kind == "lane" then
-    local range = real.range * M
+    local range = size(owner, real, real.range_prop, real.range, scaled)
     local d = math.max(0, math.min(DIST, range - M)) -- so it reaches you
     sp.len = math.max(1, math.min(range, d + PAST))
     sp.x, sp.y = ax + cos(a) * d, ay + sin(a) * d
     sp.bx, sp.by = sp.x - cos(a) * sp.len, sp.y - sin(a) * sp.len
-    sp.r = (real.width or CFG.LANE_WIDTH) * M
+    sp.r = size(owner, real, real.width_prop, real.width or CFG.LANE_WIDTH, scaled)
     sp.speed = real.speed
-    sp.rt0, sp.delay = S.rt, real.release or 0
+    sp.rt0, sp.delay = S.rt, timing(owner, real, real.release_prop, real.release or 0, scaled)
     sp.warn = sp.delay + math.max(0, d - sp.r) / sp.speed
   elseif kind == "circle" then
     sp.x, sp.y = ax, ay
     sp.r = radius
-    sp.at = S.now + (real.release or warn)
+    if scenario == "grow" then
+      local wave_time = timing(owner, real, real.wave_time_prop, real.wave_time, scaled)
+      sp.grow = radius / math.max(0.01, wave_time)
+      sp.at = S.now + wave_time
+      sp.warn = math.max(0, (off - PAD) / sp.grow)
+    else
+      sp.at = S.now + timing(owner, real, real.release_prop, real.release or warn, scaled)
+      if scenario == "linger" then
+        local dur = timing(owner, real, real.duration_prop, real.duration or 1, scaled)
+        sp.lingers = true
+        sp.linger_until = sp.at + dur
+      else
+        sp.lingers = real.lingers
+      end
+
+      sp.big = real.big_area == true or nil
+      sp.prep = real.prepare
+    end
   else
-    sp.r = (real.range or CFG.CONE_RANGE) * M
-    sp.half = math.rad((real.angle or CFG.CONE_ANGLE) / 2)
+    sp.r = size(owner, real, real.range_prop, real.range or CFG.CONE_RANGE, scaled)
+    sp.half = math.rad(cone_angle(owner, real, scaled) / 2)
     sp.x, sp.y = ax + cos(a) * sp.r * CONE_STAND, ay + sin(a) * sp.r * CONE_STAND
     sp.yaw = a + pi -- back at where it is aimed
-    sp.at = S.now + (real.cone_time or warn)
+    sp.at = S.now + timing(owner, real, real.cone_time_prop, real.cone_time or warn, scaled)
   end
 
   sp.warn = sp.warn or sp.at - S.now
@@ -125,7 +214,8 @@ local function travelled(sp)
   return math.min(sp.len, math.max(0, S.rt - sp.rt0 - sp.delay) * sp.speed)
 end
 
--- units (x, y) is outside area `sp`: under 0 inside it. A lane: off its sides, wherever along it
+-- units (x, y) is outside area `sp`: under 0 inside it. A lane: off its sides, wherever along it.
+-- A growing circle (`grow`): off the wave front now, before it reaches its full `r`.
 local function gap(sp, x, y)
   local dx, dy = x - sp.x, y - sp.y
   if sp.kind == "lane" then
@@ -140,6 +230,11 @@ local function gap(sp, x, y)
     end
   end
 
+  if sp.grow then
+    local reach = math.min(sp.r, math.max(0, (S.now - sp.born) * sp.grow))
+    return d - reach
+  end
+
   return d - sp.r
 end
 
@@ -152,6 +247,36 @@ end
 local function judge(sp, o)
   local g = gap(sp, o.x, o.y)
   if sp.kind ~= "lane" then
+    -- a wave hits when its front reaches you, before it reaches its full radius
+    if sp.grow then
+      if g < PAD then
+        return "hit", PAD - g
+      end
+
+      if S.now >= sp.at then
+        return "dodged", g - PAD
+      end
+
+      return nil
+    end
+
+    -- an area that lingers is still a hit whenever you are in it up to its `linger_until`
+    if sp.linger_until then
+      if S.now < sp.at then
+        return nil
+      end
+
+      if g < PAD then
+        return "hit", PAD - g
+      end
+
+      if S.now >= sp.linger_until then
+        return "dodged", g - PAD
+      end
+
+      return nil
+    end
+
     if S.now < sp.at then
       return nil
     end
@@ -186,8 +311,14 @@ end
 -- draw/marker, draw/cone)
 local function area(sp)
   local z = { kind = sp.kind, x = sp.x, y = sp.y, z = sp.z, r = sp.r }
+  z.cc = sp.spell and sp.spell.cc
+  z.urgent = sp.urgent
   if sp.kind ~= "lane" then
     z.at, z.yaw, z.half = sp.at, sp.yaw, sp.half
+    z.grow = sp.grow
+    z.lingers = sp.lingers
+    z.big = sp.big
+    z.prep = sp.prep
     return z
   end
 

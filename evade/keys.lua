@@ -53,16 +53,30 @@ local function axes(keys)
     (keys & IN.IN_MOVELEFT ~= 0 and 1 or 0) - (keys & IN.IN_MOVERIGHT ~= 0 and 1 or 0)
 end
 
+-- per-frame cache of Input Control dropdown readings (each read crosses the UI under pcall)
+local own_cache, own_at = {}, nil
+
 -- Input Control (the menu): whether `menu` (sp_block, sp_release) is on for a dodge, `dire` if what
 -- it is from is dangerous. Each is a dropdown: 0 None, 1 Dangerous, 2 Everything. A heavy
 -- melee has its own switch, sp_melee_cast (Release Spells for Melee), on or off, read the same.
 local function own(menu, dire)
-  local ok, v = pcall(function() return ui[menu]:Get() end)
-  if not ok or v == nil then
-    v = CFG.DEFAULTS[menu]
+  if own_at ~= S.now then
+    own_at, own_cache = S.now, {}
   end
 
-  return v == true or v == 2 or v == 1 and dire or false
+  local key = menu .. (dire and ":1" or ":0")
+  local v = own_cache[key]
+  if v == nil then
+    local ok, x = pcall(function() return ui[menu]:Get() end)
+    if not ok or x == nil then
+      x = CFG.DEFAULTS[menu]
+    end
+
+    v = x == true or x == 2 or x == 1 and dire or false
+    own_cache[key] = v
+  end
+
+  return v
 end
 
 -- Debug Mode: names each key you press yourself (other than moving), to tell which InputBitMask_t

@@ -46,7 +46,10 @@ local DASH_MIN = 0.5 -- share of a dash's length a wall may leave of it; cut sho
 local DASH_SLACK = 0.12 -- seconds a dash must beat the hit by for the weights to pick it
 local CUT = 1e9 -- added to the score of a dash a wall cuts short: past any score, so a whole one comes first
 local TIGHT = 1e6 -- added to one that doesn't beat the hit by DASH_SLACK: past any score and under CUT
-local BLINK_DIRS = 16 -- ways round you an escape spell's spot is looked for
+local BLINK_MIN_DIRS = 16 -- ways round you an escape spell's spot is looked for at least
+local BLINK_MAX_DIRS = 40 -- ... and at most, for long ranges (about 2 m apart at the cap)
+local BLINK_ARC = 2 * CFG.UNITS_PER_M -- units between sampled spots round a ring
+local BLINK_RADII = { 0.4, 0.7, 1.0 } -- shares of an aimed blink's reach to sample
 local ROOM_TRACE = 20 -- meters the trace over your head runs: past any height Flight needs
 local ROOM_SLACK = 0.5 -- meters of ceiling Flight needs past the height it climbs to: a hook it
                        -- cleared by a hair under a doorway's lintel still had you (2026-12-03)
@@ -61,28 +64,37 @@ local function path_length(path)
   return len
 end
 
--- How far along `pts` you are out of area `zn` for good (0 when never in it). Each leg in 5 unit
--- steps: held to the cell centres, a walk left an area up to a cell late.
+-- How far along `pts` you are out of area `zn` for good: 0 when never in it, nil when still in
+-- it at the path's end (never got out). Each leg in 5 unit steps: held to the cell centres, a
+-- walk left an area up to a cell late.
 local function exit_along(zn, pts)
   local d, exit, pending = 0, 0, false
   for i, p in ipairs(pts) do
-    local q = pts[i - 1] or p
-    local leg = sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2)
-    local n = math.max(1, math.ceil(leg / 5))
-    for s = 1, n do
-      local f = s / n
-      if inside(zn, q.x + (p.x - q.x) * f, q.y + (p.y - q.y) * f, q.z + (p.z - q.z) * f) then
+    if i == 1 then
+      if inside(zn, p.x, p.y, p.z) then
         pending = true
-      elseif pending then
-        exit, pending = d + leg * f, false
       end
-    end
+    else
+      local q = pts[i - 1]
+      local leg = sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2)
+      local n = math.max(1, math.ceil(leg / 5))
+      for s = 1, n do
+        local f = s / n
+        if inside(zn, q.x + (p.x - q.x) * f, q.y + (p.y - q.y) * f,
+          q.z + (p.z - q.z) * f) then
+          pending = true
+        elseif pending then
+          exit, pending = d + leg * f, false
+        end
+      end
 
-    d = d + leg
+      d = d + leg
+    end
   end
 
+  -- still inside at the end: never out for good, not out at the path's end
   if pending then
-    exit = d
+    return nil
   end
 
   return exit
@@ -97,25 +109,38 @@ local function way_out(o, pts, v, delay)
   local out, gain, fail = react, false, false
   local slack = math.huge
   for _, zn in ipairs(frame.zones) do
-    local t = time_left(zn, o)
     local exit = exit_along(zn, pts)
-    -- t false: a shot already past you
-    if exit > 0 and t ~= false then
-      local time = react + exit / v
-      out = math.max(out, time)
-      if zn.grow then
-        t = zn.at - S.now
+    if exit == nil then
+      -- the path ends inside this area: it never gets out of it
+      out, fail, slack = math.huge, true, -math.huge
+    elseif exit > 0 then
+      local deadline, skip = nil, false
+      if zn.grow and zn.grow > 0 then
+        deadline = zn.at and zn.at - S.now
+      else
+        local t = time_left(zn, o)
+        if t == false then
+          skip = true
+        else
+          deadline = t
+        end
       end
 
-      -- one that has gone off already (t < 0) is no deadline left to meet, nor one to move for
-      if not t or t >= 0 and time <= t then
-        gain = true
-      elseif t >= 0 then
-        fail = true
-      end
+      if not skip then
+        local time = react + exit / v
+        out = math.max(out, time)
+        -- A past deadline (`t < 0`) is a live area with no hit left to meet, not a failure: you
+        -- still have to exit it, but any exit counts and no slack is charged against it.
+        local due = deadline and deadline >= 0 and deadline
+        if not due or time <= due then
+          gain = true
+        else
+          fail = true
+        end
 
-      if t and t >= 0 then
-        slack = math.min(slack, t - time)
+        if due then
+          slack = math.min(slack, due - time)
+        end
       end
     end
   end
@@ -164,6 +189,35 @@ local function dash_clear(o, ux, uy, dist)
   return f
 end
 
+-- Angles round a ring `dist` out: tighter on longer rings, but bounded both ways.
+local function dirs_for(dist)
+  local n = math.ceil(2 * pi * dist / BLINK_ARC)
+  return math.max(BLINK_MIN_DIRS, math.min(BLINK_MAX_DIRS, n))
+end
+
+-- Distances to sample for an aimed blink: outer reach, then inner safe spots. Bounded below by
+-- the body plus safety margin so a sample isn't on top of you.
+local function blink_radii(dist)
+  local min_dist = HULL + tuning.margin
+  if dist <= min_dist then
+    return { dist }
+  end
+
+  local out = {}
+  for _, share in ipairs(BLINK_RADII) do
+    local d = dist * share
+    if d >= min_dist and (#out == 0 or abs(d - out[#out]) > 1) then
+      out[#out + 1] = d
+    end
+  end
+
+  if #out == 0 or abs(out[#out] - dist) > 1 then
+    out[#out + 1] = dist
+  end
+
+  return out
+end
+
 -- Weighs the dash at angle `a` into `c`, the candidates so far: one late (out after its hit), one
 -- ending in a hazard, and those clear (the best by spot_score, and the one out soonest). A dash a
 -- wall cuts short at all comes after every one that runs its length; one out with under DASH_SLACK
@@ -183,30 +237,44 @@ local function weigh_dash(c, o, a, goal, dist, dur, v, air, delay)
 
   local time, ok, slack = way_out(o, straight(o, x, y), v, delay)
   local cut = f < 1 and CUT or 0
-  local d = cut + (slack < DASH_SLACK and TIGHT + time or spot_score({ x = x, y = y, z = z })
-    + 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len))
-  local h = hazard(x, y)
   local spot = { x = x, y = y, z = z, time = time, dur = dur, v = v, air = air }
   if not ok then
     if not c.late or time < c.late then
       spot.late = true
       c.late, c.late_best = time, spot
     end
-  elseif h > 0 then
+
+    return
+  end
+
+  local h = hazard(x, y)
+  if h > 0 then
     -- by a turret or enemy hero: only if no dash ends clear of them
     if not c.risky_h or h < c.risky_h then
       spot.haz = h
       c.risky, c.risky_h = spot, h
     end
-  else
-    -- `soon`: the one out soonest, to set the one taken against (Debug Mode)
-    if not c.soon_t or time + cut < c.soon_t then
-      c.soon, c.soon_t = spot, time + cut
-    end
 
-    if not c.best_d or d < c.best_d then
-      c.best, c.best_d = spot, d
-    end
+    return
+  end
+
+  -- `soon`: the one out soonest, to set the one taken against (Debug Mode)
+  if not c.soon_t or time + cut < c.soon_t then
+    c.soon, c.soon_t = spot, time + cut
+  end
+
+  local tie = 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len)
+  local d
+  if slack < DASH_SLACK then
+    d = cut + TIGHT + time
+  else
+    -- cover is non-negative: skip its traces for any spot whose base score can't beat `c.best_d`
+    local bound = c.best_d and c.best_d - cut - tie or nil
+    d = cut + spot_score({ x = x, y = y, z = z }, bound) + tie
+  end
+
+  if not c.best_d or d < c.best_d then
+    c.best, c.best_d = spot, d
   end
 end
 
@@ -346,12 +414,15 @@ local function flight_late(sp, o, targeted, hit)
 
   local due = targeted
   for _, zn in ipairs(frame.zones) do
-    local t = inside(zn, o.x, o.y, o.z) and time_left(zn, o)
-    if t and t >= 0 and t < lead then
-      return ("%s flies in %.2f s at the soonest"):format(sp.name, lead)
+    if inside(zn, o.x, o.y, o.z) then
+      local t = time_left(zn, o)
+      if t ~= false then
+        due = true -- even a past-deadline lingering area leaves you needing to fly out
+        if t and t >= 0 and t < lead then
+          return ("%s flies in %.2f s at the soonest"):format(sp.name, lead)
+        end
+      end
     end
-
-    due = due or t == nil or t and t >= 0
   end
 
   if not due then
@@ -411,7 +482,28 @@ local function weigh_blink(c, sp, o, goal, dist, a, t)
     solid = sp.solid, -- Warp Stone: you stay targetable (the simulator's `blocking` reads it)
   }
   local tie = 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len)
-  local d = spot_score(spot) + tie
+  local h = hazard(x, y)
+  if h > 0 and not ring then
+    -- by a turret or enemy hero: only if no spot is clear of them
+    if not c.risky_h or h < c.risky_h then
+      c.risky, c.risky_h, spot.haz = spot, h, h
+    end
+
+    return
+  end
+
+  if not ring and (not c.plain_d or tie < c.plain_d) then
+    c.plain, c.plain_d = spot, tie
+  end
+
+  local bound
+  if ring then
+    bound = c.ring_d and c.ring_d - tie or nil
+  else
+    bound = c.best_d and c.best_d - tie or nil
+  end
+
+  local d = spot_score(spot, bound) + tie
   if ring then
     -- only if no spot is clear of it
     if not c.ring_d or d < c.ring_d then
@@ -422,28 +514,14 @@ local function weigh_blink(c, sp, o, goal, dist, a, t)
     return
   end
 
-  local h = hazard(x, y)
-  if h > 0 then
-    -- by a turret or enemy hero: only if no spot is clear of them
-    if not c.risky_h or h < c.risky_h then
-      c.risky, c.risky_h, spot.haz = spot, h, h
-    end
-
-    return
-  end
-
-  if not c.plain_d or tie < c.plain_d then
-    c.plain, c.plain_d = spot, tie
-  end
-
   if not c.best_d or d < c.best_d then
     c.best, c.best_d = spot, d
   end
 end
 
--- the escape spell's spot, of BLINK_DIRS ways round you at its range (5% short, so the spot aimed
--- at is in range; one that goes its whole range whatever is aimed at, `solid`, is checked where it
--- ends)
+-- the escape spell's spot: an aimed blink is sampled at several radii and tighter angles; one
+-- that goes its whole range whatever is aimed at (`solid`, Warp Stone) is checked on the full ring
+-- (5% short for an aimed blink, so the spot aimed at is in range).
 local function blink_spot(sp, o, goal, t)
   local dist = sp.range * CFG.UNITS_PER_M * (sp.solid and 1 or 0.95)
   local c = { small = {} } -- the areas and those set aside but big rings, which weigh_blink checks itself
@@ -455,8 +533,12 @@ local function blink_spot(sp, o, goal, t)
     end
   end
 
-  for k = 0, BLINK_DIRS - 1 do
-    weigh_blink(c, sp, o, goal, dist, k * 2 * pi / BLINK_DIRS, t)
+  local radii = sp.solid and { dist } or blink_radii(dist)
+  for _, d in ipairs(radii) do
+    local n = dirs_for(d)
+    for k = 0, n - 1 do
+      weigh_blink(c, sp, o, goal, d, k * 2 * pi / n, t)
+    end
   end
 
   if c.best then
@@ -485,13 +567,16 @@ local function ally_spot(sp, o, goal)
       local spot = { x = p.x, y = p.y, z = p.z, ent = u.e, key = sp.key, name = sp.name, cast = sp.cast,
         dur = sp.dur, click = sp.click }
       local h = hazard(p.x, p.y)
-      local d = spot_score(spot) + 0.001 * (goal and sqrt((p.x - goal.x) ^ 2 + (p.y - goal.y) ^ 2) or 0)
       if h > 0 then
         if not risky_h or h < risky_h then
           spot.haz, risky, risky_h = h, spot, h
         end
-      elseif not best_d or d < best_d then
-        best, best_d = spot, d
+      else
+        local tie = 0.001 * (goal and sqrt((p.x - goal.x) ^ 2 + (p.y - goal.y) ^ 2) or 0)
+        local d = spot_score(spot, best_d and best_d - tie or nil) + tie
+        if not best_d or d < best_d then
+          best, best_d = spot, d
+        end
       end
     end
   end
@@ -503,13 +588,15 @@ local function ally_spot(sp, o, goal)
   return nil, ("no ally within %.1f m is clear of it for %s"):format(reach / CFG.UNITS_PER_M, sp.name)
 end
 
--- An ability dash's spot (`dash`), weighed as your dash's are: of BLINK_DIRS ways round you, its
--- whole range cut short at a wall, out of each area before it hits, from its cast delay on
+-- An ability dash's spot (`dash`), weighed as your dash's are: round you at tighter angles for its
+-- whole range cut short at a wall (a dash runs its whole range), out of each area before it hits,
+-- from its cast delay on
 local function dash_spot(sp, o, goal)
   local dist = sp.range * CFG.UNITS_PER_M
   local c = {}
-  for k = 0, BLINK_DIRS - 1 do
-    weigh_dash(c, o, k * 2 * pi / BLINK_DIRS, goal, dist, sp.dur, dist / sp.dur, false, sp.cast)
+  local n = dirs_for(dist)
+  for k = 0, n - 1 do
+    weigh_dash(c, o, k * 2 * pi / n, goal, dist, sp.dur, dist / sp.dur, false, sp.cast)
   end
 
   local spot = c.best or c.risky

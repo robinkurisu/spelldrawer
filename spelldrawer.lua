@@ -15,7 +15,7 @@ local VERSION = "1.6.6"
 local MODULES = {
   "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.wall", "spells.all",
   "utils.base", "utils.config", "utils.items", "utils.state", "utils.access", "utils.text",
-  "utils.world", "utils.abilities", "utils.units", "utils.all",
+  "utils.world", "utils.abilities", "utils.units", "utils.all", "utils.update",
   "menu.controls", "menu.changelog", "menu.panel",
   "detect.common", "detect.predict", "detect.caster", "detect.groups", "detect.debuglog",
   "detect.track", "detect.modifiers", "detect.casts", "detect.scan", "detect.particles",
@@ -26,8 +26,8 @@ local MODULES = {
   "evade.hazards", "evade.search", "evade.parry", "evade.escape", "evade.guard", "evade.debuglog",
   "evade.plan", "evade.steer", "evade.handlers",
   "dispel.debuffs", "dispel.rules", "dispel.scan", "dispel.press", "dispel.handlers",
-  "simulator.score", "simulator.board", "simulator.spells", "simulator.answer",
-  "simulator.handlers",
+  "simulator.score", "simulator.board", "simulator.record", "simulator.spells",
+  "simulator.answer", "simulator.handlers",
 }
 
 -- require caches modules; without this a script reload would keep the old code and menu handles
@@ -174,30 +174,28 @@ local SHIPPED = false
 local UPDATE_URL = "https://raw.githubusercontent.com/robinkurisu/spelldrawer/main/release/"
 local UPDATE_EVERY = 15 * 60
 if SHIPPED and http and io then
+  local update = require("utils.update")
   -- this folder, from the path `require` searches: Umbrella's folder in AppData is named
   -- differently on every machine (probed 2026-11-17: package.path holds <it>\deadlock_scripts\?.lua)
   local dir = package.path:match("([^;]*deadlock_scripts[/\\])%?%.lua")
   if not dir then log("update: no deadlock_scripts in package.path, not checked: %s", package.path) end
   local have = VERSION -- the version in the file on disk: a later check doesn't download it again
   local function check() http.request(UPDATE_URL .. "version.txt"):send(function(_, body, ok)
-    local ver, size = (body or ""):match("^([%d.]+) (%d+)")
+    local ver, size, sum = update.parse(body or "")
     if not ok or not ver or not U.newer(ver, have) then return end
     http.request(UPDATE_URL .. "evade.lua"):timeout(60):send(function(_, code, got)
-      -- a cut-off or mangled download must never replace a script that works
-      if not got or #code ~= tonumber(size) or code:sub(1, 4) ~= "\27Lua" then
-        return log("update: v%s downloaded wrong (%d bytes, %s expected); kept v%s", ver, #(code or ""), size, VERSION)
+      if not got then
+        return log("update: v%s download failed; kept v%s", ver, have)
       end
-      -- shortcut: written in place, not to a temp file and renamed; a crash mid-write leaves a broken file, reinstall by hand then
-      local f, err = io.open(dir .. "evade.lua", "wb")
-      if not f then return log("update: can't write %sevade.lua: %s", dir, tostring(err)) end
-      -- neither throws on a full or locked disk: both give nil and why. `have` stays, so the next check tries again
-      local wrote, werr = f:write(code)
-      local closed, cerr = f:close()
-      if not (wrote and closed) then
-        return log("update: v%s not written to %sevade.lua: %s", ver, dir, tostring(werr or cerr))
+      -- validate, backup, temp-write, swap and rollback all live in utils/update.lua, so a
+      -- cut-off or mangled download never replaces a script that works
+      local wrote, why = update.install(dir, ver, size, sum, code)
+      if not wrote then
+        return log("update: v%s not installed (%s); kept v%s", ver, tostring(why), have)
       end
       have = ver
-      log("update: v%s written over v%s; reload the scripts", ver, VERSION)
+      log("update: v%s installed over v%s (backup: %sevade.lua.bak); reload the scripts",
+        ver, VERSION, dir)
       if Notification then
         pcall(Notification, { primary_text = "Evade updated to v" .. ver .. ".",
           secondary_text = "Reload scripts to use it.", duration = 10,

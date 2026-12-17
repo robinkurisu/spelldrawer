@@ -295,6 +295,12 @@ local function sort_zone(zn, o)
   end
 end
 
+-- whether a timed area is known harmless after its hit: a blast with `lingers == false` ends; one
+-- that may linger (nil or true) stays a live, deadline-less danger while it is still drawn
+local function expired(zn)
+  return zn.at and zn.at < S.now and zn.lingers == false
+end
+
 -- Sorts this frame's drawn areas into frame.zones and frame.targets, once a frame.
 local function pick_zones()
   frame.zones, frame.targets, frame.aside = {}, {}, {}
@@ -303,19 +309,34 @@ local function pick_zones()
   forget_cleared()
   local o = S.me and U.try(S.me, "get_origin")
   for _, zn in ipairs(frame_areas()) do
-    sort_zone(zn, o)
+    if not expired(zn) then
+      sort_zone(zn, o)
+    end
   end
 
   was = o
 end
 
 -- Seconds until area `zn` hits you at `o`: nil when it doesn't say (a danger for as long as it is
--- drawn), false when its shot has already gone past you.
+-- drawn), false when its shot has already gone past you, or (a growing wave) when it never reaches
+-- you past its final radius.
 local function time_left(zn, o)
   if zn.at then
-    -- a wave rolling out (`grow`, units/s) passes where you stand before it is at its edge
-    local early = zn.grow and (zn.r - sqrt((o.x - zn.x) ^ 2 + (o.y - zn.y) ^ 2)) / zn.grow or 0
-    return zn.at - S.now - math.max(0, early)
+    -- a wave rolling out (`grow`, units/s) passes where you stand before it is at its edge. Its
+    -- margin is kept consistently with `inside`: the effective wave reaches `r + margin` at `at`
+    local early = 0
+    if zn.grow and zn.grow > 0 then
+      local dist = sqrt((o.x - zn.x) ^ 2 + (o.y - zn.y) ^ 2)
+      local reach = zn.r + tuning.margin
+      if dist >= reach then
+        return false
+      end
+
+      -- the wave starts at the centre `r / grow` before `at`, so never arrives before then
+      early = math.max(0, math.min(zn.r, reach - dist) / zn.grow)
+    end
+
+    return zn.at - S.now - early
   end
 
   if not (zn.speed and zn.px) then
@@ -348,8 +369,20 @@ local function answers(o, targeted, list, floor, cc, t, span)
   local seen = false
   for _, zn in ipairs(targeted and frame.targets or frame.zones) do
     if targeted or o and inside(zn, o.x, o.y, o.z) then
-      local left = t and (targeted and zn.at and zn.at - S.now or not targeted and time_left(zn, o))
-      if not (left and left > t + (span or 0)) then
+      local left
+      if t then
+        if targeted then
+          left = zn.at and zn.at - S.now
+        else
+          left = time_left(zn, o)
+        end
+      end
+
+      -- a zone whose known hit has landed (or a shot gone past) doesn't justify an item; with a
+      -- hit time, a spell blocking only after it also misses
+      local skip = left == false or type(left) == "number" and left <= 0
+        or left and left > t + (span or 0)
+      if not skip then
         seen = true
         if zn[list] ~= false and level(zn) >= (floor or 1) and (not cc or zn.cc) then
           return true

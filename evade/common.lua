@@ -5,9 +5,11 @@ local U = require("utils.all")
 local ui = require("menu.controls").ui
 
 local CFG = U.CFG
+local S = U.state
 
 local CELL = 40 -- grid step, units (about a metre)
 local REACH = 14 -- cells searched each way, so a safe spot at most ~14 m off
+local MAX_REACH = 32 -- cells searched each way at most, for a wide ring with time to walk out
 local KNEE = 40 -- wall traces run this far above the floor, over steps and curbs
 local HULL = CFG.HERO_R -- about half a hero's width
 local WALK_SPEED = 7 -- m/s, when your hero's EMaxMoveSpeed doesn't read
@@ -37,56 +39,105 @@ local frame = { -- what this frame found:
   dash = true, -- whether it may dash (the Dodge list and Dashing)
 }
 
+-- Per-frame cache of menu readings: the same tick can ask dozens of times, and each read crosses
+-- the UI boundary under pcall. A new game-time tick reads them again.
+local cache_at, tuned_cache, ticked_cache, use_cache = nil, {}, {}, {}
+local function fresh_cache()
+  if cache_at ~= S.now then
+    cache_at, tuned_cache, ticked_cache, use_cache = S.now, {}, {}, {}
+  end
+end
+
 -- whether `item` is ticked in the multi-select `menu` (its ui key); an unreadable setting counts as
 -- on. pcall'd without a closure: these are read dozens of times a frame
 local function ticked(menu, item)
-  local ctl = ui[menu]
-  if not ctl then
-    return true
+  fresh_cache()
+  local per = ticked_cache[menu]
+  if not per then
+    per = {}
+    ticked_cache[menu] = per
   end
 
-  local ok, on = pcall(ctl.Get, ctl, item)
-  return not ok or on ~= false
+  local key = item == nil and false or item
+  local v = per[key]
+  if v == nil then
+    local ctl = ui[menu]
+    if not ctl then
+      v = true
+    else
+      local ok, on = pcall(ctl.Get, ctl, item)
+      v = not ok or on ~= false
+    end
+
+    per[key] = v
+  end
+
+  return v
 end
 
 -- a Tuning slider's value, or `default` when it doesn't read
 local function tuned(k, default)
-  local ctl = ui[k]
-  if not ctl then
-    return default
+  fresh_cache()
+  local v = tuned_cache[k]
+  if v == nil then
+    local ctl = ui[k]
+    if not ctl then
+      v = default
+    else
+      local ok, x = pcall(ctl.Get, ctl)
+      v = ok and tonumber(x) or default
+    end
+
+    tuned_cache[k] = v
   end
 
-  local ok, v = pcall(ctl.Get, ctl)
-  return ok and tonumber(v) or default
+  return v
 end
 
 -- the danger floor of each "Use On" choice under an escape in the Items and Escapes
 -- cards, by index: 0 Off (use_off), 1 Everything (no floor), 2 Dangerous, 3 Extreme
 local USE_ON = { [2] = 4, [3] = 5 }
 
+-- the Use On reading of escape `sp` (or Counterspell): `{ none = true }` without a dropdown
+local function read_use(sp)
+  fresh_cache()
+  local c = use_cache[sp]
+  if not c then
+    local ctl = sp.use_ui
+    if not ctl then
+      c = { none = true }
+    else
+      local ok, i = pcall(ctl.Get, ctl)
+      c = { ok = ok, i = tonumber(i) }
+    end
+
+    use_cache[sp] = c
+  end
+
+  return c
+end
+
 -- escape `sp` (or Counterspell) set to Off in its Use On dropdown: never used. One that doesn't
 -- read counts as on
 local function use_off(sp)
-  local ctl = sp.use_ui
-  if not ctl then
+  local c = read_use(sp)
+  if c.none then
     return false
   end
 
-  local ok, i = pcall(ctl.Get, ctl)
-  return ok and tonumber(i) == 0
+  return c.ok and c.i == 0
 end
 
 -- The danger level escape `sp` (or Counterspell) is kept for: its Use On dropdown, else the
 -- `danger` it comes with (utils/items.lua); nil when it goes on anything
 local function use_floor(sp)
-  local ctl = sp.use_ui
-  if not ctl then
+  local c = read_use(sp)
+  if c.none then
     return sp.danger
   end
 
-  local ok, i = pcall(ctl.Get, ctl)
-  if ok and tonumber(i) then
-    return USE_ON[tonumber(i)]
+  if c.ok and c.i ~= nil then
+    return USE_ON[c.i]
   end
 
   return sp.danger
@@ -111,9 +162,14 @@ local function fraction(a, b, world)
   return type(f) == "number" and f or 0
 end
 
+local function forget_cache()
+  cache_at = nil
+end
+
 return {
   CELL = CELL,
   REACH = REACH,
+  MAX_REACH = MAX_REACH,
   KNEE = KNEE,
   HULL = HULL,
   WALK_SPEED = WALK_SPEED,
@@ -124,6 +180,7 @@ return {
   use_floor = use_floor,
   use_off = use_off,
   move_floor = move_floor,
+  forget_cache = forget_cache,
   secs = secs,
   fraction = fraction,
 }

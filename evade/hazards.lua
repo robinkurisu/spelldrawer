@@ -61,17 +61,31 @@ local function hazard(x, y)
   return depth
 end
 
+-- this frame's sight results, by exact spot: the same candidate is scored several times in a plan
+local seen_memo, seen_at = {}, nil
+
 -- how many enemy heroes see a hero standing on cell `c`: walls only, a failed trace counts as
 -- hidden
 local function seen(c)
-  local chest, n = Vector(c.x, c.y, c.z + CFG.BODY_Z), 0
+  if seen_at ~= S.now then
+    seen_memo, seen_at = {}, S.now
+  end
+
+  local key = c.x .. " " .. c.y .. " " .. c.z
+  local n = seen_memo[key]
+  if n then
+    return n
+  end
+
+  local chest, count = Vector(c.x, c.y, c.z + CFG.BODY_Z), 0
   for _, eye in ipairs(around.eyes) do
     if fraction(eye, chest, true) >= 1 then
-      n = n + 1
+      count = count + 1
     end
   end
 
-  return n
+  seen_memo[key] = count
+  return count
 end
 
 -- How good `c` is to end a dodge on: the four weights in units, lower the better. Sight is traced
@@ -240,6 +254,7 @@ end
 
 -- The hazards as they stand round you at `o`, and what spot_score weighs; asked before each search.
 local function pick_hazards(o)
+  seen_memo, seen_at = {}, S.now
   local def = CFG.DEFAULTS
   around.hazards, around.toward, around.home, around.friends, around.eyes = {}, nil, nil, {}, {}
   -- twice the slider: at 0.5 a unit of Retreat or Team is worth a unit of a longer way out

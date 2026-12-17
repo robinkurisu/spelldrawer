@@ -15,6 +15,7 @@ local sqrt = math.sqrt
 local tuning = require("evade.common").tuning
 local frame = require("evade.common").frame
 local tuned = require("evade.common").tuned
+local forget_cache = require("evade.common").forget_cache
 local secs = require("evade.common").secs
 local move_floor = require("evade.common").move_floor
 local level = require("evade.zones").level
@@ -35,6 +36,7 @@ local pick_hazards = require("evade.hazards").pick_hazards
 local pick_lean = require("evade.hazards").pick_lean
 local path_to = require("evade.search").path_to
 local search = require("evade.search").search
+local reach_for = require("evade.search").reach_for
 local log_counter = require("evade.parry").log_counter
 local counterspell = require("evade.parry").counterspell
 local path_length = require("evade.escape").path_length
@@ -59,6 +61,16 @@ local WALK_SLACK = 0.12 -- seconds a walk must beat the hit by to be taken befor
 local GIVE_TRIES = 6 -- searches at most, a plan, for a way out of some areas when none gets out of all
 local DASH_CHECK = 0.15 -- seconds after a dash tap that it is checked
 local DASH_RETRY = 0.04 -- the same while a parry roots you, to tap again close to when it lets go
+-- conservative kept/standing-plan revalidation: zone positions and timings are quantized so small
+-- drifts don't force a search every frame, and a new plan is held for a moment before a zone change
+-- can invalidate it again (the timer and immediate danger checks still apply)
+local SIG_POS = 10 -- units (~0.1 m) a zone must shift before its signature changes
+local SIG_TIME = 0.05 -- seconds a zone's timing may drift inside its signature
+local SIG_GRACE = 0.1 -- seconds after a plan is made before zone changes can invalidate it again
+local HIT_EPS = 0.02 -- seconds an earlier hit time must beat the plan's by to invalidate it
+local PATH_EPS = 0.02 -- seconds a standing path may still read late by (jitter) before replanning
+local TRACK_GAP = 0.5 -- seconds of game time between run samples that mean respawn/map change
+local TRACK_MAX = 100 * CFG.UNITS_PER_M -- units/s: faster than a hero's run or a dash carries one
 -- the parry against an area that outlasts it (`lingers`) goes this long before the hit: until then
 -- you walk away from it, as a dash out of it after the parry has too little time left
 local LINGER_LEAD = 0.1
@@ -116,14 +128,33 @@ end
 
 -- your run, from where you were 0.1 s ago (none after a gap: a respawn or a reload)
 local function sample_run(o)
+  if not o then
+    frame.track, frame.motion = nil, nil
+    return
+  end
+
   local track = frame.track
-  if not o or track and S.rt - track.rt < 0.1 then
+  if track and (track.now and (S.now < track.now or S.now - track.now > TRACK_GAP)
+    or S.rt < track.rt or S.rt - track.rt > TRACK_GAP) then
+    track = nil
+    frame.motion = nil
+  end
+
+  if track and S.rt - track.rt < 0.1 then
     return
   end
 
   local dt = track and S.rt - track.rt
-  frame.motion = dt and dt < 0.5 and { x = (o.x - track.x) / dt, y = (o.y - track.y) / dt } or nil
-  frame.track = { x = o.x, y = o.y, rt = S.rt }
+  local motion
+  if dt and dt > 0 and dt < 0.5 then
+    local vx, vy = (o.x - track.x) / dt, (o.y - track.y) / dt
+    if sqrt(vx * vx + vy * vy) <= TRACK_MAX then
+      motion = { x = vx, y = vy }
+    end
+  end
+
+  frame.motion = motion
+  frame.track = { x = o.x, y = o.y, rt = S.rt, now = S.now }
 end
 
 -- A dash checked after its tap (sooner while a parry roots you): one that didn't go is tapped
@@ -164,18 +195,23 @@ end
 -- tried: Counterspell, else your hero's escape spell, pressed so the hit lands while its flight has
 -- you untargetable; else nothing is sent. Planned again on the Path Refresh timer, and kept while
 -- its parry is up.
-local function plan_block(o, t)
+local function plan_block(o, t, pre, cs, why, sp, why_sp)
   local p = S.dodge
   if p and p.targeted and (p.parried and S.now < p.parry_until or S.now - p.at < tuning.replan) then
     return
   end
 
-  pick_hazards(o) -- the heroes and Aggressive Dodge's key as they are now, not as the last area's plan left them
-  local cs, why = counterspell(o, t, true)
-  local sp, why_sp
-  if not cs then
-    sp, why_sp = blink_out(o, t, nil, true)
-    why = why .. ", " .. (why_sp or "")
+  if pre then
+    if not cs then
+      why = why .. ", " .. (why_sp or "")
+    end
+  else
+    pick_hazards(o) -- the heroes and Aggressive Dodge's key as they are now, not as the last area's plan left them
+    cs, why = counterspell(o, t, true)
+    if not cs then
+      sp, why_sp = blink_out(o, t, nil, true)
+      why = why .. ", " .. (why_sp or "")
+    end
   end
 
   p = {
@@ -263,23 +299,158 @@ local function dodge_over(o, hp)
   S.dodge = nil
 end
 
--- Whether plan `p` stands for now: searched again on the Path Refresh timer, as the areas move, or
--- at once if the spot it heads for turned unsafe (checked against the areas it didn't give up), or
--- if a plan made with no hit time now has one. A plan against a spell cast at you isn't one for an
--- area.
-local function plan_stands(p, t)
+-- a coarse signature of this frame's areas: a new, moved, retimed or ended area changes it
+local function zone_sig(zones, aside)
+  local parts = {}
+  for _, list in ipairs({ zones or frame.zones, aside or frame.aside or {} }) do
+    for _, zn in ipairs(list) do
+      parts[#parts + 1] = table.concat({
+        zn.kind or "",
+        math.floor((zn.x or 0) / SIG_POS),
+        math.floor((zn.y or 0) / SIG_POS),
+        math.floor((zn.z or 0) / SIG_POS),
+        math.floor((zn.r or 0) / SIG_POS),
+        zn.at and math.floor(zn.at / SIG_TIME) or -999,
+        math.floor((zn.yaw or 0) / 0.05),
+        math.floor((zn.half or 0) / 0.05),
+        math.floor((zn.bx or 0) / SIG_POS),
+        math.floor((zn.by or 0) / SIG_POS),
+        zn.grow and zn.grow > 0 and 1 or 0,
+        zn.lingers == true and 1 or zn.lingers == false and -1 or 0,
+        zn.big and 1 or 0,
+        zn.prep and 1 or 0,
+      }, ":")
+    end
+  end
+
+  table.sort(parts)
+  return table.concat(parts, "|")
+end
+
+-- The part of `path` from where you stand onward: start at `o` and follow the path from the
+-- nearest leg onward (so a walk that has moved past a cell doesn't measure the leg behind it again)
+local function remaining_path(o, path)
+  if not path or #path == 0 then
+    return nil
+  end
+
+  if #path == 1 then
+    return { { x = o.x, y = o.y, z = o.z } }
+  end
+
+  local after, best = 2, math.huge
+  for i = 2, #path do
+    local a, b = path[i - 1], path[i]
+    local dx, dy = b.x - a.x, b.y - a.y
+    local len2 = dx * dx + dy * dy
+    local f = len2 > 0 and ((o.x - a.x) * dx + (o.y - a.y) * dy) / len2 or 0
+    f = math.max(0, math.min(1, f))
+    local d = (o.x - (a.x + dx * f)) ^ 2 + (o.y - (a.y + dy * f)) ^ 2
+    if d < best then
+      best, after = d, i
+    end
+  end
+
+  local pts = { { x = o.x, y = o.y, z = o.z } }
+  for i = after, #path do
+    local p = path[i]
+    local last = pts[#pts]
+    if p.x ~= last.x or p.y ~= last.y then
+      pts[#pts + 1] = p
+    end
+  end
+
+  return pts
+end
+
+local function path_gets_out(o, path, speed, tolerance)
+  if not path then
+    return false
+  end
+
+  if #frame.zones == 0 then
+    return true
+  end
+
+  if #path <= 1 then
+    for _, zn in ipairs(frame.zones) do
+      if inside(zn, o.x, o.y, o.z) then
+        return false
+      end
+    end
+
+    return true
+  end
+
+  local _, ok, slack = way_out(o, path, speed)
+  return ok == true or tolerance ~= nil and type(slack) == "number" and slack >= -tolerance
+end
+
+-- Whether plan `p` stands for now: searched again on the Path Refresh timer, on a meaningful area
+-- change (after SIG_GRACE, so a fresh plan isn't churned), when its path stops getting out in
+-- time, when a hit is now earlier than it was planned against, or at once if the spot it heads for
+-- turned unsafe (checked against the areas it didn't give up), or if a plan made with no hit time
+-- now has one. A plan against a spell cast at you isn't one for an area.
+local function plan_stands(p, t, o)
   if p.targeted or S.now - p.at >= tuning.replan or not (p.t or p.gave or not t) then
     return false
   end
 
-  return not (p.goal and danger(p.goal.x, p.goal.y, p.goal.z, p.gave and less(frame.zones, p.gave)))
+  if p.goal and danger(p.goal.x, p.goal.y, p.goal.z, p.gave and less(frame.zones, p.gave)) then
+    return false
+  end
+
+  if p.hit_at and t and S.now + t < p.hit_at - HIT_EPS then
+    return false
+  end
+
+  if p.sig and p.sig ~= zone_sig() and S.now - p.at >= SIG_GRACE then
+    return false
+  end
+
+  if p.goal and p.mode == "walk" and o then
+    local speed = walk_speed()
+    if speed then
+      local all = frame.zones
+      if p.gave then
+        frame.zones = less(all, p.gave)
+      end
+
+      local path = remaining_path(o, p.path or path_to(p.goal))
+      local ok = path_gets_out(o, path, speed, PATH_EPS)
+      frame.zones = all
+      if not ok then
+        return false
+      end
+    end
+  end
+
+  return true
 end
 
--- a walk under way to a spot still safe: kept on when a new search calls it too late, as the search
--- counts your reaction time again on a walk already moving
-local function walk_on(prev)
+-- Remember what a plan was made against: coarse areas, the absolute hit time, and when it was made
+local function stamp_plan(p, zones, t)
+  p.sig, p.hit_at, p.at = zone_sig(zones), t and S.now + t or nil, S.now
+end
+
+-- a walk under way to a spot still safe, and with `o` its remaining path still getting out in
+-- time: kept on when a new search calls it too late, as the search counts your reaction time again
+-- on a walk already moving
+local function walk_on(prev, o)
   local goal = frame.walk and prev and prev.mode == "walk" and prev.goal
-  return goal and not danger(goal.x, goal.y, goal.z)
+  if not (goal and not danger(goal.x, goal.y, goal.z)) then
+    return false
+  end
+
+  if o then
+    local speed = walk_speed()
+    local path = prev.path and remaining_path(o, prev.path)
+    if speed and not path_gets_out(o, path, speed, PATH_EPS) then
+      return false
+    end
+  end
+
+  return true
 end
 
 -- The Dodge list and the Dodge card: whether this dodge may walk, and dash. Only when an area you
@@ -307,12 +478,13 @@ local function walk_to(o, p, c, speed)
   end
 
   local path = path_to(c)
-  if not select(2, way_out(o, path, speed)) then
+  local _, ok, slack = way_out(o, path, speed)
+  if not ok then
     return false
   end
 
   p.goal, p.path = c, path
-  return true
+  return true, slack
 end
 
 -- Escapes card, Escape Mode: Activation Time. A hit that close gets an escape spell before any walk or
@@ -369,26 +541,33 @@ end
 -- a spot still safe).
 -- shortcut: air strafing is never planned for itself, only walked when no dash or parry answers
 local function plan_once(o, prev, t, tz, urgent)
-  local p = search(o)
   local speed, slow, crawl = walk_speed()
+  local p = search(o, reach_for(o, t, speed))
   local hold = pinned()
   walk_info.slow, walk_info.crawl, walk_info.hold = slow, crawl and speed, hold
   local walk = frame.walk and not hold
-  local walk_ok = walk and p.goal and select(2, way_out(o, p.path, speed))
+  local walk_ok, walk_slack = false, nil
+  if walk and p.goal then
+    walk_ok, walk_slack = select(2, way_out(o, p.path, speed))
+  end
+
   p.t = t
   if walk and not walk_ok then
-    walk_ok = walk_to(o, p, p.first, speed)
+    walk_ok, walk_slack = walk_to(o, p, p.first, speed)
   end
 
   if walk and not walk_ok then
-    walk_ok = walk_to(o, p, p.near, speed)
+    walk_ok, walk_slack = walk_to(o, p, p.near, speed)
   end
 
   p.walk = p.goal and path_length(p.path) / speed + tuning.react
 
   local act = activation_spell(o, p, t)
+  -- quick dash: the walk gets out too late (or with under WALK_SLACK to spare), so a dash out is
+  -- faster than a walk when the walk's slack says so; no walk in the air
   local quick = not act and walk_ok and not walk_on(prev) and not urgent and not airborne() and t
-    and p.walk + WALK_SLACK > t and frame.dash and dash_out(o, t, p.goal)
+    and (walk_slack or (t - (p.walk - tuning.react))) < WALK_SLACK
+    and frame.dash and dash_out(o, t, p.goal)
   if act then
     p.mode, p.spell = "spell", act
     if act.block then
@@ -439,7 +618,7 @@ end
 -- under way out of them is kept on, as in update)
 local function plan_without(g, gave, t, tz, urgent)
   local q = plan_once(g.o, g.prev, t, tz, urgent)
-  g.on = q.mode == "none" and not walk_info.hold and walk_on(g.prev)
+  g.on = q.mode == "none" and not walk_info.hold and walk_on(g.prev, g.o)
   if g.on then
     q = g.prev
   end
@@ -453,6 +632,7 @@ local function plan_without(g, gave, t, tz, urgent)
   end
 
   q.gave, q.at, q.t = gave, S.now, t
+  q.sig, q.hit_at = zone_sig(g.all), t and S.now + t or nil
   g.p, g.t = q, t
   return true
 end
@@ -547,8 +727,9 @@ local function plan_new(o, prev, t, tz, urgent, hp)
   pick_hazards(o)
   pick_lean(o, prev)
   local p = plan_once(o, prev, t, tz, urgent)
-  if p.mode == "none" and not walk_info.hold and walk_on(prev) then
+  if p.mode == "none" and not walk_info.hold and walk_on(prev, o) then
     prev.at, prev.t = S.now, t
+    prev.sig, prev.hit_at = zone_sig(), t and S.now + t or nil
     if debugging() then
       U.log("dodge: walk kept on, a new one reads as too late (%s)", p.why or "")
     end
@@ -574,6 +755,7 @@ local function plan_new(o, prev, t, tz, urgent, hp)
   -- the dodge from its first plan on, for the "dodge over" line: carried from plan to plan
   p.run = prev and prev.run or { at = S.now, x = o.x, y = o.y, mode = p.mode, t = t, hp = hp, n = 0,
     plan = p.mode == "walk" and p.walk or p.mode == "dash" and p.dash.time or nil }
+  stamp_plan(p, nil, t)
   p.run.n = p.run.n + 1
   S.dodge = p
   if debugging() and plan_log_due(p.mode) then
@@ -590,12 +772,15 @@ local function update()
   -- after pick_zones: wind_up asks dire_now, which reads this frame's areas and your health
   frame.wind = wind_up()
   sync_react() -- Auto Reaction Time moves the sliders before they are read
+  forget_cache()
   tuning.react = math.max(MIN_REACT, tuned("sp_react", CFG.DEFAULTS.sp_react)) + frame.wind
   log_counter()
   notify_stale()
   local shield = parry_shield()
   local o = S.me and U.try(S.me, "get_origin")
-  note_areas(o)
+  if debugging() then
+    note_areas(o)
+  end
   sample_run(o)
   check_dash(o)
   local tt = soonest_target(o)
@@ -619,8 +804,19 @@ local function update()
   -- it, an area you stand in is still left
   if tt and not (hot and t and t < tt) then
     local parrying = p and p.targeted and p.parried and S.now < p.parry_until
-    if not hot or parrying or counterspell(o, tt, true) or blink_out(o, tt, nil, true) then
+    if not hot or parrying then
       return plan_block(o, tt)
+    end
+
+    pick_hazards(o) -- as plan_block would, before the pre-checked spell results are used
+    local cs, cs_why = counterspell(o, tt, true)
+    local sp, sp_why
+    if not cs then
+      sp, sp_why = blink_out(o, tt, nil, true)
+    end
+
+    if cs or sp then
+      return plan_block(o, tt, true, cs, cs_why, sp, sp_why)
     end
   end
 
@@ -642,7 +838,7 @@ local function update()
     return
   end
 
-  if p and plan_stands(p, t) then
+  if p and plan_stands(p, t, o) then
     return
   end
 
