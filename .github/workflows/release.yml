@@ -17,11 +17,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # history and tags, for the release's commit list
-      # version.txt is "<version> <bytes of evade.lua>", written by the same build: another size means
-      # one of the two was committed without the other, and every client would refuse the download
+      # version.txt is "<version> <bytes of evade.lua> [checksum]", written by the same build:
+      # another size means one of the two was committed without the other, and every client would
+      # refuse the download
       - name: version
         run: |
-          read -r v size < release/version.txt
+          read -r v size sum < release/version.txt
           [ "$size" = "$(stat -c%s release/evade.lua)" ] || { echo "release/version.txt names $size bytes, evade.lua has $(stat -c%s release/evade.lua): commit both from one build"; exit 1; }
           echo "v$v, $size bytes"
       # a GitHub release per version: its CHANGELOG lines (menu/changelog.lua), the commits since the last release, evade.lua attached
