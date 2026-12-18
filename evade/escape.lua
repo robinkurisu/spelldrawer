@@ -47,9 +47,9 @@ local DASH_SLACK = 0.12 -- seconds a dash must beat the hit by for the weights t
 local CUT = 1e9 -- added to the score of a dash a wall cuts short: past any score, so a whole one comes first
 local TIGHT = 1e6 -- added to one that doesn't beat the hit by DASH_SLACK: past any score and under CUT
 local BLINK_MIN_DIRS = 16 -- ways round you an escape spell's spot is looked for at least
-local BLINK_MAX_DIRS = 40 -- ... and at most, for long ranges (about 2 m apart at the cap)
+local BLINK_MAX_DIRS = 24 -- ... and at most, for long ranges
 local BLINK_ARC = 2 * CFG.UNITS_PER_M -- units between sampled spots round a ring
-local BLINK_RADII = { 0.4, 0.7, 1.0 } -- shares of an aimed blink's reach to sample
+local BLINK_RADII = { 0.5, 1.0 } -- shares of an aimed blink's reach to sample
 local ROOM_TRACE = 20 -- meters the trace over your head runs: past any height Flight needs
 local ROOM_SLACK = 0.5 -- meters of ceiling Flight needs past the height it climbs to: a hook it
                        -- cleared by a hair under a doorway's lintel still had you (2026-12-03)

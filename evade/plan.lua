@@ -69,6 +69,7 @@ local SIG_TIME = 0.05 -- seconds a zone's timing may drift inside its signature
 local SIG_GRACE = 0.1 -- seconds after a plan is made before zone changes can invalidate it again
 local HIT_EPS = 0.02 -- seconds an earlier hit time must beat the plan's by to invalidate it
 local PATH_EPS = 0.02 -- seconds a standing path may still read late by (jitter) before replanning
+local PATH_RECHECK = 0.1 -- seconds between re-traces of a standing/kept path
 local TRACK_GAP = 0.5 -- seconds of game time between run samples that mean respawn/map change
 local TRACK_MAX = 100 * CFG.UNITS_PER_M -- units/s: faster than a hero's run or a dash carries one
 -- the parry against an area that outlasts it (`lingers`) goes this long before the hit: until then
@@ -191,27 +192,32 @@ local function soonest_target(o)
   return tt
 end
 
+-- Counterspell, else your hero's escape spell, against a spell cast at you `t` from hitting
+local function block_check(o, t)
+  pick_hazards(o) -- the heroes and Aggressive Dodge's key as they are now
+  local cs, why = counterspell(o, t, true)
+  local sp
+  if not cs then
+    local why_sp
+    sp, why_sp = blink_out(o, t, nil, true)
+    why = why .. ", " .. (why_sp or "")
+  end
+
+  return cs, sp, why
+end
+
 -- A spell cast at you, `t` from hitting: no walk or dash gets out of it, so only what blocks it is
 -- tried: Counterspell, else your hero's escape spell, pressed so the hit lands while its flight has
 -- you untargetable; else nothing is sent. Planned again on the Path Refresh timer, and kept while
 -- its parry is up.
-local function plan_block(o, t, pre, cs, why, sp, why_sp)
+local function plan_block(o, t, cs, sp, why)
   local p = S.dodge
   if p and p.targeted and (p.parried and S.now < p.parry_until or S.now - p.at < tuning.replan) then
     return
   end
 
-  if pre then
-    if not cs then
-      why = why .. ", " .. (why_sp or "")
-    end
-  else
-    pick_hazards(o) -- the heroes and Aggressive Dodge's key as they are now, not as the last area's plan left them
-    cs, why = counterspell(o, t, true)
-    if not cs then
-      sp, why_sp = blink_out(o, t, nil, true)
-      why = why .. ", " .. (why_sp or "")
-    end
+  if not cs and not sp then
+    cs, sp, why = block_check(o, t)
   end
 
   p = {
@@ -299,32 +305,35 @@ local function dodge_over(o, hp)
   S.dodge = nil
 end
 
--- a coarse signature of this frame's areas: a new, moved, retimed or ended area changes it
+-- A coarse numeric signature of this frame's areas: a new, moved, retimed or ended area changes it
+local KIND_CODE = { circle = 1, cone = 2, lane = 3, target = 4 }
 local function zone_sig(zones, aside)
-  local parts = {}
+  local h = 17
+  local function add(v)
+    h = (h * 131 + v) % 2147483647
+  end
+
   for _, list in ipairs({ zones or frame.zones, aside or frame.aside or {} }) do
+    add(#list)
     for _, zn in ipairs(list) do
-      parts[#parts + 1] = table.concat({
-        zn.kind or "",
-        math.floor((zn.x or 0) / SIG_POS),
-        math.floor((zn.y or 0) / SIG_POS),
-        math.floor((zn.z or 0) / SIG_POS),
-        math.floor((zn.r or 0) / SIG_POS),
-        zn.at and math.floor(zn.at / SIG_TIME) or -999,
-        math.floor((zn.yaw or 0) / 0.05),
-        math.floor((zn.half or 0) / 0.05),
-        math.floor((zn.bx or 0) / SIG_POS),
-        math.floor((zn.by or 0) / SIG_POS),
-        zn.grow and zn.grow > 0 and 1 or 0,
-        zn.lingers == true and 1 or zn.lingers == false and -1 or 0,
-        zn.big and 1 or 0,
-        zn.prep and 1 or 0,
-      }, ":")
+      add(KIND_CODE[zn.kind or ""] or 0)
+      add(math.floor((zn.x or 0) / SIG_POS))
+      add(math.floor((zn.y or 0) / SIG_POS))
+      add(math.floor((zn.z or 0) / SIG_POS))
+      add(math.floor((zn.r or 0) / SIG_POS))
+      add(zn.at and math.floor(zn.at / SIG_TIME) or -999)
+      add(math.floor((zn.yaw or 0) / 0.05))
+      add(math.floor((zn.half or 0) / 0.05))
+      add(math.floor((zn.bx or 0) / SIG_POS))
+      add(math.floor((zn.by or 0) / SIG_POS))
+      add(zn.grow and zn.grow > 0 and 1 or 0)
+      add(zn.lingers == true and 1 or zn.lingers == false and -1 or 0)
+      add(zn.big and 1 or 0)
+      add(zn.prep and 1 or 0)
     end
   end
 
-  table.sort(parts)
-  return table.concat(parts, "|")
+  return h
 end
 
 -- The part of `path` from where you stand onward: start at `o` and follow the path from the
@@ -408,9 +417,11 @@ local function plan_stands(p, t, o)
     return false
   end
 
-  if p.goal and p.mode == "walk" and o then
+  if p.goal and p.mode == "walk" and o
+    and (not p.path_at or S.now - p.path_at >= PATH_RECHECK) then
     local speed = walk_speed()
     if speed then
+      p.path_at = S.now
       local all = frame.zones
       if p.gave then
         frame.zones = less(all, p.gave)
@@ -542,7 +553,7 @@ end
 -- shortcut: air strafing is never planned for itself, only walked when no dash or parry answers
 local function plan_once(o, prev, t, tz, urgent)
   local speed, slow, crawl = walk_speed()
-  local p = search(o, reach_for(o, t, speed))
+  local p = search(o, reach_for(o))
   local hold = pinned()
   walk_info.slow, walk_info.crawl, walk_info.hold = slow, crawl and speed, hold
   local walk = frame.walk and not hold
@@ -631,8 +642,8 @@ local function plan_without(g, gave, t, tz, urgent)
     log_given_up(gave, g.tries, g.on, q.mode)
   end
 
-  q.gave, q.at, q.t = gave, S.now, t
-  q.sig, q.hit_at = zone_sig(g.all), t and S.now + t or nil
+  q.gave, q.t = gave, t
+  stamp_plan(q, g.all, t)
   g.p, g.t = q, t
   return true
 end
@@ -728,8 +739,8 @@ local function plan_new(o, prev, t, tz, urgent, hp)
   pick_lean(o, prev)
   local p = plan_once(o, prev, t, tz, urgent)
   if p.mode == "none" and not walk_info.hold and walk_on(prev, o) then
-    prev.at, prev.t = S.now, t
-    prev.sig, prev.hit_at = zone_sig(), t and S.now + t or nil
+    prev.t = t
+    stamp_plan(prev, nil, t)
     if debugging() then
       U.log("dodge: walk kept on, a new one reads as too late (%s)", p.why or "")
     end
@@ -808,15 +819,9 @@ local function update()
       return plan_block(o, tt)
     end
 
-    pick_hazards(o) -- as plan_block would, before the pre-checked spell results are used
-    local cs, cs_why = counterspell(o, tt, true)
-    local sp, sp_why
-    if not cs then
-      sp, sp_why = blink_out(o, tt, nil, true)
-    end
-
+    local cs, sp, why = block_check(o, tt)
     if cs or sp then
-      return plan_block(o, tt, true, cs, cs_why, sp, sp_why)
+      return plan_block(o, tt, cs, sp, why)
     end
   end
 

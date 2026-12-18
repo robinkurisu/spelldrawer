@@ -134,14 +134,10 @@ local function path_to(c)
   return path
 end
 
--- How many cells each way to search from `o`: the base reach, or as far as you can walk before
--- `t` (less reaction), and at least out of a circle you stand in (a wide ring).
-local function reach_for(o, t, speed)
+-- How many cells each way to search from `o`: the base reach, or enough to leave a circle you
+-- stand in (a wide ring) and look a little past its edge.
+local function reach_for(o)
   local reach = REACH
-  if t and speed and t > 0 then
-    reach = math.max(reach, math.ceil(math.max(0, t - tuning.react) * speed / CELL) + 2)
-  end
-
   if o then
     for _, zn in ipairs(frame.zones) do
       if zn.kind == "circle" and inside(zn, o.x, o.y, o.z) then

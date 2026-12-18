@@ -4,20 +4,13 @@
 local M = {}
 M.null = setmetatable({}, { __tostring = function() return "null" end })
 
-local MAX_SEED = 999999 -- the Seed slider's top: a logged seed can always be typed back in
-M.MAX_SEED = MAX_SEED
+local SEED_CAP = 999999
 
--- a run's seed: `want` when the Seed slider was set, otherwise one from the clock and game time
--- that still fits the slider (so a fresh run can be repeated by entering its logged seed)
-local function seed(want, now, wall)
-  want = tonumber(want)
-  if want and want > 0 and want <= MAX_SEED then
-    return math.floor(want + 0.5)
-  end
-
+-- a run's seed from the clock and game time
+local function seed(now, wall)
   wall = tonumber(wall) or 0
   now = tonumber(now) or 0
-  local s = (math.floor(wall) * 37 + math.floor(now * 997)) % MAX_SEED
+  local s = (math.floor(wall) * 37 + math.floor(now * 997)) % SEED_CAP
   return math.floor(math.abs(s)) + 1
 end
 

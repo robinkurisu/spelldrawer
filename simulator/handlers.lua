@@ -54,43 +54,17 @@ local function switched(k)
   return ok and v == true
 end
 
--- whether switch `k` is on, using its default when the control isn't there yet (default-on switches)
-local function enabled(k)
-  local ctl = ui[k]
-  if not ctl then
-    return CFG.DEFAULTS[k] == true
-  end
-
-  local ok, v = pcall(ctl.Get, ctl)
-  if ok and type(v) == "boolean" then
-    return v
-  end
-
-  return CFG.DEFAULTS[k] == true
-end
-
--- names for the indexed dropdowns in the settings lines
-local MOVE_NAME = { [0] = "Off", [1] = "Everything", [2] = "Dangerous", [3] = "Extreme" }
-local CAST_NAME = { [0] = "None", [1] = "Dangerous", [2] = "Everything" }
-local MODE_NAME = { [0] = "Undodgeable", [1] = "Activation Time" }
-local USE_NAME = { [0] = "Off", [1] = "Everything", [2] = "Dangerous", [3] = "Extreme" }
-local TICK_LISTS = {
-  { key = "ui_dodge", label = "Dodge" },
-  { key = "ui_items", label = "Items" },
-  { key = "ui_escape", label = "Escapes" },
-  { key = "ui_danger", label = "Dangerous" },
-  { key = "ui_deadly", label = "Extreme" },
-}
+local TICK_LISTS = { "ui_dodge", "ui_items", "ui_escape", "ui_danger", "ui_deadly" }
 local TURRET_ITEMS = { "Guardians", "Walkers", "Patron" }
 
 -- the Spells-tab ticks as a compact snapshot: for each list, whichever of ticked/unticked is
 -- shorter, so the logged line fully describes the run's ticks without listing every spell
 local function tick_snapshot()
-  local out, lines = {}, {}
-  for _, item in ipairs(TICK_LISTS) do
+  local out = {}
+  for _, key in ipairs(TICK_LISTS) do
     local on, off, unread = {}, {}, 0
     for _, s in ipairs(SPELLS) do
-      local ctl = s[item.key]
+      local ctl = s[key]
       local ok, v = false, nil
       if ctl then
         ok, v = pcall(ctl.Get, ctl, s.name)
@@ -114,20 +88,17 @@ local function tick_snapshot()
       listed, names = "off", off
     end
 
-    out[item.key] = {
+    out[key] = {
       on = #on, total = #SPELLS, unread = unread, listed = listed, names = names,
     }
-    lines[#lines + 1] = ("%s %d/%d ticked%s%s"):format(item.label, #on, #SPELLS,
-      unread > 0 and (" (%d unread)"):format(unread) or "",
-      #names > 0 and ("; %s: %s"):format(listed, table.concat(names, ", ")) or "")
   end
 
-  return out, lines
+  return out
 end
 
--- the Items/Escapes card Use On choices, as text and structured data
+-- the Items/Escapes card Use On choices as numeric readings
 local function use_snapshot()
-  local out, parts = {}, {}
+  local out = {}
   local function add(name, sp)
     local ctl = sp and sp.use_ui
     if not ctl then
@@ -137,13 +108,7 @@ local function use_snapshot()
 
     local ok, v = pcall(ctl.Get, ctl)
     local i = ok and tonumber(v) or nil
-    if i then
-      local choice = USE_NAME[i] or tostring(i)
-      out[name] = choice
-      parts[#parts + 1] = name .. " " .. choice
-    else
-      out[name] = "unread"
-    end
+    out[name] = i or "unread"
   end
 
   add("Counterspell", U.COUNTERSPELL)
@@ -151,7 +116,7 @@ local function use_snapshot()
     add(sp.name, sp)
   end
 
-  return out, parts
+  return out
 end
 
 local function guard_snapshot()
@@ -232,47 +197,16 @@ local function finish(sp, result, clear, o)
   }))
 end
 
--- A run's first lines: the simulator's sliders, the dodge's settings and the Spells-tab lists it
--- ran with, so two runs can be told apart; then the same snapshot as one JSON line.
+-- A run's settings as one deterministic JSON line, so two runs can be told apart.
 local function log_run()
   local guarded = guard_snapshot()
-  local ticks, tick_lines = tick_snapshot()
-  local use_on, use_parts = use_snapshot()
+  local ticks = tick_snapshot()
+  local use_on = use_snapshot()
   local turrets = turret_snapshot()
   local ok, speed = pcall(walk_speed)
   local speed_units = ok and tonumber(speed) or nil
-  local speed_text = speed_units and U.fmt("%.1f m/s", speed_units / M) or "?"
   local walk, dash = num("sp_walk"), num("sp_dash")
   local block, release = num("sp_block"), num("sp_release")
-
-  U.log("sim run: Interval %.1f s, %d a wave, Warning Time %.1f s; Reaction Time %.2f s, "
-    .. "Safety Margin %.2f m, Hit Buffer %.2f s, Dodge Interval %.2f s, Path Refresh %.2f s, "
-    .. "Auto Reaction Time %s; Escape Mode %s, Activation Time %.2f s; Block Entering %s; weights: "
-    .. "momentum %.2f, retreat %.2f, team %.2f, cover %.2f; your speed %s; Seed %d",
-    num("sp_sim_rate"), num("sp_sim_burst"), num("sp_sim_warn"), num("sp_react"), num("sp_margin"),
-    num("sp_parry_lead"), num("sp_dodge_gap"), num("sp_replan"),
-    switched("sp_react_auto") and "on" or "off",
-    MODE_NAME[num("sp_escape_mode")] or tostring(num("sp_escape_mode")), num("sp_escape_time"),
-    #guarded > 0 and table.concat(guarded, ", ") or "nothing", num("sp_momentum"),
-    num("sp_retreat"), num("sp_team"), num("sp_cover"), speed_text, current_seed)
-  U.log("sim run, dodge: Walking %s, Dashing %s, Max Distance %s m, Dodge Arc %s deg, "
-    .. "Visible Only %s, Unit Collision %s, Avoid Turrets %s",
-    MOVE_NAME[walk] or tostring(walk), MOVE_NAME[dash] or tostring(dash), num("sp_dist"),
-    num("sp_fov"), switched("sp_fog") and "on" or "off",
-    switched("sp_collide") and "on" or "off",
-    #turrets > 0 and table.concat(turrets, ", ") or "nothing")
-  U.log("sim run, input: Block Presses %s, Release Spells %s, Ability Sizes %s, Scenarios %s",
-    CAST_NAME[block] or tostring(block), CAST_NAME[release] or tostring(release),
-    enabled("sp_sim_real") and "on" or "off", enabled("sp_sim_scenarios") and "on" or "off")
-  for _, line in ipairs(tick_lines) do
-    U.log("sim run, ticks %s", line)
-  end
-
-  if #use_parts > 0 then
-    U.log("sim run, use on: %s", table.concat(use_parts, "; "))
-  else
-    U.log("sim run, use on: unread")
-  end
 
   U.log("sim settings: %s", record.encode({
     run = run_number, seed = current_seed,
@@ -284,8 +218,7 @@ local function log_run()
     block_enter = guarded, block_presses = block, release_spells = release,
     walking = walk, dashing = dash, max_distance = num("sp_dist"), dodge_arc = num("sp_fov"),
     visible_only = switched("sp_fog"), unit_collision = switched("sp_collide"),
-    avoid_turrets = turrets, ability_sizes = enabled("sp_sim_real"),
-    scenarios = enabled("sp_sim_scenarios"),
+    avoid_turrets = turrets,
     weights = {
       momentum = num("sp_momentum"), retreat = num("sp_retreat"),
       team = num("sp_team"), cover = num("sp_cover"),
@@ -312,7 +245,7 @@ local function update()
     running = true
     fired_at = -math.huge -- a new run fires its first wave at once, not on the old run's timer
     run_number = run_number + 1
-    current_seed = record.seed(num("sp_sim_seed"), S.now, os and os.time and os.time() or 0)
+    current_seed = record.seed(S.now, os and os.time and os.time() or 0)
     math.randomseed(current_seed)
     judged_count = 0
     score.reset()
@@ -360,8 +293,6 @@ local function update()
   local warn = num("sp_sim_warn")
   local opts = {
     owner = nil, -- fake copies are baseline spells: the target's own items must not scale them
-    scaled = enabled("sp_sim_real"),
-    scenarios = enabled("sp_sim_scenarios"),
   }
   for _ = 1, num("sp_sim_burst") do
     live[#live + 1] = spells.spawn(o, yaw, warn, opts)
