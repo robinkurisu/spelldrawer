@@ -13,7 +13,7 @@
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
 local VERSION = "1.6.7"
 local MODULES = {
-  "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.all",
+  "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.wall", "spells.all",
   "utils.base", "utils.config", "utils.items", "utils.state", "utils.access", "utils.text",
   "utils.world", "utils.abilities", "utils.units", "utils.all",
   "menu.controls", "menu.changelog", "menu.panel",
