@@ -19,8 +19,6 @@ local WALL_MIN = 3 -- spots before a wall is drawn
 local WALL_GAP = 3 -- meters between neighbouring spots that are still one wall (hands are 1 m apart)
 local WALL_APART = 0.5 -- seconds: hands seen this close after the last are the same cast's
 
-local wall_drawn = {} -- spell id .. caster -> the draw pass (its S.zones table) his walls were drawn in
-
 -- the two spots furthest apart, and how far apart they are
 local function wall_axis(pts)
   local a, b, span = pts[1], pts[1], 0
@@ -37,8 +35,8 @@ local function wall_axis(pts)
 end
 
 -- Debug Mode: a wall's spots, length, and how far they stray from a straight line
-local function log_wall(rec, pts, spell, span, ok, a, ux, uy)
-  rec.wall_log = S.now
+local function log_wall(v, pts, spell, span, ok, a, ux, uy)
+  v.wall_log = S.now
   local off = 0
   for _, p in ipairs(pts) do
     off = math.max(off, math.abs((p.x - a.x) * uy - (p.y - a.y) * ux))
@@ -54,14 +52,14 @@ local function log_wall(rec, pts, spell, span, ok, a, ux, uy)
 end
 
 -- neighbouring spots close enough to be one wall, as segments, each a danger lane for the dodge
-local function wall_segments(pts, w)
+local function wall_segments(pts, w, spell)
   local segs = {}
   for i = 2, #pts do
     local p, q = pts[i - 1], pts[i]
     if (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 <= (WALL_GAP * M) ^ 2 then
       table.insert(segs, { p, q })
       C.zone({ kind = "lane", x = p.x, y = p.y, z = p.z, bx = q.x, by = q.y, bz = q.z, r = w,
-        wall = true })
+        wall = true }, spell)
     end
   end
 
@@ -99,8 +97,9 @@ local function draw_hands(pts, rec, spell, owner)
     end)
   end
 
-  if debugging() and S.now - (rec.wall_log or -math.huge) > 1 then
-    log_wall(rec, pts, spell, span, ok, a, ux, uy)
+  local v = C.view(rec)
+  if debugging() and S.now - (v.wall_log or -math.huge) > 1 then
+    log_wall(v, pts, spell, span, ok, a, ux, uy)
   end
 
   if not ok then
@@ -108,27 +107,29 @@ local function draw_hands(pts, rec, spell, owner)
   end
 
   local w = (spell.width or CFG.LANE_WIDTH) * M
-  local segs = wall_segments(pts, w)
+  local segs = wall_segments(pts, w, spell)
   if not C.areas() then
     return -- hidden, but Evade still dodges it
   end
 
-  draw_segments(segs, ux, uy, w)
-  D.world_label(pts[math.ceil(#pts / 2)], spell.name, WHITE)
+  local mid = pts[math.ceil(#pts / 2)]
+  C.queue(spell, function()
+    draw_segments(segs, ux, uy, w)
+    D.world_label(mid, spell.name, WHITE)
+  end)
 end
 
--- The groups of `owner`'s walls of `spell`, or nil when they were drawn already this pass: each
--- hand is a group of its own, and her walls are all drawn once a pass. A pass is told by its own
--- S.zones table, as S.now holds still across the frames of one tick.
-local function wall_groups(owner, spell)
+-- The groups of `owner`'s walls of `spell`, or nil when they were handled already this pass: each
+-- hand is a group of its own, and her walls are all built once a pass.
+local function wall_groups(owner, spell, seen)
   local key = spell.id .. tostring(handle(owner))
-  if wall_drawn[key] == S.zones then
+  if seen[key] then
     return nil
   end
 
-  wall_drawn[key] = S.zones
+  seen[key] = true
   local groups = {}
-  for _, g in pairs(S.list) do
+  for _, g in pairs(S.groups) do
     if g.spell == spell and handle(g.owner) == handle(owner) then
       table.insert(groups, g)
     end
@@ -176,7 +177,7 @@ end
 
 -- Debug Mode: how long after her clip the real hands came, and how far from the clip's wall
 local function log_clip_wall(w, v, spell)
-  w.rec.compared = true
+  C.view(w.rec).compared = true
   local mx, my = 0, 0
   for _, p in ipairs(v.pts) do
     mx, my = mx + p.x / #v.pts, my + p.y / #v.pts
@@ -191,7 +192,7 @@ end
 local function clip_wall_replaced(w, walls, spell)
   for _, v in ipairs(walls) do
     if not v.aimed and v.first >= w.first and #v.pts >= WALL_MIN then
-      if debugging() and not w.rec.compared then
+      if debugging() and not C.view(w.rec).compared then
         log_clip_wall(w, v, spell)
       end
 
@@ -204,8 +205,8 @@ end
 
 -- "wall" spells: each of the caster's walls while its hands are up (`duration_prop`, from its
 -- first hand: its particles fade out after).
-local function draw_wall(_, owner, spell)
-  local groups = wall_groups(owner, spell)
+local function draw_wall(_, owner, spell, seen)
+  local groups = wall_groups(owner, spell, seen)
   if not groups then
     return
   end

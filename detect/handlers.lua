@@ -1,6 +1,6 @@
 -- Spell detection: finds enemy casts from particles, modifiers, animation clips, sounds and
--- bullets, groups them one per cast in S.list, and predicts where each one lands. Drawing and
--- Evade read S.list.
+-- bullets, groups them one per cast in S.groups, and predicts where each one lands. Drawing and
+-- Evade read S.groups.
 --
 -- Per frame, spelldrawer.lua calls scan, then track_modifiers, then track_projectiles. The
 -- game's callbacks call the others.

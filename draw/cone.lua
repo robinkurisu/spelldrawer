@@ -130,13 +130,15 @@ local function draw_cone(rec, owner, spell)
     half = half,
     near = back > 0 and back or nil,
     at = hit and S.now - since + hit,
-  })
+  }, spell)
 
   if not C.areas() then
     return -- hidden, but Evade still dodges it
   end
 
-  draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell)
+  C.queue(spell, function()
+    draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell)
+  end)
 end
 
 return {

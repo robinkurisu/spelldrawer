@@ -20,7 +20,7 @@ local dist2 = P.dist2
 
 local PAWN = C.PAWN
 local is_hero, who = C.is_hero, C.who
-local active_spells, match_particle, match_class = C.active_spells, C.match_particle, C.match_class
+local match_particle, match_class = C.match_particle, C.match_class
 local class_named, casting_spell, in_cast = C.class_named, C.casting_spell, C.in_cast
 local resolve_owner, pawn_id, lacks_ability = C.resolve_owner, C.pawn_id, C.lacks_ability
 local note_holders, known_caster, cast_of = C.note_holders, C.known_caster, C.cast_of
@@ -31,8 +31,10 @@ local samples = require("detect.track").samples
 local carriers = {} -- handle -> a non-hero entity the walk found carrying a spell
 local quiet = {} -- class -> walk looks in a row that found nothing; false: never skipped
 local walk = { i = 1, n = 0, per = 0, round = 0, seen = {} } -- the walk over every entity, a share per frame (see walk_step)
-local scan_ctx -- the last scan's active spells and range, for the walk; nil until a scan ran
+local scan_ctx -- the last scan's range, for the walk; nil until a scan ran
 local pawns_by -- how heroes were last found, logged when it changes
+local mod_pawns = nil -- enemy heroes that can wear a tracked modifier, refreshed every scan
+local near_pawns = {} -- hero handle -> in range on last scan, for the per-frame modifier poll
 
 -- Per-frame modifier poll state: static load-time spell subsets, cached modifier matches
 local mod_on = {} -- hero handle -> spell id -> whether its modifier was on at the last read
@@ -119,7 +121,7 @@ end
 
 local function modifier_started()
   local started = false
-  for _, e in ipairs(S.mod_pawns or S.pawns or {}) do
+  for _, e in ipairs(mod_pawns or S.pawns or {}) do
     if read_modifiers(e) then
       started = true
     end
@@ -163,12 +165,12 @@ local function modifier_pawns()
 end
 
 local function same_poll(old_pawns)
-  if not old_pawns or #old_pawns ~= #S.mod_pawns then
+  if not old_pawns or #old_pawns ~= #mod_pawns then
     return false
   end
 
   for i = 1, #old_pawns do
-    if handle(old_pawns[i]) ~= handle(S.mod_pawns[i]) then
+    if handle(old_pawns[i]) ~= handle(mod_pawns[i]) then
       return false
     end
   end
@@ -206,7 +208,7 @@ end
 local function poll_holders(s)
   for _, e in ipairs(S.holders[s] or {}) do
     local h = valid(e) and handle(e)
-    if h and S.near[h] then
+    if h and near_pawns[h] then
       local casting = (s.aim or s.windup) and in_cast(e, s)
       if is_on(h, s) or casting then
         modifier_group(S.groups, s, e, S.now, casting)
@@ -267,12 +269,12 @@ end
 -- The spell `e`'s particles show, and those of its particles that are that spell's. Ground
 -- tells and `carried` rings are skipped: they are drawn from their own particle events, one per
 -- cast (on a hero a tell is only his aim preview).
-local function particle_spell(e, particles, is_pawn, active)
+local function particle_spell(e, particles, is_pawn)
   local spell
   local matched = {}
 
   for _, p in ipairs(particles) do
-    local s = match_particle(p.name, active)
+    local s = match_particle(p.name)
     local tell = s and s.warning and p.name and p.name:lower():find(s.warning, 1, true)
     -- a hero can carry another's on-hit effect beside his own cast: the first spell's only
     local own = s and not tell and not s.carried and not (is_pawn and lacks_ability(e, s))
@@ -289,20 +291,20 @@ end
 
 -- The spell entity `e` (class `cls`) carries, by particle, class or (a hero) his cast; the
 -- particles of that spell; and how many particles it has.
-local function entity_spell(e, cls, active, spells)
+local function entity_spell(e, cls)
   local is_pawn = cls == PAWN
   local particles = try(e, "get_particles")
   if type(particles) ~= "table" then
     particles = nil
   end
 
-  local spell, matched = particle_spell(e, particles or {}, is_pawn, active)
+  local spell, matched = particle_spell(e, particles or {}, is_pawn)
   if not spell then
-    spell = match_class(e, cls, active)
+    spell = match_class(e, cls)
   end
 
   if not spell and is_pawn then
-    spell = casting_spell(e, spells)
+    spell = casting_spell(e)
   end
 
   if spell and is_pawn and lacks_ability(e, spell) then
@@ -353,7 +355,7 @@ local function walk_look(e, me_o)
     return false
   end
 
-  local spell, _, n = entity_spell(e, cls, scan_ctx.active)
+  local spell, _, n = entity_spell(e, cls)
   if spell or n > 0 then
     quiet[cls] = false
   elseif q then
@@ -507,14 +509,14 @@ local function read_entity(groups, e, cls, me_o)
   local is_pawn = cls == PAWN
   local near = in_range(e, me_o, scan_ctx.far2)
   if is_pawn then
-    S.near[handle(e)] = near
+    near_pawns[handle(e)] = near
   end
 
   if not near then
     return false
   end
 
-  local spell, matched = entity_spell(e, cls, scan_ctx.active, scan_ctx.spells)
+  local spell, matched = entity_spell(e, cls)
   -- a wall's hands are each drawn from their own event, timed
   if spell and spell.motion ~= "wall" then
     group_entity(groups, e, cls, spell, matched)
@@ -646,10 +648,10 @@ local function read_event(groups, idx, ev)
 end
 
 -- S.pawns: every hero on the map, and which spells each holds
-local function scan_heroes(spells)
+local function scan_heroes()
   for _, e in ipairs(hero_pawns()) do
     if valid(e) then
-      note_holders(e, spells)
+      note_holders(e)
       table.insert(S.pawns, e)
     end
   end
@@ -670,12 +672,12 @@ local function scan_entities(groups, me_o)
   end
 end
 
--- reads every particle event, dropping stale ones and those of spells turned off
-local function scan_events(groups, active)
+-- reads every particle event, dropping stale ones
+local function scan_events(groups)
   for idx, ev in pairs(S.events) do
     local stale = S.now - (ev.last or ev.first) > 15
     local long_dead = ev.dead and S.now - ev.dead > 1
-    if stale or long_dead or not active[ev.spell] then
+    if stale or long_dead then
       S.events[idx] = nil
     else
       read_event(groups, idx, ev)
@@ -698,7 +700,7 @@ local function keep_recent_groups(groups)
 end
 
 -- Every CFG.SCAN_EVERY (or at once when a modifier spell starts, or S.next_scan is zeroed):
--- rebuilds S.list from the heroes, the carriers the walk found and the particle events. Between
+-- rebuilds S.groups from the heroes, the carriers the walk found and the particle events. Between
 -- scans it only takes the walk's next step.
 local function scan()
   local t = S.prof_add and U.clock()
@@ -716,28 +718,22 @@ local function scan()
 
   S.next_scan = S.now + CFG.SCAN_EVERY
 
-  local spells = active_spells()
   -- what modifier_started just read
-  local old_pawns = S.mod_pawns
+  local old_pawns = mod_pawns
 
   S.pawn_ids = {}
   S.holders = {}
   S.pawns = {}
-  S.mod_pawns = nil
-  S.near = {} -- hero handle -> in range, for the per-frame modifier poll
+  mod_pawns = nil
+  near_pawns = {}
 
   local groups = {}
   local md = ui.sp_dist:Get() or 0
-  local active = {}
-  for _, s in ipairs(spells) do
-    active[s] = true
-  end
-
-  scan_ctx = { active = active, spells = spells, md = md, far2 = ((md + 20) * M) ^ 2 }
+  scan_ctx = { md = md, far2 = ((md + 20) * M) ^ 2 }
 
   -- heroes first: known_caster reads them, and an ownerless carrier can come before them
-  scan_heroes(spells)
-  S.mod_pawns = modifier_pawns()
+  scan_heroes()
+  mod_pawns = modifier_pawns()
   if not same_poll(old_pawns) then
     modifier_started()
   end
@@ -751,7 +747,7 @@ local function scan()
   scan_entities(groups, me_o)
   t = lap("scan: entities", t)
 
-  scan_events(groups, active)
+  scan_events(groups)
   keep_recent_groups(groups)
 
   -- the latest prediction, which folding matches warnings by
@@ -765,7 +761,6 @@ local function scan()
   fold_into_projectiles(groups)
 
   S.groups = groups
-  S.list = groups
   lap("scan: events and groups", t)
 end
 

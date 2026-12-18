@@ -27,17 +27,18 @@ local function tracked_shot_at(rec, spell, me)
     return nil
   end
 
+  local v = C.view(rec)
   local tx, ty, tz = me.x - p.x, me.y - p.y, me.z + CFG.BODY_Z - p.z
   local pd = math.sqrt(tx * tx + ty * ty + tz * tz)
-  if not rec.shot_t then
-    rec.shot_p, rec.shot_d, rec.shot_t = p, pd, S.now
+  if not v.shot_t then
+    v.shot_p, v.shot_d, v.shot_t = p, pd, S.now
   else
-    local q, dt = rec.shot_p, S.now - rec.shot_t
+    local q, dt = v.shot_p, S.now - v.shot_t
     local mx, my, mz = p.x - q.x, p.y - q.y, p.z - q.z
     local moved = math.sqrt(mx * mx + my * my + mz * mz)
     if dt >= 0.03 and moved > 1 and pd > 1 then
       rec.at_me = rec.at_me or (mx * tx + my * ty + mz * tz) / (moved * pd) >= 0.94
-      rec.closing = math.max(spell.speed, math.min(1.5 * spell.speed, (rec.shot_d - pd) / dt))
+      v.closing = math.max(spell.speed, math.min(1.5 * spell.speed, (v.shot_d - pd) / dt))
     end
   end
 
@@ -45,8 +46,7 @@ local function tracked_shot_at(rec, spell, me)
     return nil
   end
 
-  -- a scan builds its group anew: measured again
-  return S.now + pd / (rec.closing or spell.speed)
+  return S.now + pd / (v.closing or spell.speed)
 end
 
 -- `mark_modifier`: you are its target while you wear its mark (a chain can break before the pull).
@@ -140,16 +140,21 @@ local function draw_target(rec, owner, spell)
     return
   end
 
-  C.zone({ kind = "target", x = me.x, y = me.y, z = me.z, r = HERO_R, at = at })
-  if C.paths() then
-    draw_target_line(o, me, dx, dy)
-  end
-
-  if not C.areas() then
+  C.zone({ kind = "target", x = me.x, y = me.y, z = me.z, r = HERO_R, at = at }, spell)
+  local show_path, show_area = C.paths(), C.areas()
+  if not (show_path or show_area) then
     return -- hidden, but Evade still parries it
   end
 
-  draw_target_rings(me, at, spell)
+  C.queue(spell, function()
+    if show_path then
+      draw_target_line(o, me, dx, dy)
+    end
+
+    if show_area then
+      draw_target_rings(me, at, spell)
+    end
+  end)
 end
 
 return {

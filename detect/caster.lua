@@ -16,18 +16,15 @@ local PAWN = "C_CitadelPlayerPawn"
 local OWNER_FIELDS = { "m_hOwnerEntity", "m_hOwner", "m_hCaster", "m_hAbilityOwner", "m_hOwnerPawn", "m_nOwner" }
 local CAST_GAP = 0.3 -- s: most from a cast to its carried ring's particle
 
--- whether the spell is detected: always, unless it has a `ui` that says no
-local function enabled(s)
-  return not s.ui or s.ui:Get(s.name)
-end
+local last_log = -math.huge -- when a throttled log line was last written
 
 -- at most one line every 0.5 s
 local function log_throttled(msg, ...)
-  if not debugging() or S.now - S.last_log < 0.5 then
+  if not debugging() or math.abs(S.now - last_log) < 0.5 then
     return
   end
 
-  S.last_log = S.now
+  last_log = S.now
   log(msg, ...)
 end
 
@@ -56,8 +53,8 @@ end
 
 local casts = {} -- spell -> its `cast_particle`s of the last second, as { pawn, t }
 local unread = {} -- spell id -> its ability failed to read (logged once)
-local particle_matches = {} -- particle name -> matching entries, worked out once (the registry never changes)
-local class_matches = {} -- class|vdata class -> matching entries, worked out once
+local particle_matches = {} -- particle name -> first matching spell or false, worked out once
+local class_matches = {} -- class|vdata class -> first matching spell or false, worked out once
 
 local CAST_PARTICLES = {} -- entries with a `cast_particle`
 local DASH_SPELLS = {} -- entries with a `dash_particle`
@@ -85,18 +82,6 @@ for _, s in ipairs(SPELLS) do
   s.hero_id = hero_ids[s.hero] -- `hero_id` is written on one entry per hero
 end
 
--- the spells whose menu toggle is on, in registry order
-local function active_spells()
-  local list = {}
-  for _, s in ipairs(SPELLS) do
-    if enabled(s) then
-      table.insert(list, s)
-    end
-  end
-
-  return list
-end
-
 -- whether `str` contains any of `keys`, ignoring case; nil if not. No table built per call: it
 -- runs per matched particle every scan
 local function match_text(str, keys)
@@ -114,56 +99,47 @@ local function match_text(str, keys)
   return nil
 end
 
--- the first of `list` in `active` (any, without it)
-local function first_active(list, active)
-  for _, s in ipairs(list) do
-    if not active or active[s] then
-      return s
-    end
-  end
-
-  return nil
-end
-
--- the first entry (of `active`, if given) a particle name matches; worked out once per name
-local function match_particle(name, active)
+-- the first entry a particle name matches; worked out once per name
+local function match_particle(name)
   if type(name) ~= "string" or name == "" then
     return nil
   end
 
-  local list = particle_matches[name]
-  if not list then
-    list = {}
+  local hit = particle_matches[name]
+  if hit == nil then
+    hit = false
     for _, s in ipairs(SPELLS) do
       if match_text(name, s.particles) and not match_text(name, s.skip) then
-        table.insert(list, s)
+        hit = s
+        break
       end
     end
 
-    particle_matches[name] = list
+    particle_matches[name] = hit
   end
 
-  return first_active(list, active)
+  return hit or nil
 end
 
--- the first entry (of `active`, if given) an entity's class or vdata class matches
-local function match_class(e, cls, active)
+-- the first entry an entity's class or vdata class matches
+local function match_class(e, cls)
   local vdata = try(e, "get_vdata_class_name") or ""
   local key = cls .. "|" .. vdata
 
-  local list = class_matches[key]
-  if not list then
-    list = {}
+  local hit = class_matches[key]
+  if hit == nil then
+    hit = false
     for _, s in ipairs(SPELLS) do
       if match_text(cls, s.classes) or match_text(vdata, s.classes) then
-        table.insert(list, s)
+        hit = s
+        break
       end
     end
 
-    class_matches[key] = list
+    class_matches[key] = hit
   end
 
-  return first_active(list, active)
+  return hit or nil
 end
 
 -- whether a class is named by some entry's `classes`
@@ -194,10 +170,10 @@ local function ab_casting(ab, s, delay_only)
   return ok and on == true
 end
 
--- the first of `spells` ability `ab` is and is casting
-local function ability_cast(ab, spells)
+-- the first spell ability `ab` is and is casting
+local function ability_cast(ab)
   local name = try(ab, "get_name") or ""
-  for _, s in ipairs(spells) do
+  for _, s in ipairs(SPELLS) do
     if s.ability and name:find(s.ability, 1, true) and ab_casting(ab, s) then
       return s
     end
@@ -206,11 +182,11 @@ local function ability_cast(ab, spells)
   return nil
 end
 
--- the first of `spells` hero `e` is casting
-local function casting_spell(e, spells)
+-- the first spell hero `e` is casting
+local function casting_spell(e)
   for _, slot in ipairs(U.SLOTS) do
     local ab = try(e, "get_ability_by_slot", slot)
-    local s = ab and ability_cast(ab, spells)
+    local s = ab and ability_cast(ab)
     if s then
       return s
     end
@@ -303,9 +279,9 @@ local function lacks_ability(pawn, spell)
   return false
 end
 
--- notes hero `e` as a holder of each of `spells` whose ability is `ability_name`
-local function add_holder(e, ability_name, spells)
-  for _, s in ipairs(spells) do
+-- notes hero `e` as a holder of each spell whose ability is `ability_name`
+local function add_holder(e, ability_name)
+  for _, s in ipairs(SPELLS) do
     if s.ability and ability_name:find(s.ability, 1, true) then
       S.holders[s] = S.holders[s] or {}
       table.insert(S.holders[s], e)
@@ -314,12 +290,12 @@ local function add_holder(e, ability_name, spells)
 end
 
 -- S.holders[spell]: the heroes whose readable slots hold it
-local function note_holders(e, spells)
+local function note_holders(e)
   for _, slot in ipairs(U.SLOTS) do
     local ab = try(e, "get_ability_by_slot", slot)
     local name = ab and try(ab, "get_name")
     if name then
-      add_holder(e, name, spells)
+      add_holder(e, name)
     end
   end
 end
@@ -429,14 +405,12 @@ end
 
 return {
   PAWN = PAWN,
-  enabled = enabled,
   log_throttled = log_throttled,
   is_hero = is_hero,
   is_enemy = is_enemy,
   who = who,
   DASH_SPELLS = DASH_SPELLS,
   CAST_SOUNDS = CAST_SOUNDS,
-  active_spells = active_spells,
   match_text = match_text,
   match_particle = match_particle,
   match_class = match_class,

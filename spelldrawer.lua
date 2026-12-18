@@ -99,25 +99,23 @@ callback.on_frame:set(function()
     step("scan", detect.scan)
     step("modifiers", detect.track_modifiers)
     step("projectiles", detect.track_projectiles, global_vars.absoluteframetime())
-    step("sim", sim.update) -- after the projectiles' step, which moves S.rt on, and before the dodge
+    step("zones", draw.update, S.me) -- builds S.zones and queues drawing for on_draw
+    step("sim", sim.update) -- after projectiles (which moves S.rt on) and zones, before dodge
     step("dodge", evade.update)
   else
-    S.list, S.groups, S.events = {}, {}, {}
+    S.groups, S.events, S.zones = {}, {}, {}
     S.dodge, S.melee = nil, nil
+    draw.clear()
     sim.stop()
   end
 end)
 
 callback.on_draw:set(function()
-  S.zones = {} -- the drawing below fills it again; the dodge plans on it next frame
   report("draw", pcall(panel.draw_changelog)) -- before the returns: the menu is open outside a match too
-  if not ui.sp_enable:Get() or not HERO_LIB then return end
-  local lp = S.me
-  if not valid(lp) then return end
+  if not ui.sp_enable:Get() or not HERO_LIB or not valid(S.me) then return end
   local t0 = profiling and clock()
-  for _, rec in pairs(S.list) do report("draw", pcall(draw.draw_entity, rec, lp)) end
-  report("sim", pcall(sim.draw)) -- the Spell Simulator's fake spells: more areas for the dodge
-  if S.dodge and ui.sp_dodge_debug:Get() then report("draw", pcall(draw.draw_dodge, S.dodge)) end
+  draw.render()
+  report("sim", pcall(sim.draw))
   if t0 then prof_add("draw", clock() - t0) end
 end)
 

@@ -88,15 +88,15 @@ local function guard(cmd)
   end
 end
 
--- The speed your own cast holds you to, for the walk's timing (S.crawl): your run as update samples
--- it, 0.1 s apart, once a movement key has been down 0.25 s of it (so no sample has your standing
--- start in it); the faster of the last two, as a turn in the walk dips one.
+-- The speed your own cast holds you to, for the walk's timing (frame.crawl): your run as update
+-- samples it, 0.1 s apart, once a movement key has been down 0.25 s of it (so no sample has your
+-- standing start in it); the faster of the last two, as a turn in the walk dips one.
 -- shortcut: a wall you are held against reads as a crawl too
 local function sample_crawl(cmd)
-  local c = S.crawl
+  local c = frame.crawl
   if not c or abs(S.now - c.at) > 0.1 then
     c = {} -- a new cast
-    S.crawl = c
+    frame.crawl = c
   end
 
   c.at = S.now
@@ -259,7 +259,7 @@ local function steer(cmd)
   charging = charging and charging .. ", being let go"
   -- busy after a spell key of yours (the dash waits on it)
   local st = EModifierState
-  local acting = abs(S.now - (S.spell_key_at or -math.huge)) < 2 and st
+  local acting = abs(S.now - frame.spell_key_at) < 2 and st
     and U.try(S.me, "has_modifier_state", st.MODIFIER_STATE_BUSY_WITH_ACTION) == true
     and "busy after your spell key"
   if acting or Cast.winding() or Cast.channeling() then

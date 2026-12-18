@@ -165,8 +165,8 @@ end
 
 -- one pictured list of `spells` (each with a name and image): click an icon to toggle it; each
 -- icon names its spell unless `tips` says more, and starts ticked unless `on(s)` says no. `how`
--- ("Icon" or "Image") sets its `picture`. Sets each spell's s[key] (s.ui with no key). Returns
--- the row and the names it starts ticked
+-- ("Icon" or "Image") sets its `picture`. Sets each spell's s[key]. Returns the row and the names
+-- it starts ticked
 local function spell_row(grp, name, spells, tips, how, picture, key, on)
   local icons, ticked = {}, {}
   tips = tips or {}
@@ -179,12 +179,12 @@ local function spell_row(grp, name, spells, tips, how, picture, key, on)
   local select = grp:MultiSelect(name, icons, true)
   if how then pcall(select[how], select, picture) end
   pcall(select.UpdateToolTips, select, tips)
-  for _, s in ipairs(spells) do s[key or "ui"] = select end
+  for _, s in ipairs(spells) do s[key] = select end
   return select, ticked
 end
 
 -- The Spells card's lists of enemy spells, shown one at a time by the Editing dropdown. `key`:
--- where each spell keeps its row (the dodge reads s.ui, draw/common the others into each area);
+-- where each spell keeps its row (draw/common reads all five into each area);
 -- `on`, its tick before you change it. One card holds them all, so the
 -- rows of all but Dodge's carry the list in their names (shown without it): two rows of one name
 -- in a card would share a saved setting. Dodge's keep theirs, as their ticks are saved under them

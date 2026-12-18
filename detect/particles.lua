@@ -19,7 +19,7 @@ local log = U.log
 local M = CFG.UNITS_PER_M
 local dist = P.dist
 
-local enabled, log_throttled, is_hero, who = C.enabled, C.log_throttled, C.is_hero, C.who
+local log_throttled, is_hero, who = C.log_throttled, C.is_hero, C.who
 local DASH_SPELLS, match_text, match_particle = C.DASH_SPELLS, C.match_text, C.match_particle
 local resolve_owner, lacks_ability, known_caster, note_cast_particle =
   C.resolve_owner, C.lacks_ability, C.known_caster, C.note_cast_particle
@@ -48,10 +48,12 @@ for _, s in ipairs(SPELLS) do
   end
 end
 
--- the enabled entry whose `dash_particle` this is
+local spare = 0 -- negative keys for tells still playing past a released particle index
+
+-- the entry whose `dash_particle` this is
 local function dash_spell(low)
   for _, s in ipairs(DASH_SPELLS) do
-    if enabled(s) and low:find(s.dash_particle, 1, true) then
+    if low:find(s.dash_particle, 1, true) then
       return s
     end
   end
@@ -89,7 +91,7 @@ end
 -- the target, now
 local function check_target_tells(name)
   for _, s in ipairs(TARGET_PARTICLES) do
-    if enabled(s) and match_text(name, s.target_particles) then
+    if match_text(name, s.target_particles) then
       cast_at_me(s, U.short_name(name))
     end
   end
@@ -109,10 +111,10 @@ local function end_charges(low, owner)
   end
 end
 
--- the enabled entry whose `charge_particle` this is
+-- the entry whose `charge_particle` this is
 local function charge_spell(low)
   for _, s in ipairs(CHARGE_PARTICLES) do
-    if enabled(s) and low:find(s.charge_particle, 1, true) then
+    if low:find(s.charge_particle, 1, true) then
       return s
     end
   end
@@ -142,15 +144,15 @@ local function move_playing_event(index)
     return
   end
 
-  S.spare = (S.spare or 0) - 1
+  spare = spare - 1
   local from = old.spell.id .. ":ev" .. index
-  local to = old.spell.id .. ":ev" .. S.spare
+  local to = old.spell.id .. ":ev" .. spare
   local moved = S.groups[from]
   if moved and moved.warning_ev == index then
-    moved.warning_ev = S.spare
+    moved.warning_ev = spare
   end
 
-  S.events[S.spare] = old
+  S.events[spare] = old
   S.groups[to] = moved
   S.groups[from] = nil
 end
@@ -346,7 +348,7 @@ local function modifier_on_me(mod)
 
   -- a mark with no caster modifier (Death Slam's lock-on) is its own tell
   for _, s in ipairs(MARK_SPELLS) do
-    if enabled(s) and name:find(s.mark_modifier, 1, true) then
+    if name:find(s.mark_modifier, 1, true) then
       cast_at_me(s, "its mark on you")
     end
   end
@@ -372,7 +374,7 @@ local function track_modifier_add(mod, target)
   end
 
   for _, s in ipairs(DASH_SPELLS) do
-    if enabled(s) and abil:find(s.ability, 1, true) and not lacks_ability(target, s) then
+    if abil:find(s.ability, 1, true) and not lacks_ability(target, s) then
       modifier_group(S.groups, s, target, S.now)
       S.next_scan = 0
       if debugging() then

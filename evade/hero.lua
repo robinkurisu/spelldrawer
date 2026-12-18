@@ -8,6 +8,7 @@ local S = U.state
 local abs = math.abs
 
 local WALK_SPEED = require("evade.common").WALK_SPEED
+local frame = require("evade.common").frame
 
 local NOTIFY_GAP = 20 -- seconds between notices while an item stays broken
 local WARN_IMAGE = "panorama/images/hud/icon_warning_png.vtex_c" -- a game image file (pak01_dir.vpk)
@@ -89,7 +90,7 @@ end
 
 -- Your walking speed in units/s with the slows on you now, the slow taken off (0 to 0.9), and true
 -- when it is the crawl your own cast holds you to: no slow reads for that, so it is the speed steer
--- measured (S.crawl).
+-- measured (frame.crawl).
 -- shortcut: whether the slow reads as a percent (30) or a share (0.3) is unmeasured; over 1 is
 -- taken as a percent. Debug Mode's walk line shows it: "slowed, amount unread" means it read 0
 -- while slowed
@@ -105,7 +106,7 @@ local function walk_speed()
 
   slow = math.min(math.max(slow, 0), 0.9)
   local v = speed_stat("EMaxMoveSpeed", WALK_SPEED) * (1 - slow)
-  local c = S.crawl
+  local c = frame.crawl
   if c and c.v and abs(S.now - c.at) < 0.1 and c.v < v then
     return c.v, slow, true
   end

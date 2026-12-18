@@ -70,17 +70,9 @@ local TRACK_MAX = 100 * CFG.UNITS_PER_M -- units/s: faster than a hero's run or 
 -- the parry against an area that outlasts it (`lingers`) goes this long before the hit: until then
 -- you walk away from it, as a dash out of it after the parry has too little time left
 local LINGER_LEAD = 0.1
--- the ways out once walking is too slow, tried in turn, cheapest first: each gets (o, t, goal) and
--- gives a plan or nil and why not. A shield last of all: the hit still lands
-local ESCAPES = {
-  { mode = "dash", try = dash_out },
-  { mode = "spell", try = blink_out },
-  { mode = "counterspell", try = function(o, t) return counterspell(o, t) end }, -- an area, not cast at you
-  { mode = "spell", try = function(o, t, goal) return blink_out(o, t, goal, false, "late") end },
-  { mode = "spell", try = function(o, t, goal) return blink_out(o, t, goal, false, "shield") end },
-}
 
 local dodge_ended = -math.huge -- S.now the last dodge ended
+local may_walk, may_dash = true, true -- whether this dodge may walk / dash (Dodge list + Walking/Dashing)
 local walk_info = { slow = 0, crawl = nil, hold = nil } -- what slowed or held the last plan's walk, for its log line
 
 -- the Tuning sliders read once a frame (Reaction Time after your wind-up is known)
@@ -268,10 +260,9 @@ end
 -- of it: then Counterspell, if it can. Its reaction time is spent once it is tapped, so it isn't
 -- counted again.
 local function dash_running(p, o, hot, t)
-  local react = tuning.react
-  tuning.react = math.max(0, react - (S.now - (p.dashed_at or S.now)))
-  local made = select(2, way_out(o, { o, { x = p.dash.x, y = p.dash.y, z = o.z } }, p.dash.v))
-  tuning.react = react
+  local react = math.max(0, tuning.react - (S.now - (p.dashed_at or S.now)))
+  local made = select(2, way_out(o, { o, { x = p.dash.x, y = p.dash.y, z = o.z } }, p.dash.v,
+    nil, nil, react))
   local cs = hot and t and not p.parried and not made and counterspell(o, t)
   if not cs then
     return
@@ -366,17 +357,18 @@ local function remaining_path(o, path)
   return pts
 end
 
-local function path_gets_out(o, path, speed, tolerance)
+local function path_gets_out(o, path, speed, tolerance, zones)
   if not path then
     return false
   end
 
-  if #frame.zones == 0 then
+  zones = zones or frame.zones
+  if #zones == 0 then
     return true
   end
 
   if #path <= 1 then
-    for _, zn in ipairs(frame.zones) do
+    for _, zn in ipairs(zones) do
       if inside(zn, o.x, o.y, o.z) then
         return false
       end
@@ -385,7 +377,7 @@ local function path_gets_out(o, path, speed, tolerance)
     return true
   end
 
-  local _, ok, slack = way_out(o, path, speed)
+  local _, ok, slack = way_out(o, path, speed, nil, zones)
   return ok == true or tolerance ~= nil and type(slack) == "number" and slack >= -tolerance
 end
 
@@ -416,15 +408,8 @@ local function plan_stands(p, t, o)
     local speed = walk_speed()
     if speed then
       p.path_at = S.now
-      local all = frame.zones
-      if p.gave then
-        frame.zones = less(all, p.gave)
-      end
-
-      local path = remaining_path(o, p.path)
-      local ok = path_gets_out(o, path, speed, PATH_EPS)
-      frame.zones = all
-      if not ok then
+      local zones = p.gave and less(frame.zones, p.gave) or frame.zones
+      if not path_gets_out(o, remaining_path(o, p.path), speed, PATH_EPS, zones) then
         return false
       end
     end
@@ -442,7 +427,7 @@ end
 -- time: kept on when a new search calls it too late, as the search counts your reaction time again
 -- on a walk already moving
 local function walk_on(prev, o)
-  local goal = frame.walk and prev and prev.mode == "walk" and prev.goal
+  local goal = may_walk and prev and prev.mode == "walk" and prev.goal
   if not (goal and not danger(goal.x, goal.y, goal.z)) then
     return false
   end
@@ -472,7 +457,7 @@ local function moves(o)
     end
   end
 
-  frame.walk, frame.dash = walk, dash
+  may_walk, may_dash = walk, dash
 end
 
 -- the walk to cell `c` instead of the plan's goal, if walking it gets out in time; true when it
@@ -501,26 +486,34 @@ local function activation_spell(o, p, t)
     and (blink_out(o, t, p.goal) or blink_out(o, t, p.goal, false, "late"))
 end
 
--- No walk gets out: the ESCAPES in turn, and where each leaves the path. A Counterspell parry
--- against an area that outlasts it walks away until LINGER_LEAD before the hit; else it is blocked
--- where you stand. With none, an urgent area is still walked out of if a walk gets out.
+-- No walk gets out: try each escape cheapest first (dash, escape spell, Counterspell, late escape,
+-- shield). A Counterspell parry against an area that outlasts it walks away until LINGER_LEAD
+-- before the hit; else it is blocked where you stand. With none, an urgent area is still walked out
+-- of if a walk gets out.
 local function pick_escape(o, p, t, tz, walk_ok)
   local whys = {}
-  for _, e in ipairs(ESCAPES) do
-    local d, why
-    if e.mode == "dash" and not frame.dash then
-      why = "no dash: unticked in the Dodge list, or under Dashing"
-    else
-      d, why = e.try(o, t, p.goal)
-    end
-
+  local function take(mode, d, why)
     if d then
-      p.mode, p[e.mode] = e.mode, d
-      break
+      p.mode, p[mode] = mode, d
+      return true
     end
 
     whys[#whys + 1] = why
+    return false
   end
+
+  local dash_d, dash_why
+  if may_dash then
+    dash_d, dash_why = dash_out(o, p.goal)
+  else
+    dash_why = "no dash: unticked in the Dodge list, or under Dashing"
+  end
+
+  local _ = take("dash", dash_d, dash_why)
+    or take("spell", blink_out(o, t, p.goal))
+    or take("counterspell", counterspell(o, t))
+    or take("spell", blink_out(o, t, p.goal, false, "late"))
+    or take("spell", blink_out(o, t, p.goal, false, "shield"))
 
   p.why, p.whys = table.concat(whys, ", "), whys
   if p.mode == "spell" and p.spell.block then
@@ -528,7 +521,7 @@ local function pick_escape(o, p, t, tz, walk_ok)
   elseif p.mode == "dash" or p.mode == "spell" then
     p.goal, p.path = p[p.mode], { { x = o.x, y = o.y, z = o.z }, p[p.mode] }
   elseif p.mode == "counterspell" then
-    if tz and tz.lingers and frame.walk then
+    if tz and tz.lingers and may_walk then
       p.lead = math.min(tuning.counter_lead, LINGER_LEAD) -- walked out along the path until the parry
     else
       p.goal, p.path = nil, nil -- it is blocked where you stand: no walking
@@ -550,7 +543,7 @@ local function plan_once(o, prev, t, tz, urgent)
   local p = search(o)
   local hold = pinned()
   walk_info.slow, walk_info.crawl, walk_info.hold = slow, crawl and speed, hold
-  local walk = frame.walk and not hold
+  local walk = may_walk and not hold
   local walk_ok, walk_slack = false, nil
   if walk and p.goal then
     walk_ok, walk_slack = select(2, way_out(o, p.path, speed))
@@ -572,7 +565,7 @@ local function plan_once(o, prev, t, tz, urgent)
   -- faster than a walk when the walk's slack says so; no walk in the air
   local quick = not act and walk_ok and not walk_on(prev) and not urgent and not airborne() and t
     and walk_slack < WALK_SLACK
-    and frame.dash and dash_out(o, t, p.goal)
+    and may_dash and dash_out(o, p.goal)
   if act then
     p.mode, p.spell = "spell", act
     if act.block then
@@ -771,7 +764,7 @@ local function plan_new(o, prev, t, tz, urgent, hp)
   end
 end
 
--- Once a frame: the plan while you stand in danger, using the areas drawn last frame.
+-- Once a frame: the plan while you stand in danger, using this frame's areas.
 local function update()
   sync_react() -- Auto Reaction Time moves the sliders before they are read
   read_tuning()

@@ -1,6 +1,6 @@
--- World-space drawing of the detected spells: each group in S.list drawn by its spell's `motion`,
--- its danger area handed to Evade (S.zones) as it is drawn, so a drawing hidden by the Draw
--- switches is still dodged.
+-- World-space drawing and danger-area building for detected spells: update() runs in on_frame,
+-- filters S.groups, emits S.zones for Evade immediately, and queues draw work that render()
+-- flushes in on_draw, so a drawing hidden by the Draw switches is still dodged on the same frame.
 --
 -- Names in backticks (`motion`, `contact`, ...) are fields of a spell entry in
 -- spells/ (spells/all.lua).
@@ -48,11 +48,10 @@ local DRAWERS = { -- each `motion` and its drawer; any other is drawn as an "arc
   target = draw_target,
 }
 
--- draws a group by its spell's `motion`
-local function draw_motion(rec, owner, spell)
-  C.state.drawing = spell
-  local draw = DRAWERS[spell.motion] or draw_arc
-  return draw(rec, owner, spell)
+-- builds danger areas and queues drawing for a group by its spell's `motion`
+local function update_motion(rec, owner, spell, wall_seen)
+  local fn = DRAWERS[spell.motion] or draw_arc
+  return fn(rec, owner, spell, wall_seen)
 end
 
 -- A thrown projectile (not a hero) that has gone: it has landed and gone off. Its group is still
@@ -88,10 +87,11 @@ local function filtered(rec, owner, spell, worn)
   end
 
   -- a carried ring (`carried`) is seen where its carrier is
+  local v = C.view(rec)
   local seen_by = spell.carried and valid(rec.caster) and rec.caster or owner
   if ui.sp_fog and ui.sp_fog:Get() then
-    rec.in_sight = rec.in_sight or U.in_sight(seen_by, debugging())
-    if not rec.in_sight then
+    v.in_sight = v.in_sight or U.in_sight(seen_by, debugging())
+    if not v.in_sight then
       return true
     end
   elseif debugging() then
@@ -100,8 +100,8 @@ local function filtered(rec, owner, spell, worn)
 
   local fov = ui.sp_fov and ui.sp_fov:Get()
   if fov and fov < 360 then
-    rec.in_view = rec.in_view or U.in_view(seen_by, fov)
-    if not rec.in_view then
+    v.in_view = v.in_view or U.in_view(seen_by, fov)
+    if not v.in_view then
       return true
     end
   end
@@ -201,9 +201,9 @@ local function draw_points(rec)
   end
 end
 
--- Draws one group, every frame: its spell by its `motion`, a pin and label on it, and its
--- particles' points; or nothing when it is yours or an ally's, or the filters hide it.
-local function draw_entity(rec, lp)
+-- Processes one group in on_frame: emits its danger areas into S.zones and queues its world-space
+-- drawing (motion, pin, label, particle points) for on_draw.
+local function update_entity(rec, lp, wall_seen)
   local owner, spell = rec.owner, rec.spell
   if not valid(owner) or not spell then
     return
@@ -211,8 +211,8 @@ local function draw_entity(rec, lp)
 
   if spell.motion == "arc" and projectile_gone(rec) then
     -- its tell is gone; its shockwave may still be rolling out (only ever set for an enemy's)
-    if rec.wave then
-      U.report("draw", pcall(draw_wave, rec, owner, spell))
+    if C.view(rec).wave then
+      U.report("zones", pcall(draw_wave, rec, owner, spell))
     end
 
     return
@@ -251,20 +251,58 @@ local function draw_entity(rec, lp)
     return
   end
 
-  U.report("draw", pcall(draw_motion, rec, owner, spell))
+  U.report("zones", pcall(update_motion, rec, owner, spell, wall_seen))
 
-  if ui.sp_boxes:Get() then
-    D.world_pin(o, WHITE)
+  local show_pin = ui.sp_boxes:Get()
+  local show_label = ui.sp_labels:Get()
+  local show_pts = ui.sp_points:Get()
+  if show_pin or show_label or show_pts then
+    local label = show_label and fmt("%s %.1fs", spell.name, S.now - rec.first) or nil
+    C.queue(spell, function()
+      if show_pin then
+        D.world_pin(o, WHITE)
+      end
+
+      if label then
+        D.world_label(o, label, WHITE, 8, -10)
+      end
+
+      if show_pts then
+        draw_points(rec)
+      end
+    end)
+  end
+end
+
+-- Once a frame (on_frame, before evade.update): rebuilds S.zones and queues drawing for on_draw.
+local function update(lp)
+  S.zones = {}
+  C.clear_queue()
+  if not valid(lp) then
+    return
   end
 
-  D.world_label(o, fmt("%s %.1fs", spell.name, S.now - rec.first), WHITE, 8, -10)
+  local wall_seen = {}
+  for _, rec in pairs(S.groups) do
+    U.report("zones", pcall(update_entity, rec, lp, wall_seen))
+  end
+end
 
-  if ui.sp_points:Get() then
-    draw_points(rec)
+local function clear()
+  S.zones = {}
+  C.clear_queue()
+end
+
+-- Once a draw pass (on_draw): flushes queued spell drawings and the optional Evade Path overlay.
+local function render()
+  C.render_queue(D.set_spell)
+  if S.dodge and ui.sp_dodge_debug:Get() then
+    U.report("draw", pcall(draw_dodge, S.dodge))
   end
 end
 
 return {
-  draw_entity = draw_entity,
-  draw_dodge = draw_dodge,
+  update = update,
+  clear = clear,
+  render = render,
 }

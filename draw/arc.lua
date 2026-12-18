@@ -218,7 +218,9 @@ local function draw_arc(rec, owner, spell)
 
   local path, i0, i1, land, lands_at, burst, hit_me = still_to_fly(rec, owner, spell)
   if C.paths() and path then
-    draw_path(path, i0, i1)
+    C.queue(spell, function()
+      draw_path(path, i0, i1)
+    end)
   end
 
   if land then
@@ -240,7 +242,7 @@ local function draw_arc(rec, owner, spell)
   local r = burst and hit_me and spell.contact and spell.contact * CFG.UNITS_PER_M or rec.cp_radius
   M.draw_marker(land, owner, spell, fires, rec.first, r)
   if fires and (spell.wave_radius_prop or spell.wave_radius) then
-    rec.wave = { x = land.x, y = land.y, z = land.z, at = fires + spell.wave_time }
+    C.view(rec).wave = { x = land.x, y = land.y, z = land.z, at = fires + spell.wave_time }
     M.draw_wave(rec, owner, spell)
   end
 end

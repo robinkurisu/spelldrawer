@@ -120,7 +120,7 @@ end
 local REACT_BASE, REACT_SLOPE = 0.15, 2
 local REACT_MIN, REACT_MAX = 0.1, 0.5 -- the Reaction Time slider's range: Auto Reaction Time follows up to 175 ms
 local READS_KEPT = 10 -- the ping is the median of the last this many readings, so a spike moves it little
-local ping_label, reads, read_at = nil, {}, -math.huge
+local ping_label, reads, read_at, ping = nil, {}, -math.huge, nil
 local was_auto = nil -- Auto Reaction Time as the sliders last saw it
 
 -- turns the game's ping display on, so its number updates
@@ -132,7 +132,7 @@ local function show_ping()
   end
 end
 
--- once a second: the ping display's number into S.ping, the median of the last readings
+-- once a second: the ping display's number into `ping`, the median of the last readings
 local function read_ping()
   if not panorama or not U.clock or U.clock() - read_at < 1 then return end
   read_at = U.clock()
@@ -149,12 +149,12 @@ local function read_ping()
   if #reads > READS_KEPT then table.remove(reads, 1) end
   local sorted = { table.unpack(reads) }
   table.sort(sorted)
-  S.ping = sorted[(#sorted + 1) // 2]
+  ping = sorted[(#sorted + 1) // 2]
 end
 
 -- Reaction Time from your ping, in the slider's range; nil before a reading
 local function measured_react()
-  return S.ping and math.max(REACT_MIN, math.min(REACT_MAX, REACT_BASE + REACT_SLOPE * S.ping))
+  return ping and math.max(REACT_MIN, math.min(REACT_MAX, REACT_BASE + REACT_SLOPE * ping))
 end
 
 -- Hit Buffer from your ping: the 0.40 s default at ~50 ms (guess: 2026-11-13's parries didn't log
@@ -162,7 +162,7 @@ end
 -- before a reading
 local LEAD_BASE, LEAD_MIN, LEAD_MAX = 0.35, 0.05, 0.55
 local function measured_lead()
-  return S.ping and math.max(LEAD_MIN, math.min(LEAD_MAX, S.ping + LEAD_BASE))
+  return ping and math.max(LEAD_MIN, math.min(LEAD_MAX, ping + LEAD_BASE))
 end
 
 -- a slider moved to `v` (nil: left alone), unless it is already there

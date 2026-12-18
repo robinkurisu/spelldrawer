@@ -15,21 +15,21 @@ local fmt = U.fmt
 local WHITE = D.WHITE
 
 -- Debug Mode: how far and how fast an aura dash really goes, against its vdata speed
-local function log_dash(rec, o, from, spell, speed)
-  rec.dash_log = S.now
+local function log_dash(v, o, from, spell, speed)
+  v.dash_log = S.now
   local moved = math.sqrt((o.x - from.x) ^ 2 + (o.y - from.y) ^ 2) / CFG.UNITS_PER_M
   U.log("%s dash: %.1f m from where first seen, %.2f s on%s", spell.name, moved,
-    S.now - rec.dash_t0,
+    S.now - v.dash_t0,
     speed and fmt(" (DashSpeed covers that in %.2f s)", moved * CFG.UNITS_PER_M / speed) or "")
 end
 
 -- An "aura" dash (`dash_range`): the rest of the dash on the floor, a lane as wide as the ring that
 -- rides on him, from just behind him to a ring's radius past where it ends. The range counts from
 -- where the dash began, so the far end stays put while he travels.
-local function draw_dash_lane(rec, o, range, spell, r)
-  rec.dash_from = rec.dash_from or Vector(o.x, o.y, o.z)
-  rec.dash_t0 = rec.dash_t0 or S.now
-  local from = rec.dash_from
+local function draw_dash_lane(rec, v, o, range, spell, r)
+  v.dash_from = v.dash_from or Vector(o.x, o.y, o.z)
+  v.dash_t0 = v.dash_t0 or S.now
+  local from = v.dash_from
 
   -- once he has moved, the way he went; until then where he aims (a targeted dash goes at its
   -- target)
@@ -65,17 +65,19 @@ local function draw_dash_lane(rec, o, range, spell, r)
     speed = speed,
     at = not speed and S.now or nil,
     delay = rec.fires_at and math.max(0, rec.fires_at - S.now),
-  })
+  }, spell)
 
-  if debugging() and S.now - (rec.dash_log or -1) >= 0.1 then
-    log_dash(rec, o, from, spell, speed)
+  if debugging() and S.now - (v.dash_log or -1) >= 0.1 then
+    log_dash(v, o, from, spell, speed)
   end
 
   if not C.paths() then
     return -- hidden, but Evade still dodges it
   end
 
-  D.floor_strip(o, dx, dy, -r, togo + r, r, o.z + 4, o.z + 4, WHITE)
+  C.queue(spell, function()
+    D.floor_strip(o, dx, dy, -r, togo + r, r, o.z + 4, o.z + 4, WHITE)
+  end)
 end
 
 -- whether an aura is over: its modifier unseen for 2 scans (more than SCAN_EVERY * 1.5, so it can't
@@ -178,17 +180,18 @@ local function draw_aura(rec, owner, spell)
 
   -- `flat`: the ring stays on the floor her wind-up began on as she rises to stamp (Granny Long
   -- Legs)
+  local v = C.view(rec)
   if spell.flat then
-    if rec.flat_at ~= rec.charge_at then
-      rec.flat_at, rec.flat_z = rec.charge_at, o.z
+    if v.flat_at ~= rec.charge_at then
+      v.flat_at, v.flat_z = rec.charge_at, o.z
     end
 
-    o = Vector(o.x, o.y, math.min(o.z, rec.flat_z))
+    o = Vector(o.x, o.y, math.min(o.z, v.flat_z))
   end
 
   local r = U.ability_value(owner, spell, spell.radius_prop, spell.radius or CFG.AURA_RADIUS)
   if dash_range then
-    draw_dash_lane(rec, o, dash_range, spell, r)
+    draw_dash_lane(rec, v, o, dash_range, spell, r)
   end
 
   -- `drift`: she steers the ring after you until it goes off, so it reaches as far as she can still
@@ -205,14 +208,16 @@ local function draw_aura(rec, owner, spell)
       lingers = lingers,
       big = spell.big_area,
       prep = spell.prepare,
-    })
+    }, spell)
   end
 
   if not C.areas() then
     return -- hidden, but Evade still dodges it
   end
 
-  draw_aura_rings(o, r, reach, fires, spell)
+  C.queue(spell, function()
+    draw_aura_rings(o, r, reach, fires, spell)
+  end)
 end
 
 return {

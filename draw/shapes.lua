@@ -10,7 +10,7 @@ local cos = math.cos
 local sin = math.sin
 local pi = math.pi
 
-local state = require("draw.common").state
+local line_weight = 1 -- active spell's stroke multiplier, set only during on_draw
 
 local OFF_SCREEN = 5000 -- pixels: a point further off than this is behind the camera, or far to the side
 local BANDS = 6 -- rings a ground fan is filled in when its centre is off screen
@@ -85,9 +85,12 @@ local function ring_pts(center, radius, segments)
 end
 
 -- line thickness by the spell's danger level: 1 as written, 5 three times as thick
+local function set_spell(spell)
+  line_weight = spell and (1 + (spell.danger or 1)) / 2 or 1
+end
+
 local function weight()
-  local spell = state.drawing
-  return spell and (1 + (spell.danger or 1)) / 2 or 1
+  return line_weight
 end
 
 -- lines between consecutive screen points, skipping false ones
@@ -283,6 +286,7 @@ return {
   ground_point = ground_point,
   ring_pts = ring_pts,
   arc_pts = arc_pts,
+  set_spell = set_spell,
   weight = weight,
   stroke = stroke,
   glow_stroke = glow_stroke,

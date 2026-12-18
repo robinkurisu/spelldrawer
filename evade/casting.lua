@@ -276,7 +276,7 @@ local function own_spells(cmd, p)
   local new = down & ~spell_seen
   spell_seen = down
   if new ~= 0 then
-    S.spell_key_at = S.now -- for steer's dash: busy after it
+    frame.spell_key_at = S.now -- for steer's dash: busy after it
   end
 
   if debugging() then

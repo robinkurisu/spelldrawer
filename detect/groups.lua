@@ -1,5 +1,5 @@
 -- Groups: one per cast, holding what is known of it (its particles, owner, warning,
--- landing). Drawing and Evade read them from S.list.
+-- landing). Drawing and Evade read them from S.groups.
 
 local U = require("utils.all")
 local P = require("detect.predict")
@@ -13,9 +13,11 @@ local ground_below = P.ground_below
 
 local is_hero = require("detect.caster").is_hero
 
+local shot_n = 0 -- counter for bullet-fired shot group keys
+
 local KEPT = { -- fields a group keeps when a scan rebuilds it
-  "logged", "cone_at", "cone_seen", "dash_from", "at_me", "charge_until", "charge_at", "hit_in",
-  "dive", "strike_at", "fires_at", "cast_from", "had_you", "wave", "in_sight", "in_view",
+  "logged", "cone_at", "cone_seen", "at_me", "charge_until", "charge_at", "hit_in",
+  "dive", "strike_at", "fires_at", "cast_from", "view",
 }
 
 -- One group per cast instance (projectile, hero or loose particle), so simultaneous casts stay
@@ -74,9 +76,8 @@ end
 
 -- a group for a cast seen once (a bullet, a clip): kept until its `last`, then CLEAR_DELAY
 local function add_group(g)
-  S.shot_n = S.shot_n + 1
-  S.groups["shot" .. S.shot_n] = g
-  S.list = S.groups
+  shot_n = shot_n + 1
+  S.groups["shot" .. shot_n] = g
   return g
 end
 

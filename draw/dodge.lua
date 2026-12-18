@@ -92,7 +92,6 @@ end
 
 -- Evade Path: the dodge's plan, drawn
 local function draw_dodge(plan)
-  C.state.drawing = nil -- the path is no spell's: drawn at its own thickness, not the last spell's
   draw_cells(plan)
   local col = plan_color(plan)
   local goal = plan.goal

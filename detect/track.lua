@@ -592,7 +592,7 @@ local function track_projectiles(frame_time)
   lay_echoes()
 
   local seen = {}
-  for _, g in pairs(S.list) do
+  for _, g in pairs(S.groups) do
     track_group(g, seen)
   end
 

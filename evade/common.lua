@@ -35,8 +35,8 @@ local frame = { -- what this frame found:
   last_dash = nil, -- where the last dash was tapped from and to, until it is checked
   mods = nil, -- your modifiers, as steer read them for the command it is on
   melee_tap = -math.huge, -- when a heavy melee's parry was last tapped: it roots you as a Counterspell parry does
-  walk = true, -- whether this dodge may walk (plan's moves: the Dodge list and Walking)
-  dash = true, -- whether it may dash (the Dodge list and Dashing)
+  crawl = nil, -- measured crawl speed while your own cast slows you (steer -> hero.walk_speed)
+  spell_key_at = -math.huge, -- when you last pressed a spell key of yours (casting -> steer.try_dash)
 }
 
 -- Per-frame cache of menu readings: the same tick can ask dozens of times, and each read crosses

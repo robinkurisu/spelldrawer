@@ -75,11 +75,12 @@ local function lane_zone(rec, spell, w, a, b, live, len3)
   end
 
   -- `hit_modifier` on you: it already has you (Abrams' drag), nothing left to dodge this cast
-  if spell.hit_modifier and not rec.had_you and C.on_me(spell.hit_modifier) then
-    rec.had_you = true
+  local v = C.view(rec)
+  if spell.hit_modifier and not v.had_you and C.on_me(spell.hit_modifier) then
+    v.had_you = true
   end
 
-  if rec.had_you then
+  if v.had_you then
     return
   end
 
@@ -102,7 +103,7 @@ local function lane_zone(rec, spell, w, a, b, live, len3)
     -- lets go, so its `release` is its hit time until his let-go clip (`strike`) retimes it
     at = rec.charging and (rec.strike_at or not spell.speed and spell.release and S.now + delay) or nil,
     urgent = urgent or nil,
-  })
+  }, spell)
 end
 
 -- the corners of the box's cross-section, as offsets from its path: bottom left, bottom right,
@@ -211,33 +212,35 @@ local function draw_box(rec, w, body, cap, spell, cut_end)
   end
 
   local corners = box_corners(rec, spell, w, dx, dy, len)
-  local function col(alpha)
-    return D.rgba(WHITE, alpha * fade)
-  end
-
-  local function slice(t)
-    return box_slice(corners, a, dx, dy, dz, t)
-  end
-
-  if body then
-    draw_rails(slice, len3, col)
-    -- a thrown shot still in his hand has no slice riding with it
-    local t = ride_t(rec, spell, along, len3)
-    if t >= 0 and t <= 1 then
-      D.stroke(slice(t), col(230), 2)
+  local rt = body and ride_t(rec, spell, along, len3) or nil
+  C.queue(spell, function()
+    local function col(alpha)
+      return D.rgba(WHITE, alpha * fade)
     end
-  end
 
-  local e = slice(1)
-  if cap then
-    D.quad(e[1], e[2], e[3], e[4], col(60 + 40 * sin(S.rt * 6)))
-    D.stroke(e, col(45), 7)
-    if ui.sp_labels:Get() and e[1] then
-      D.text(Vec2(e[1].x + 8, e[1].y - 8), spell.name .. " hit", col(255))
+    local function slice(t)
+      return box_slice(corners, a, dx, dy, dz, t)
     end
-  end
 
-  D.stroke(e, col(240), 2)
+    if body then
+      draw_rails(slice, len3, col)
+      -- a thrown shot still in his hand has no slice riding with it
+      if rt >= 0 and rt <= 1 then
+        D.stroke(slice(rt), col(230), 2)
+      end
+    end
+
+    local e = slice(1)
+    if cap then
+      D.quad(e[1], e[2], e[3], e[4], col(60 + 40 * sin(S.rt * 6)))
+      D.stroke(e, col(45), 7)
+      if ui.sp_labels:Get() and e[1] then
+        D.text(Vec2(e[1].x + 8, e[1].y - 8), spell.name .. " hit", col(255))
+      end
+    end
+
+    D.stroke(e, col(240), 2)
+  end)
 end
 
 -- How far along the lane (0-1) unit `u` stops the shot, or nil: past `t0`, within the lane's width
@@ -286,14 +289,15 @@ local function blocked_lane(rec, owner, spell, w)
   end
 
   -- a shot that got to the unit it was cut at stopped there for good, not flying on past it
-  if rec.cut_t and t0 >= rec.cut_t then
-    rec.stopped = rec.stopped or rec.cut_t
+  local v = C.view(rec)
+  if v.cut_t and t0 >= v.cut_t then
+    v.stopped = v.stopped or v.cut_t
   end
 
   local so = spell.ally_pass and try(owner, "get_origin")
   local pass2 = so and (spell.ally_pass * CFG.UNITS_PER_M) ^ 2
-  local best, by = rec.stopped, nil
-  local units = rec.stopped and {} or U.blockers(owner, spell.blocked_by, debugging())
+  local best, by = v.stopped, nil
+  local units = v.stopped and {} or U.blockers(owner, spell.blocked_by, debugging())
   for _, u in ipairs(units) do
     local t = blocker_t(u, a, ex, ey, ez, len2, t0, w, so, pass2)
     if t and (not best or t < best) then
@@ -301,13 +305,13 @@ local function blocked_lane(rec, owner, spell, w)
     end
   end
 
-  rec.cut_t = best
+  v.cut_t = best
   if not best then
     return nil
   end
 
-  if by and debugging() and rec.blocked_by ~= by.e then
-    rec.blocked_by = by.e
+  if by and debugging() and v.blocked_by ~= by.e then
+    v.blocked_by = by.e
     U.log("%s stopped by a %s %.1f m along its lane", spell.name, by.kind,
       best * math.sqrt(len2) / CFG.UNITS_PER_M)
   end
@@ -378,10 +382,14 @@ local function draw_line(rec, owner, spell)
   elseif rec.path then
     draw_box(rec, w, C.paths() and not flat, C.areas() and not flat, spell, cut_end)
     if flat and C.paths() then
-      local dx, dy = land.x - rec.pos.x, land.y - rec.pos.y
+      local pos = rec.pos
+      local dx, dy = land.x - pos.x, land.y - pos.y
       local len = math.sqrt(dx * dx + dy * dy)
       if len > 1 then
-        D.floor_strip(rec.pos, dx / len, dy / len, 0, len + w, w, rec.pos.z, land.z, WHITE)
+        local ux, uy = dx / len, dy / len
+        C.queue(spell, function()
+          D.floor_strip(pos, ux, uy, 0, len + w, w, pos.z, land.z, WHITE)
+        end)
       end
     end
   end

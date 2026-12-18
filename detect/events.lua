@@ -24,7 +24,7 @@ local raise = P.raise
 local along = P.along
 local trace_frac = P.trace_frac
 
-local enabled, is_hero, is_enemy, who = C.enabled, C.is_hero, C.is_enemy, C.who
+local is_hero, is_enemy, who = C.is_hero, C.is_enemy, C.who
 local resolve_owner, lacks_ability, known_caster = C.resolve_owner, C.lacks_ability, C.known_caster
 local CAST_SOUNDS = C.CAST_SOUNDS
 local mod_key, group_for, modifier_group = G.mod_key, G.group_for, G.modifier_group
@@ -51,6 +51,10 @@ end
 
 -- a sound event's name, nil when it doesn't read
 local function sound_name(ev)
+  if not sound then
+    return nil
+  end
+
   local ok, name = pcall(sound.name, field(ev, "soundevent_hash"))
   return ok and type(name) == "string" and name or nil
 end
@@ -93,7 +97,6 @@ local function cast_at_me(s, why)
     g.caster = caster
     g.at_me = true
     g.last = S.now + (s.hit_delay or 0) + fly
-    S.list = S.groups
   end
 
   if debugging() then
@@ -130,7 +133,6 @@ local function start_charge(s, pawn, hit)
   end
 
   S.next_scan = 0
-  S.list = S.groups
 
   if debugging() then
     local _, src = U.aim_dir(pawn)
@@ -180,7 +182,6 @@ local function cast_shot(s, ent, why)
   g.at_me = nil
   g.cast_from = try(ent, "get_origin")
   g.last = S.now + (s.hit_delay or 0) + range / s.speed + 0.5
-  S.list = S.groups
 
   if debugging() then
     log("%s cast by %s, from his %s", s.name, who(ent), why)
@@ -295,36 +296,27 @@ end
 
 -- === Bullet callback ===
 
-local function bullet_candidates(weapon)
-  if bullet_matches[weapon] then
-    return bullet_matches[weapon]
-  end
-
-  local list = {}
-  local wname = weapon:lower()
-  for _, s in ipairs(SPELLS) do
-    local key = s.bullet or s.ability
-    local fired = s.motion == "line" or s.motion == "arc" and s.speed
-    if fired and key and wname:find(key:lower(), 1, true) then
-      table.insert(list, s)
-    end
-  end
-
-  bullet_matches[weapon] = list
-  return list
-end
-
 local function bullet_spell(weapon)
-  for _, s in ipairs(bullet_candidates(weapon)) do
-    if enabled(s) then
-      return s
+  local hit = bullet_matches[weapon]
+  if hit == nil then
+    hit = false
+    local wname = weapon:lower()
+    for _, s in ipairs(SPELLS) do
+      local key = s.bullet or s.ability
+      local fired = s.motion == "line" or s.motion == "arc" and s.speed
+      if fired and key and wname:find(key:lower(), 1, true) then
+        hit = s
+        break
+      end
     end
+
+    bullet_matches[weapon] = hit
   end
 
-  return nil
+  return hit or nil
 end
 
-local function fire_lob(d, spell, owner)
+local function fire_lob(d, spell, owner, shot)
   local o, dir = d.start_pos, d.direction
   local v = Vector(dir.x * spell.speed, dir.y * spell.speed, dir.z * spell.speed)
   local land, path = P.predict_arc(o, v, spell, owner)
@@ -333,10 +325,10 @@ local function fire_lob(d, spell, owner)
   end
 
   local flight = (#path - 1) * CFG.ARC_DT
-  if S.last_shot then
-    S.last_shot.land = land
-    S.last_shot.lands_at = S.now + flight
-    S.last_shot.path = path
+  if shot then
+    shot.land = land
+    shot.lands_at = S.now + flight
+    shot.path = path
   end
 
   add_shot(spell, owner, land, path, S.now + flight + (spell.stays or 0), S.now + flight)
@@ -391,12 +383,10 @@ local function track_bullet(d)
     return
   end
 
-  if debugging() then
-    S.last_shot = { spell = spell, from = d.start_pos, t = S.now }
-  end
+  local shot = debug_log.note_shot(spell, d.start_pos)
 
   if spell.motion == "arc" then
-    fire_lob(d, spell, owner)
+    fire_lob(d, spell, owner, shot)
     return
   end
 
@@ -489,7 +479,7 @@ local function throw_clips(ent, name)
 
   for _, e in ipairs(list) do
     local s = e.s
-    if enabled(s) and not lacks_ability(ent, s) then
+    if not lacks_ability(ent, s) then
       if e.lob then
         lob_shot(s, ent)
       else
@@ -560,7 +550,7 @@ local function aim_cast_clip(s, ent, h, name)
   end
 
   local hi = s.aim_gap and s.aim_gap[2] or 2
-  if is_aimed_cast(s, c, pv, hi) and enabled(s) then
+  if is_aimed_cast(s, c, pv, hi) then
     c.aim = nil
     c.cast = nil
     cast_shot(s, ent, cast .. " clip")
@@ -592,7 +582,7 @@ local function enemy_clip(ent, name)
   local walls = WALL_BY_CLIP[name]
   if walls then
     for _, s in ipairs(walls) do
-      if enabled(s) and not lacks_ability(ent, s) then
+      if not lacks_ability(ent, s) then
         aim_wall(s, ent)
       end
     end
@@ -624,7 +614,7 @@ local function track_animation(ent, clip)
   local charges = CHARGE_BY_CLIP[name]
   if charges then
     for _, c in ipairs(charges) do
-      if enabled(c.s) and not lacks_ability(ent, c.s) then
+      if not lacks_ability(ent, c.s) then
         start_charge(c.s, ent, c.hit)
       end
     end
@@ -647,7 +637,7 @@ end
 
 local function cast_by_sound(sname, src)
   local s = CAST_SOUNDS[sname or ""]
-  if not (s and enabled(s)) then
+  if not s then
     return
   end
 

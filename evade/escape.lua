@@ -98,15 +98,16 @@ local function exit_along(zn, pts)
   return exit
 end
 
--- Moving from `o` along `pts` (o first) at `v` units/s, `react` (and `delay`, an ability dash's cast
--- delay) from now: the seconds until you are out of every area for good; whether each one is left
--- before it hits, each by its own time, not the soonest (a wave, `grow`, is left by the time it is
--- at its edge); and the least any hit is beaten by (huge if none says when).
-local function way_out(o, pts, v, delay)
-  local react = tuning.react + (delay or 0)
-  local out, gain, fail = react, false, false
+-- Moving from `o` along `pts` (o first) at `v` units/s, `react` (defaults to tuning.react, plus
+-- `delay`, an ability dash's cast delay) from now against `zones` (defaults to frame.zones): the
+-- seconds until you are out of every area for good; whether each one is left before it hits, each
+-- by its own time, not the soonest (a wave, `grow`, is left by the time it is at its edge); and
+-- the least any hit is beaten by (huge if none says when).
+local function way_out(o, pts, v, delay, zones, react)
+  local wait = (react or tuning.react) + (delay or 0)
+  local out, gain, fail = wait, false, false
   local slack = math.huge
-  for _, zn in ipairs(frame.zones) do
+  for _, zn in ipairs(zones or frame.zones) do
     local exit = exit_along(zn, pts)
     if exit == nil then
       -- the path ends inside this area: it never gets out of it
@@ -125,7 +126,7 @@ local function way_out(o, pts, v, delay)
       end
 
       if not skip then
-        local time = react + exit / v
+        local time = wait + exit / v
         out = math.max(out, time)
         -- A past deadline (`t < 0`) is a live area with no hit left to meet, not a failure: you
         -- still have to exit it, but any exit counts and no slack is charged against it.
@@ -246,7 +247,7 @@ end
 -- A dash that gets you clear in time: of the 8 key directions round the camera, cut short at a
 -- wall, the best ending outside every area and crossing out of each before it hits; else nil and
 -- why not.
-local function dash_out(o, _, goal)
+local function dash_out(o, goal)
   goal = around.toward or goal -- Aggressive Dodge: of equals, the dash ending nearest him
   local h = pinned()
   if h then

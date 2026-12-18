@@ -45,6 +45,7 @@ local recent = S.recent -- what enemies did lately; U.state's table, as Evade re
 local probe_until = -math.huge -- the cast probe is open until then...
 local probe_ent = nil -- ...on this hero
 local probes = {} -- particle index -> a skipped effect, measured against the last shot
+local last_shot = nil -- Debug Mode: the last bullet shot, to measure skipped effects against
 local anim_seen = {} -- "hero:clip" -> logged once
 local unmatched_bullets = {} -- weapon name -> its bullets matched no spell (logged once)
 
@@ -168,6 +169,16 @@ function debug_log.aim_off_you(pawn)
   return ("%.0f"):format(math.deg(math.acos(cos)))
 end
 
+-- Debug Mode: records the last bullet shot so skipped effects (orbs, impacts) can be measured against it
+function debug_log.note_shot(spell, from)
+  if not debugging() then
+    return nil
+  end
+
+  last_shot = { spell = spell, from = from, t = S.now }
+  return last_shot
+end
+
 -- Debug Mode: the particle for the cast probe and Evade's history, and a bullet spell's skipped
 -- effect (an orb's hover, its impact) to measure against the last shot
 function debug_log.particle(d, owner)
@@ -177,8 +188,8 @@ function debug_log.particle(d, owner)
   cast_probe(valid(owner) and owner or d.entity, "particle %s, owner %s, on %s", d.name,
     valid(owner) and who(owner) or "none", tostring(on))
 
-  local shot = S.last_shot
-  if shot and S.now - shot.t < 6 and shot.spell.skip and match_text(d.name, shot.spell.skip) then
+  local shot = last_shot
+  if shot and math.abs(S.now - shot.t) < 6 and shot.spell.skip and match_text(d.name, shot.spell.skip) then
     probes[d.index] = { shot = shot, name = d.name }
   end
 end

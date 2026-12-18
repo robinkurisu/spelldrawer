@@ -1,5 +1,5 @@
--- Shared state and helpers for the drawing modules: the spell being drawn, the two Draw switches,
--- and the danger areas handed to Evade.
+-- Shared state and helpers for the drawing modules: the per-frame draw queue, per-group view state,
+-- the two Draw switches, and the danger areas handed to Evade.
 
 local U = require("utils.all")
 local ui = require("menu.controls").ui
@@ -8,9 +8,44 @@ local S = U.state
 
 local PULSE_PERIOD = 1.2 -- seconds per shockwave
 
-local state = { -- what the current draw pass is drawing:
-  drawing = nil, -- the spell: its danger sets line thickness and its zones' danger
-}
+-- Per-frame draw queue filled in on_frame and flushed in on_draw: parallel arrays avoid per-item
+-- wrapper tables.
+local draw_spells, draw_fns, draw_n = {}, {}, 0
+
+local function clear_queue()
+  for i = 1, draw_n do
+    draw_spells[i], draw_fns[i] = nil, nil
+  end
+
+  draw_n = 0
+end
+
+local function queue(spell, fn)
+  draw_n = draw_n + 1
+  draw_spells[draw_n] = spell
+  draw_fns[draw_n] = fn
+end
+
+local function render_queue(set_spell)
+  for i = 1, draw_n do
+    set_spell(draw_spells[i])
+    U.report("draw", pcall(draw_fns[i]))
+  end
+
+  set_spell(nil)
+end
+
+-- Per-group state owned by draw/ (filtering, collision cut, shockwaves, log timers). Kept in
+-- rec.view so detect/groups' KEPT carries all of it across periodic scans in one slot.
+local function view(rec)
+  local v = rec.view
+  if not v then
+    v = {}
+    rec.view = v
+  end
+
+  return v
+end
 
 -- Landing Marker: whether areas on the ground (landings, rings, cones, the ring on you) are shown.
 -- Each Draw switch only hides the drawing: the danger area is still handed to Evade first.
@@ -74,8 +109,7 @@ end
 -- Its spell's ticks in the Spells tab's lists, read here once a spell per tick: `dodge`, `items`
 -- and `escape` false when unticked in Dodge's, Items' or Escapes', `marked` the Dangerous list's
 -- and `deadly` the Extreme list's (nil: unread).
-local function zone(z)
-  local spell = state.drawing
+local function zone(z, spell)
   local t = spell_ticks(spell)
   z.danger = spell and spell.danger or 1
   z.cc = spell and spell.cc -- crowd control, for Unstoppable
@@ -99,7 +133,10 @@ end
 
 return {
   PULSE_PERIOD = PULSE_PERIOD,
-  state = state,
+  clear_queue = clear_queue,
+  queue = queue,
+  render_queue = render_queue,
+  view = view,
   areas = areas,
   paths = paths,
   zone = zone,

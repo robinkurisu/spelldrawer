@@ -15,8 +15,8 @@ local abs = math.abs
 local atan = math.atan
 local sqrt = math.sqrt
 
-local state = require("draw.common").state
 local zone = require("draw.common").zone
+local set_spell = require("draw.shapes").set_spell
 local tuned = require("evade.common").tuned
 local ticked = require("evade.common").ticked
 local tuning = require("evade.common").tuning
@@ -272,33 +272,33 @@ local function update()
   end
 
   -- abs: curtime restarts on each map
-  if abs(S.now - fired_at) < num("sp_sim_rate") then
-    return
+  if abs(S.now - fired_at) >= num("sp_sim_rate") then
+    fired_at = S.now
+    local f = U.aim_dir(S.me)
+    local yaw = f and atan(f.y, f.x) or 0
+    local warn = num("sp_sim_warn")
+    for _ = 1, num("sp_sim_burst") do
+      live[#live + 1] = spells.spawn(o, yaw, warn)
+    end
   end
 
-  fired_at = S.now
-  local f = U.aim_dir(S.me)
-  local yaw = f and atan(f.y, f.x) or 0
-  local warn = num("sp_sim_warn")
-  for _ = 1, num("sp_sim_burst") do
-    live[#live + 1] = spells.spawn(o, yaw, warn)
+  -- Emit each active fake spell's area into S.zones now, before evade.update plans on this frame.
+  for _, sp in ipairs(live) do
+    local z = spells.area(sp)
+    zone(z, sp.spell)
+    sp.zone = z -- its danger and ticks as Evade got them, for why no plan was made
   end
 end
 
--- Once a draw pass, after the real spells: each fake spell's area handed to Evade and drawn, then
--- the scoreboard. Off, no spell is up (update's stop), and the scoreboard still shows the last run.
+-- Once a draw pass, after the real spells: draws each fake spell and the scoreboard.
 local function draw()
   for _, sp in ipairs(live) do
-    -- its danger and its ticks in the Spells tab: answered as the real spell is, by a walk, a
-    -- dash, an item or an escape spell
-    state.drawing = sp.spell
-    local z = spells.area(sp)
-    zone(z)
-    sp.zone = z -- its danger and ticks as Evade got them, for why no plan was made
+    local z = sp.zone or spells.area(sp)
+    set_spell(sp.spell)
     spells.draw(sp, z)
   end
 
-  state.drawing = nil
+  set_spell(nil)
   if switched("sp_sim_board") then
     score.draw(switched("sp_sim"))
   end
