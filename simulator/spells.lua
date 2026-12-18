@@ -5,6 +5,7 @@
 
 local U = require("utils.all")
 local SPELLS = require("spells.all")
+local D = require("draw.shapes")
 
 local CFG = U.CFG
 local S = U.state
@@ -14,14 +15,7 @@ local cos = math.cos
 local sin = math.sin
 local sqrt = math.sqrt
 local pi = math.pi
-
-local project = require("draw.shapes").project
-local rgba = require("draw.shapes").rgba
-local quad = require("draw.shapes").quad
-local arc_pts = require("draw.shapes").arc_pts
-local stroke = require("draw.shapes").stroke
-local world_ring = require("draw.shapes").world_ring
-local ground_fan = require("draw.shapes").ground_fan
+local WHITE = D.WHITE
 
 local M = CFG.UNITS_PER_M
 local PAD = CFG.HERO_R -- units: an area's edge this close to your middle touches your body
@@ -32,7 +26,6 @@ local DIST = 20 * M
 -- lane 0.75 m a side aimed that far off still clips you one time in two
 local SCATTER = 1.5 * M
 local PAST = 10 * M -- units a lane runs on past where it is aimed
-local LANE_TOP = 40 -- units a lane's box reaches over its path at most (draw/line's BOX_HALF_HEIGHT)
 local LANE_STEPS = 12 -- pieces a lane's edges are drawn in, so they still draw with one end off screen
 local CONE_STAND = 0.6 -- a cone's caster stands this share of its reach from where it is aimed
 -- A circle wider than BIG is centred off you, so you stand BIG_IN inside its edge. On you, no dash
@@ -40,7 +33,6 @@ local CONE_STAND = 0.6 -- a cone's caster stands this share of its reach from wh
 -- dodge gave up the wave's other spells to it (2026-12-04, 13 of 13 in three runs)
 local BIG = 12 * M
 local BIG_IN = 6 * M
-local COLOR = Color(255, 255, 255) -- every fake spell: white
 local KIND = { line = "lane", aura = "circle", arc = "circle", cone = "cone" } -- a `motion` as an area's kind
 
 -- The spells a fake copy can be made of: a line with a speed and a range, a ring or a cone. One
@@ -209,37 +201,9 @@ end
 local function judge(sp, o, g)
   g = g or gap(sp, o.x, o.y)
   if sp.kind ~= "lane" then
-    -- a wave hits when its front reaches you, before it reaches its full radius
-    if sp.grow then
-      if g < PAD then
-        return "hit", PAD - g
-      end
-
-      if S.now >= sp.at then
-        return "dodged", g - PAD
-      end
-
-      return nil
-    end
-
-    -- an area that lingers is still a hit whenever you are in it up to its `linger_until`
-    if sp.linger_until then
-      if S.now < sp.at then
-        return nil
-      end
-
-      if g < PAD then
-        return "hit", PAD - g
-      end
-
-      if S.now >= sp.linger_until then
-        return "dodged", g - PAD
-      end
-
-      return nil
-    end
-
-    if S.now < sp.at then
+    local start_t = sp.grow and sp.born or sp.at
+    local end_t = sp.linger_until or sp.at
+    if S.now < start_t then
       return nil
     end
 
@@ -247,7 +211,11 @@ local function judge(sp, o, g)
       return "hit", PAD - g
     end
 
-    return "dodged", g - PAD
+    if S.now >= end_t then
+      return "dodged", g - PAD
+    end
+
+    return nil
   end
 
   if S.rt - sp.rt0 < sp.delay then
@@ -285,7 +253,7 @@ local function area(sp)
   local u = travelled(sp) / sp.len
   local wait = sp.delay - (S.rt - sp.rt0)
   z.bx, z.by, z.bz = sp.bx, sp.by, sp.z
-  z.top = math.min(sp.r, LANE_TOP)
+  z.top = math.min(sp.r, CFG.BOX_HALF_HEIGHT)
   z.px, z.py = sp.x + (sp.bx - sp.x) * u, sp.y + (sp.by - sp.y) * u
   z.speed = sp.speed
   z.delay = wait > 0 and wait or nil
@@ -294,22 +262,9 @@ end
 
 -- a lane on the ground: its two edges, filled between, and a ring where its shot is (`z`'s px, py)
 local function draw_lane(sp, z)
-  local nx, ny = -(sp.by - sp.y) / sp.len * sp.r, (sp.bx - sp.x) / sp.len * sp.r
-  local left, right = {}, {}
-  for i = 0, LANE_STEPS do
-    local x = sp.x + (sp.bx - sp.x) * i / LANE_STEPS
-    local y = sp.y + (sp.by - sp.y) * i / LANE_STEPS
-    left[i + 1] = project(Vector(x + nx, y + ny, sp.z + 4)) or false
-    right[i + 1] = project(Vector(x - nx, y - ny, sp.z + 4)) or false
-  end
-
-  for i = 2, #left do
-    quad(left[i - 1], left[i], right[i], right[i - 1], rgba(COLOR, 28))
-  end
-
-  stroke(left, rgba(COLOR, 230), 2)
-  stroke(right, rgba(COLOR, 230), 2)
-  world_ring(Vector(z.px, z.py, sp.z + 4), sp.r, rgba(COLOR, 255), 2, 16)
+  local dx, dy = (sp.bx - sp.x) / sp.len, (sp.by - sp.y) / sp.len
+  D.floor_strip(sp, dx, dy, 0, sp.len, sp.r, sp.z + 4, sp.z + 4, WHITE, LANE_STEPS, 28, false)
+  D.world_ring(Vector(z.px, z.py, sp.z + 4), sp.r, D.rgba(WHITE, 255), 2, 16)
 end
 
 -- A fake spell, drawn whatever the Visuals switches say: you can't test against what you can't
@@ -322,14 +277,14 @@ local function draw_spell(sp, z)
   local c = Vector(sp.x, sp.y, sp.z + 4) -- just above the floor, so it doesn't flicker into it
   local done = math.max(0, math.min(1, (S.now - sp.born) / math.max(0.01, sp.at - sp.born)))
   if sp.kind == "circle" then
-    ground_fan(c, sp.r, 0, 2 * pi, 32, COLOR, 28)
-    world_ring(c, sp.r * done, rgba(COLOR, 180), 1.5, 24)
+    D.ground_fan(c, sp.r, 0, 2 * pi, 32, WHITE, 28)
+    D.world_ring(c, sp.r * done, D.rgba(WHITE, 180), 1.5, 24)
     return
   end
 
   local a0, a1 = sp.yaw - sp.half, sp.yaw + sp.half
-  ground_fan(c, sp.r, a0, a1, 16, COLOR, 28)
-  stroke(arc_pts(c, sp.r * done, a0, a1, 12), rgba(COLOR, 180), 1.5)
+  D.ground_fan(c, sp.r, a0, a1, 16, WHITE, 28)
+  D.stroke(D.arc_pts(c, sp.r * done, a0, a1, 12), D.rgba(WHITE, 180), 1.5)
 end
 
 return {

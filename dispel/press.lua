@@ -28,7 +28,6 @@ local REACT_MIN, REACT_MAX = 0.25, 0.8
 local URGENT_MIN, URGENT_MAX = 0.1, 0.3 -- the same for a level 3 debuff: a quicker reaction
 local CONFIRM = 0.4 -- seconds a cast at an ally is confirmed with clicks, at most
 local CLICK_FOR = 0.15 -- seconds of clicks after the press: the cast is taken by then
-local CLICK_KEY = InputBitMask_t and InputBitMask_t.IN_ATTACK or 1 -- your left click
 
 local confirm = nil -- { ally, key, name, buff, at, n, had, taken }: the cast at an ally being confirmed
 local scanned_at = -math.huge -- when the debuffs were last read
@@ -41,13 +40,7 @@ local function aim_at(cmd, ally, item, on_aimed)
     return nil
   end
 
-  return cmd:aim({
-    aim_pos = Vector(o.x, o.y, o.z + CFG.BODY_Z),
-    target_ent = ally,
-    ability_ent = item,
-    aim_type = aim and aim.type.SILENT or 2,
-    on_aimed_callback = on_aimed,
-  })
+  return U.silent_aim(cmd, Vector(o.x, o.y, o.z + CFG.BODY_Z), ally, item, on_aimed)
 end
 
 -- Debug Mode: how a cast at an ally went
@@ -95,11 +88,7 @@ local function confirming(cmd)
     end
 
     c.n = c.n + 1
-    if c.n % 2 == 1 then
-      cmd:press(CLICK_KEY)
-    elseif (math.tointeger(U.try(cmd, "get_orig_buttons_down_mask")) or 0) & CLICK_KEY ~= 0 then
-      cmd:release(CLICK_KEY) -- held fire button: let go so the next odd command is a fresh click
-    end
+    U.confirm_click(cmd, c.n)
   end)
   return true
 end

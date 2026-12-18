@@ -1,9 +1,13 @@
--- The periodic scan: rebuilds the groups from the heroes, the entities that carry a spell
--- (found by a walk over the map, a share per frame) and the particle events.
+-- The periodic scan and per-frame modifier poll: rebuilds the groups from the heroes, the entities
+-- that carry a spell (found by a walk over the map, a share per frame) and the particle events,
+-- and catches dashes/leaps the moment their modifier comes on a hero.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local SPELLS = require("spells.all")
+local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
 local P = require("detect.predict")
+local C = require("detect.caster")
+local G = require("detect.groups")
 
 local CFG = U.CFG
 local S = U.state
@@ -14,42 +18,216 @@ local log = U.log
 local M = CFG.UNITS_PER_M
 local dist2 = P.dist2
 
-local debugging = require("detect.common").debugging
-local is_hero = require("detect.common").is_hero
-local who = require("detect.common").who
-local active_spells = require("detect.caster").active_spells
-local match_particle = require("detect.caster").match_particle
-local match_class = require("detect.caster").match_class
-local class_named = require("detect.caster").class_named
-local casting_spell = require("detect.caster").casting_spell
-local in_cast = require("detect.caster").in_cast
-local resolve_owner = require("detect.caster").resolve_owner
-local pawn_id = require("detect.caster").pawn_id
-local lacks_ability = require("detect.caster").lacks_ability
-local note_holders = require("detect.caster").note_holders
-local known_caster = require("detect.caster").known_caster
-local cast_of = require("detect.caster").cast_of
-local group_for = require("detect.groups").group_for
-local modifier_group = require("detect.groups").modifier_group
-local proj_key = require("detect.groups").proj_key
-local note_particle = require("detect.groups").note_particle
-local note_cone = require("detect.groups").note_cone
-local fold_into_projectiles = require("detect.groups").fold_into_projectiles
+local PAWN = C.PAWN
+local is_hero, who = C.is_hero, C.who
+local active_spells, match_particle, match_class = C.active_spells, C.match_particle, C.match_class
+local class_named, casting_spell, in_cast = C.class_named, C.casting_spell, C.in_cast
+local resolve_owner, pawn_id, lacks_ability = C.resolve_owner, C.pawn_id, C.lacks_ability
+local note_holders, known_caster, cast_of = C.note_holders, C.known_caster, C.cast_of
+local group_for, modifier_group, proj_key = G.group_for, G.modifier_group, G.proj_key
+local note_particle, note_cone, fold_into_projectiles = G.note_particle, G.note_cone, G.fold_into_projectiles
 local samples = require("detect.track").samples
-local CAST_POLL_SPELLS = require("detect.modifiers").CAST_POLL_SPELLS
-local is_on = require("detect.modifiers").is_on
-local wearable = require("detect.modifiers").wearable
-local modifier_started = require("detect.modifiers").modifier_started
-local modifier_pawns = require("detect.modifiers").modifier_pawns
-local same_poll = require("detect.modifiers").same_poll
-
-local PAWN = "C_CitadelPlayerPawn"
 
 local carriers = {} -- handle -> a non-hero entity the walk found carrying a spell
 local quiet = {} -- class -> walk looks in a row that found nothing; false: never skipped
 local walk = { i = 1, n = 0, per = 0, round = 0, seen = {} } -- the walk over every entity, a share per frame (see walk_step)
 local scan_ctx -- the last scan's active spells and range, for the walk; nil until a scan ran
 local pawns_by -- how heroes were last found, logged when it changes
+
+-- Per-frame modifier poll state: static load-time spell subsets, cached modifier matches
+local mod_on = {} -- hero handle -> spell id -> whether its modifier was on at the last read
+local prev_on = {} -- the same, as read the last time: to tell a modifier just come on
+local hit_cache = {} -- lowered modifier name -> matching MOD_SPELLS
+local MOD_SPELLS, CAST_POLL_SPELLS = {}, {}
+for _, s in ipairs(SPELLS) do
+  if s.modifier then
+    s.modifier_low = s.modifier:lower()
+    MOD_SPELLS[#MOD_SPELLS + 1] = s
+  end
+
+  if s.modifier or s.windup or s.aim then
+    CAST_POLL_SPELLS[#CAST_POLL_SPELLS + 1] = s
+  end
+end
+
+local function is_on(h, s)
+  local on = mod_on[h or 0]
+  return on and on[s.id]
+end
+
+local function wearable(s, id)
+  return s.carried or not (id > 0 and s.hero_id and id ~= s.hero_id)
+end
+
+local function name_hits(low)
+  local hit = hit_cache[low]
+  if hit == nil then
+    hit = {}
+    for _, s in ipairs(MOD_SPELLS) do
+      if low:find(s.modifier_low, 1, true) then
+        hit[#hit + 1] = s
+      end
+    end
+
+    hit_cache[low] = hit
+  end
+
+  return hit
+end
+
+local function read_modifiers(e)
+  local h = handle(e) or 0
+  local on_e = mod_on[h]
+  if not on_e then
+    on_e = {}
+    mod_on[h] = on_e
+  end
+
+  local id = pawn_id(e)
+  local prev = prev_on[h]
+  if not prev then
+    prev = {}
+    prev_on[h] = prev
+  end
+
+  for _, s in ipairs(MOD_SPELLS) do
+    prev[s.id] = on_e[s.id] == true
+    on_e[s.id] = false
+  end
+
+  local started = false
+  local mods = valid(e) and try(e, "get_modifiers")
+  if type(mods) == "table" then
+    for _, m in ipairs(mods) do
+      local low = U.lower(try(m, "get_name"))
+      if low then
+        for _, s in ipairs(name_hits(low)) do
+          if wearable(s, id) then
+            if not prev[s.id] then
+              started = true
+            end
+
+            on_e[s.id] = true
+          end
+        end
+      end
+    end
+  end
+
+  return started
+end
+
+local function modifier_started()
+  local started = false
+  for _, e in ipairs(S.mod_pawns or S.pawns or {}) do
+    if read_modifiers(e) then
+      started = true
+    end
+  end
+
+  return started
+end
+
+local function modifier_pawns()
+  local ids, holds, any_hero = {}, {}, false
+  for _, s in ipairs(MOD_SPELLS) do
+    if s.hero_id then
+      ids[s.hero_id] = true
+    else
+      any_hero = true
+    end
+
+    for _, e in ipairs(S.holders[s] or {}) do
+      holds[e] = true
+    end
+
+    if s.carried then
+      for _, p in ipairs(S.pawns) do
+        if pawn_id(p) == s.hero_id and HERO_LIB.is_same_team(S.me, p) ~= true then
+          any_hero = true
+        end
+      end
+    end
+  end
+
+  local list = {}
+  for _, p in ipairs(S.pawns) do
+    local id = pawn_id(p)
+    local can_wear = any_hero or id <= 0 or ids[id] or holds[p]
+    if can_wear and HERO_LIB.is_same_team(S.me, p) ~= true then
+      table.insert(list, p)
+    end
+  end
+
+  return list
+end
+
+local function same_poll(old_pawns)
+  if not old_pawns or #old_pawns ~= #S.mod_pawns then
+    return false
+  end
+
+  for i = 1, #old_pawns do
+    if handle(old_pawns[i]) ~= handle(S.mod_pawns[i]) then
+      return false
+    end
+  end
+
+  return true
+end
+
+local function own_shot_seen(g)
+  for _, o in pairs(S.groups) do
+    local same = o.spell == g.spell and o ~= g and handle(o.owner) == handle(g.owner)
+    if same and not o.mod and o.path and o.first >= g.charge_at then
+      return true
+    end
+  end
+
+  return false
+end
+
+local function hold_charge(g)
+  g.mod_at = S.now
+  g.last = S.now
+  if g.dive and S.now < g.dive.at then
+    local land, yaw = P.dive_land(g.caster, g.spell)
+    if land then
+      g.dive.o = land
+      g.dive.yaw = yaw
+    end
+  end
+
+  if g.spell.projectile and own_shot_seen(g) then
+    g.charge_until = S.now
+  end
+end
+
+local function poll_holders(s)
+  for _, e in ipairs(S.holders[s] or {}) do
+    local h = valid(e) and handle(e)
+    if h and S.near[h] then
+      local casting = (s.aim or s.windup) and in_cast(e, s)
+      if is_on(h, s) or casting then
+        modifier_group(S.groups, s, e, S.now, casting)
+      end
+    end
+  end
+end
+
+-- Every frame, after scan: keeps charges alive, and catches modifiers on the heroes the scan
+-- listed. A dash can start and end between two scans (Leaping Slash's takes 0.15 s).
+local function track_modifiers()
+  for _, g in pairs(S.groups) do
+    if g.charge_until and S.now < g.charge_until and valid(g.caster) then
+      hold_charge(g)
+    end
+  end
+
+  for _, s in ipairs(CAST_POLL_SPELLS) do
+    poll_holders(s)
+  end
+end
 
 -- every hero on the map: by class name, else picked out of every entity
 local function hero_pawns()
@@ -593,5 +771,6 @@ end
 
 return {
   scan = scan,
+  track_modifiers = track_modifiers,
   quiet = quiet,
 }

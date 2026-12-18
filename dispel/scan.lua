@@ -17,7 +17,7 @@ local score_of = require("dispel.rules").score
 local SCAN_EVERY = 0.1 -- seconds between reads of the debuffs
 local PRESS_EVERY = 0.5 -- seconds before it is pressed again, if the press didn't take
 local MIN_LEFT = 0.25 -- a debuff with less than this left isn't worth it
-local LOW_HEALTH = 0.5 -- at or under this share of health, NEED_LOW points call for it (the dodge's is 50%)
+local LOW_HEALTH = CFG.LOW_HEALTH -- at or under this share of health, NEED_LOW points call for it
 -- the allies Divine Barrier can be cast on are within its Cast Range 40 m (5% short of it)
 -- shortcut: the range Greater Expansion adds isn't used
 local ALLY_RANGE = 40 * 0.95 * CFG.UNITS_PER_M
@@ -109,18 +109,6 @@ local function read(ent)
   return levels, names, short
 end
 
--- `ent`'s health as a share, 0 to 1, or nil (a reading over 1 is taken as a percent, as the dodge
--- does)
-local function health(ent)
-  local ok, hp = pcall(HERO_LIB.get_health_percent, ent)
-  hp = ok and tonumber(hp) or nil
-  if hp and hp > 1 then
-    hp = hp / 100
-  end
-
-  return hp
-end
-
 -- The first of U.DISPEL_ITEMS you own, with its picture on in the Debuff Removal row (one that
 -- doesn't read counts as on), that is ready: the item and its row. With `for_ally`, only one that
 -- can be cast on someone else (`self` rows); never the row `skip`. With none ready, nil and the
@@ -152,9 +140,8 @@ local function clear_to(ent)
 
   local eyes = Vector(a.x, a.y, a.z + CFG.HEAD)
   local chest = Vector(b.x, b.y, b.z + CFG.BODY_Z)
-  local tr = U.trace_line(eyes, chest, nil, true)
-  local f = tr and U.field(tr, "fraction")
-  return type(f) ~= "number" or f >= 0.99
+  local f = U.trace_fraction(eyes, chest, nil, true)
+  return f == nil or f >= 0.99
 end
 
 -- How far hero unit `u` gets through the tests for Divine Barrier: 0 not another hero, 1 another
@@ -240,7 +227,7 @@ local function scan_me(item, it)
     return nil
   end
 
-  local hp = health(S.me)
+  local hp = U.health_share(S.me)
   local low = hp ~= nil and hp <= LOW_HEALTH
   local ok, why, urgent = decide(levels, low)
   local on = table.concat(names, ", ")
@@ -283,7 +270,7 @@ local function weigh_ally(a, best)
   end
 
   local score = #levels > 0 and score_of(levels)
-  local hp = score and (health(a) or 1)
+  local hp = score and (U.health_share(a) or 1)
   if not score or best and (score < best.score or score == best.score and hp >= best.hp) then
     return best
   end

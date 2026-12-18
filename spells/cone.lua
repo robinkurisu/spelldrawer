@@ -46,7 +46,6 @@ return {
     -- Drawn from the particle on, not from the fist's 0.2 s: Evade only reacts to what is drawn,
     -- and that 0.1 s was too short even to parry
     cone_time = 0.3,                               -- the punch lands ~0.27 s in; the particle runs on
-    motion = "cone",
     range_prop = "MeleeAttackLength",              -- 6 m (:34469), scales with melee range (EMeleeRange)
     range = 6,
     angle = 120,                                   -- MeleeHalfAngle 60 (:34465) is a HALF angle and
@@ -65,7 +64,6 @@ return {
     charge_anim = { ability_unicorn_radiant_blast = 0.3 },
     charge_max = 0.4,
     cone_time = 0.3,                              -- AbilityCastDelay: the blast goes off and the fan goes
-    motion = "cone",
     range_prop = "AbilityCastRange",              -- 10 m in vdata, +3 m with the second upgrade
     range = 10,
     -- shortcut: TargetingConeAngle 70 read as the full width, as it shipped before; Rend's showed
@@ -93,7 +91,6 @@ return {
     particles = { "drifter_claw_channel.vpcf" },
     cone_particle = "drifter_claw_channel.vpcf",
     cone_time = 0.45,                             -- cast delay 0.4 + 16 m at 10000 u/s
-    motion = "cone",
     range_prop = "AbilityCastRange",              -- 16 m in vdata, scales with spirit range
     range = 16,
     -- TargetingConeAngle 50 is the HALF angle: he hit from 39 and 56 deg off his aim (526 and 880,
@@ -125,7 +122,6 @@ return {
     cast_sound = "Frank.Pain.Battery.Cast",
     charge_max = 0.5,
     cone_time = 0.45,
-    motion = "cone",
     range_prop = "AbilityCastRange",              -- 28 m in vdata, scales with spirit range
     range = 28,
     -- Not the 100 deg targeting cone: the 7 bolts land within ~1-2 m of their target from ~25 m (replay
@@ -151,7 +147,6 @@ return {
     charge_anim = { incendiary_napalm_throw = 0.15 }, -- the wave 0.04 s after the clip, 10 m out 0.11 s later
     charge_max = 0.3,
     cone_time = 0.3,                              -- to its 20 m end: 0.04 + 0.23 s
-    motion = "cone",
     range_prop = "AbilityCastRange",              -- 20 m in vdata
     range = 20,
     -- Its own shape: 0.5 m a side at him (`base`), 0.25 m wider a side each meter, so its sides are
@@ -193,7 +188,6 @@ return {
     dive_pitch = 60,                              -- MinAimAngle
     aim_land = 40,                                -- meters his dive is traced for the ground
     cone_time = 0.2,                              -- the smash from the ground
-    motion = "cone",
     range_prop = "Radius",                        -- 10 m in vdata
     range = 12,
     -- shortcut: m_flDamageFrustumAngle read as the full width; a hit from beside the fan says it is half
@@ -218,7 +212,6 @@ return {
     charge_anim = { vampirebat_ability_rake = 0.1 },
     charge_max = 0.2,
     cone_time = 0.1,
-    motion = "cone",
     range_prop = "AbilityCastRange",              -- 10 m in vdata, scales with spirit range
     range = 10,
     -- shortcut: read as the full width, like Rend's; a hit from beside the fan says it is the half,
@@ -245,7 +238,6 @@ return {
     charge_anim = { ability_throw_sand = 0.3 },
     charge_max = 0.3,
     cone_time = 0.3,
-    motion = "cone",
     -- 14 m by choice (2026-11-11), against AbilityCastRange 25 m in vdata: drawn at 25 it
     -- covered far more ground than the sand is seen to, and 11 of 25 casts from past 14 m missed.
     -- No `range_prop`: a caster's ability that did read would put the 25 m back
@@ -280,7 +272,6 @@ return {
     charge_anim = { ability_go_for_the_throat_idle = 0.2, ability_go_for_the_throat_haspath = 0.2 },
     charge_max = 0.3,
     cone_time = 0.2,
-    motion = "cone",
     range_prop = "AbilityCastRange",              -- 7.5 m in vdata
     range = 7.5,
     -- shortcut: read as the full width, like Rend's; a bite from beside the fan says it is the half
@@ -312,7 +303,6 @@ return {
     },
     charge_max = 0.4,
     cone_time = 0.34,
-    motion = "cone",
     range_prop = "AbilityCastRange",              -- 10 m in vdata, scales with spirit range
     range = 10,
     -- shortcut: read as the full width, like Go For The Throat's (his preview's m_flTargetingConeHalfWidth
@@ -333,7 +323,6 @@ return {
     charge_anim = { ability_healingslash_cast = 0.3 }, -- AbilityCastDelay
     charge_max = 0.4,
     cone_time = 0.3,
-    motion = "cone",
     range_prop = "Radius",                        -- 13 m in vdata, scales with spirit range
     range = 13,
     -- shortcut: m_flMaxAttackAngle 65 taken as a half angle (m_flTargetingConeAngle 25 is only its

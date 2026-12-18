@@ -19,7 +19,7 @@ local ticked = require("evade.common").ticked
 local HEIGHT = 150 -- an area further than this above or below your feet is on another floor
 local DANGEROUS = 4 -- the danger level (spells.lua) from which a spell counts as dangerous
 local DEADLY = 5 -- the top danger level: Use On's Extreme
-local LOW_HEALTH = 0.5 -- at or under this share of your health, levels 3 and 4 count one higher
+local LOW_HEALTH = CFG.LOW_HEALTH -- at or under this share of your health, levels 3 and 4 count one higher
 local SAME_SPOT = CFG.UNITS_PER_M -- an area's start within this of a cleared one's last frame is that one
 local CLEARED_KEEP = 0.5 -- seconds a cleared spot outlives its area: a frame it isn't drawn
 local GUARD_ITEM = { lane = "Lines", circle = "Circles", cone = "Cones" } -- Block Entering's item per shape
@@ -224,18 +224,6 @@ local function less(list, gave)
   return out
 end
 
--- your health as a share, or nil when it doesn't read
--- shortcut: documented as a 0..1 share; a reading over 1 is taken as 0..100
-local function health_share()
-  local ok, hp = pcall(HERO_LIB.get_health_percent, S.me)
-  hp = ok and tonumber(hp) or nil
-  if hp and hp > 1 then
-    hp = hp / 100
-  end
-
-  return hp
-end
-
 -- drops the cleared areas not seen for CLEARED_KEEP (abs, here and on the log timers: curtime
 -- restarts on each map, and a time kept from the last one would hold until the new clock got past
 -- it)
@@ -283,7 +271,7 @@ end
 -- Sorts this frame's drawn areas into frame.zones and frame.targets, once a frame.
 local function pick_zones(o)
   frame.zones, frame.targets, frame.aside = {}, {}, {}
-  local hp = health_share()
+  local hp = U.health_share(S.me)
   frame.low_health = hp ~= nil and hp <= LOW_HEALTH
   forget_cleared()
   o = o or (S.me and U.try(S.me, "get_origin"))
@@ -430,12 +418,15 @@ local function dire_now()
 end
 
 return {
+  DANGEROUS = DANGEROUS,
+  GUARD_ITEM = GUARD_ITEM,
   inside = inside,
   reach_over = reach_over,
   danger = danger,
   level = level,
   answers = answers,
   rank = rank,
+  given_up = given_up,
   less = less,
   pick_zones = pick_zones,
   time_left = time_left,

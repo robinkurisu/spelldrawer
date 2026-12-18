@@ -89,7 +89,7 @@ local function log_presses(cmd)
     return
   end
 
-  local down = math.tointeger(U.try(cmd, "get_orig_buttons_down_mask")) or 0
+  local down = U.orig_buttons(cmd)
   local new = down & ~seen_down & ~MOVE_KEYS
   seen_down = down
   if new == 0 then

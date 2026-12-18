@@ -180,7 +180,7 @@ function U.ability_value(owner, spell, prop, default_m)
   local out = v or default_m * U.CFG.UNITS_PER_M * k
   local menu = package.loaded["menu.controls"]
   local h = owner and U.handle(owner)
-  local debug = h and menu and menu.ui.sp_debug and menu.ui.sp_debug:Get()
+  local debug = h and menu and menu.debugging()
   if debug and not (U.state.me and HERO_LIB
     and HERO_LIB.is_same_team(U.state.me, owner) == true) then
     local what = v and ("read from " .. src) or item and ("%g m default +%d%% %s"):format(default_m,
@@ -201,4 +201,26 @@ function U.line_range(owner, spell)
 
   local lunge = U.ability_value(owner, spell, spell.lunge_prop, spell.lunge)
   return r + lunge + (spell.width or 0) * U.CFG.UNITS_PER_M
+end
+
+-- Whether ability `ab` is on cooldown, and a Debug Mode reading string. With `check_ready`,
+-- `is_ability_ready == false` also counts as down (and is included in the detail string).
+function U.ability_cd(ab, check_ready)
+  local okc, in_cd = pcall(HERO_LIB.is_ability_in_cd, ab)
+  local okr, ready = false, nil
+  if check_ready then
+    okr, ready = pcall(HERO_LIB.is_ability_ready, ab)
+  end
+
+  local state = U.try(ab, "can_be_executed")
+  local states = Enum and Enum.AbilityExecuteState
+  local down = okc and in_cd == true or state ~= nil and states ~= nil and state == states.COOLDOWN
+    or okr and ready == false
+  local detail = check_ready
+    and ("in_cd %s, can_be_executed %s, ready %s, get_cooldown %s"):format(
+      okc and tostring(in_cd) or "?", tostring(state), okr and tostring(ready) or "?",
+      tostring(U.try(ab, "get_cooldown")))
+    or ("in_cd %s, can_be_executed %s, get_cooldown %s"):format(
+      okc and tostring(in_cd) or "?", tostring(state), tostring(U.try(ab, "get_cooldown")))
+  return down, detail, okc, okr, state
 end

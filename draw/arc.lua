@@ -3,19 +3,15 @@
 
 local U = require("utils.all")
 local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local C = require("draw.common")
+local D = require("draw.shapes")
+local M = require("draw.marker")
 
 local CFG = U.CFG
 local S = U.state
 local try = U.try
 local valid = U.valid
-
-local paths = require("draw.common").paths
-local duration = require("draw.common").duration
-local project = require("draw.shapes").project
-local rgba = require("draw.shapes").rgba
-local weight = require("draw.shapes").weight
-local draw_marker = require("draw.marker").draw_marker
-local draw_wave = require("draw.marker").draw_wave
+local WHITE = D.WHITE
 
 local FLOW_SPEED = 0.8 -- arc dots, path lengths per second
 local FLOW_DOTS = 3 -- dots flowing along a path at once
@@ -29,7 +25,7 @@ local ARC_HEAD = 16 -- 0.41 m
 local ARC_TOP = 110 -- 2.79 m
 
 -- a glowing flight path that strengthens toward its end, with dots flowing along it
-local function draw_path(path, color, i0, i1)
+local function draw_path(path, i0, i1)
   i0 = i0 or 1
   i1 = i1 or #path
   local n = i1 - i0 + 1
@@ -39,15 +35,15 @@ local function draw_path(path, color, i0, i1)
 
   local pts = {}
   for i = 1, n do
-    pts[i] = project(path[i0 + i - 1]) or false
+    pts[i] = D.project(path[i0 + i - 1]) or false
   end
 
   for i = 2, n do
     local a, b = pts[i - 1], pts[i]
     if a and b then
       local k = i / n
-      Render.Line(a, b, rgba(color, 50 * k), 7 * weight())
-      Render.Line(a, b, rgba(color, 90 + 140 * k), 2 * weight())
+      Render.Line(a, b, D.rgba(WHITE, 50 * k), 7 * D.weight())
+      Render.Line(a, b, D.rgba(WHITE, 90 + 140 * k), 2 * D.weight())
     end
   end
 
@@ -58,8 +54,8 @@ local function draw_path(path, color, i0, i1)
     -- between path points, so the dots glide even along a path with few points
     local sp = a and b and Vec2(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f) or a
     if sp then
-      Render.FilledCircle(sp, 6, rgba(color, 70))
-      Render.FilledCircle(sp, 2.5, rgba(color, 255))
+      Render.FilledCircle(sp, 6, D.rgba(WHITE, 70))
+      Render.FilledCircle(sp, 2.5, D.rgba(WHITE, 255))
     end
   end
 end
@@ -197,7 +193,7 @@ local function arc_fires(rec, owner, spell, dur, lands_at, burst)
 end
 
 -- "arc" spells: the lob's or leap's path, and the landing marker where it comes down.
-local function draw_arc(rec, owner, spell, color)
+local function draw_arc(rec, owner, spell)
   -- a flight drawn only as he dives: nothing without the dive's path
   if spell.dive_min_speed and not rec.path then
     return
@@ -207,7 +203,7 @@ local function draw_arc(rec, owner, spell, color)
     -- held back, as the flight's own guess misses this early; but it comes down where the caster
     -- aims at the ground (`aim_land`), so that spot is marked meanwhile, timed if known
     if rec.aim_spot then
-      draw_marker(rec.aim_spot, owner, spell, color, rec.aim_at, rec.first, nil,
+      M.draw_marker(rec.aim_spot, owner, spell, rec.aim_at, rec.first, nil,
         spell.aim_pad and spell.aim_pad * CFG.UNITS_PER_M)
     end
 
@@ -215,14 +211,14 @@ local function draw_arc(rec, owner, spell, color)
   end
 
   -- a delayed blast whose tell outlives it: only until it goes off, plus the usual grace
-  local dur = duration(owner, spell)
+  local dur = C.duration(owner, spell)
   if dur and S.now - rec.first > dur + CFG.TAIL_GRACE then
-    return draw_wave(rec, owner, spell, color)
+    return M.draw_wave(rec, owner, spell)
   end
 
   local path, i0, i1, land, lands_at, burst, hit_me = still_to_fly(rec, owner, spell)
-  if paths() and path then
-    draw_path(path, color, i0, i1)
+  if C.paths() and path then
+    draw_path(path, i0, i1)
   end
 
   if land then
@@ -242,10 +238,10 @@ local function draw_arc(rec, owner, spell, color)
   -- on you, a grenade that blows only on what it touches (`contact`) is dodged by stepping off its
   -- way: it flies on past you. An area its tell sizes (`radius_cp`) takes that size
   local r = burst and hit_me and spell.contact and spell.contact * CFG.UNITS_PER_M or rec.cp_radius
-  draw_marker(land, owner, spell, color, fires, rec.first, r)
+  M.draw_marker(land, owner, spell, fires, rec.first, r)
   if fires and (spell.wave_radius_prop or spell.wave_radius) then
     rec.wave = { x = land.x, y = land.y, z = land.z, at = fires + spell.wave_time }
-    draw_wave(rec, owner, spell, color)
+    M.draw_wave(rec, owner, spell)
   end
 end
 

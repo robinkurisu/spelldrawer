@@ -13,20 +13,19 @@
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
 local VERSION = "1.6.7"
 local MODULES = {
-  "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.wall", "spells.all",
+  "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.all",
   "utils.base", "utils.config", "utils.items", "utils.state", "utils.access", "utils.text",
   "utils.world", "utils.abilities", "utils.units", "utils.all",
   "menu.controls", "menu.changelog", "menu.panel",
-  "detect.common", "detect.predict", "detect.caster", "detect.groups", "detect.debuglog",
-  "detect.track", "detect.modifiers", "detect.casts", "detect.scan", "detect.particles",
-  "detect.bullets", "detect.clips", "detect.handlers",
+  "detect.predict", "detect.caster", "detect.groups", "detect.debuglog",
+  "detect.track", "detect.scan", "detect.events", "detect.particles", "detect.handlers",
   "draw.common", "draw.shapes", "draw.marker", "draw.line", "draw.arc", "draw.aura", "draw.cone",
   "draw.wall", "draw.target", "draw.dodge", "draw.handlers",
-  "evade.common", "evade.zones", "evade.hero", "evade.keys", "evade.casting", "evade.spellkeys",
-  "evade.hazards", "evade.search", "evade.parry", "evade.escape", "evade.guard", "evade.debuglog",
+  "evade.common", "evade.zones", "evade.hero", "evade.keys", "evade.casting",
+  "evade.hazards", "evade.search", "evade.parry", "evade.escape", "evade.debuglog",
   "evade.plan", "evade.steer", "evade.handlers",
   "dispel.debuffs", "dispel.rules", "dispel.scan", "dispel.press", "dispel.handlers",
-  "simulator.score", "simulator.board", "simulator.record", "simulator.spells",
+  "simulator.score", "simulator.record", "simulator.spells",
   "simulator.answer", "simulator.handlers",
 }
 
@@ -128,11 +127,11 @@ callback.on_createmove:set(function(cmd)
   step("dispel", dispel.steer, cmd)
 end)
 
--- same guard as the callbacks below: the detect code calls HERO_LIB with S.me, and off or dead means off
+-- same guard for every callback: the detect code calls HERO_LIB with S.me, and off or dead means off
 local function guarded(name, fn)
-  return function(d)
+  return function(...)
     if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-    step(name, fn, d)
+    step(name, fn, ...)
   end
 end
 
@@ -140,26 +139,15 @@ callback.on_particle_create:set(guarded("particle create", detect.track_particle
 callback.on_particle_update:set(guarded("particle update", detect.update_particle))
 callback.on_particle_update_transform:set(guarded("particle update", detect.update_particle))
 callback.on_particle_destroy:set(guarded("particle destroy", detect.destroy_particle))
-
-callback.on_add_modifier:set(function(mod, target)
-  if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-  step("modifier add", detect.track_modifier_add, mod, target)
-end)
-
-callback.on_bullet_create:set(function(d)
-  if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-  step("bullet", detect.track_bullet, d)
-end)
+callback.on_add_modifier:set(guarded("modifier add", detect.track_modifier_add))
+callback.on_bullet_create:set(guarded("bullet", detect.track_bullet))
 
 if callback.on_start_sound then -- a guardian's melee wind-up, for Auto Parry; Debug Mode logs its sounds
   callback.on_start_sound:set(guarded("sound", detect.track_sound))
 end
 
 if callback.on_animation_start then -- a wind-up's clip (`charge_anim`); Debug Mode logs enemy heroes' clips
-  callback.on_animation_start:set(function(ent, clip)
-    if not ui.sp_enable:Get() or not S.me or not HERO_LIB then return end
-    step("animation", detect.track_animation, ent, clip)
-  end)
+  callback.on_animation_start:set(guarded("animation", detect.track_animation))
 end
 
 log("v%s loaded with %d registered spell(s)", VERSION, #SPELLS)

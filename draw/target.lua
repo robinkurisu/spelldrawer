@@ -3,7 +3,8 @@
 -- the flight at `speed`. A target once picked stays picked.
 
 local U = require("utils.all")
-local ui = require("menu.controls").ui
+local C = require("draw.common")
+local D = require("draw.shapes")
 
 local CFG = U.CFG
 local S = U.state
@@ -11,17 +12,7 @@ local try = U.try
 local valid = U.valid
 local fmt = U.fmt
 local pi = math.pi
-
-local areas = require("draw.common").areas
-local paths = require("draw.common").paths
-local zone = require("draw.common").zone
-local on_me = require("draw.common").on_me
-local BANDS = require("draw.shapes").BANDS
-local project = require("draw.shapes").project
-local rgba = require("draw.shapes").rgba
-local world_ring = require("draw.shapes").world_ring
-local text = require("draw.shapes").text
-local fan = require("draw.shapes").fan
+local WHITE = D.WHITE
 
 local HERO_R = CFG.HERO_R
 
@@ -66,7 +57,7 @@ local function mark_at_me(rec, spell)
   local due = rec.first + (spell.hit_delay or 0) - CFG.TAIL_GRACE
   local cancelled = spell.modifier and rec.mod_at and S.now - rec.mod_at > CFG.SCAN_EVERY * 1.5
     and S.now < due
-  local worn_now = on_me(spell.mark_modifier)
+  local worn_now = C.on_me(spell.mark_modifier)
   -- a `mark_only` mark back after a cleanse starts its own fuse
   if spell.mark_only and not rec.at_me and worn_now then
     rec.first = S.now
@@ -86,33 +77,28 @@ local function aimed_at_me(rec, owner, spell, hero, d, dx, dy, marked)
 end
 
 -- the line from the caster to you, in pieces so it shows with either end off screen
-local function draw_target_line(o, me, dx, dy, color)
+local function draw_target_line(o, me, dx, dy)
   local pts = {}
-  for k = 0, BANDS do
-    local u = k / BANDS
+  for k = 0, D.BANDS do
+    local u = k / D.BANDS
     local p = Vector(o.x + dx * u, o.y + dy * u, o.z + CFG.BODY_Z + (me.z - o.z) * u)
-    pts[k + 1] = project(p) or false
+    pts[k + 1] = D.project(p) or false
   end
 
-  fan(nil, pts, color)
+  D.glow_stroke(pts, WHITE)
 end
 
 -- the ring on you, and one closing in on it, on it as the spell hits
-local function draw_target_rings(me, at, spell, color)
+local function draw_target_rings(me, at, spell)
   local left = math.max(0, at - S.now)
   local closing = 30 + 60 * math.min(1, left / math.max(0.1, spell.hit_delay or 0.5))
-  world_ring(me, 30, rgba(color, 230), 2, 32)
-  world_ring(me, closing, rgba(color, 160), 2, 32)
-  if ui.sp_labels:Get() then
-    local c = project(me)
-    if c then
-      text(Vec2(c.x + 8, c.y - 8), fmt("%s on you, %.2f s", spell.name, left), color)
-    end
-  end
+  D.world_ring(me, 30, D.rgba(WHITE, 230), 2, 32)
+  D.world_ring(me, closing, D.rgba(WHITE, 160), 2, 32)
+  D.world_label(me, fmt("%s on you, %.2f s", spell.name, left), WHITE)
 end
 
 -- "target" spells: whether it is aimed at you, and if so its line, its ring and its danger area.
-local function draw_target(rec, owner, spell, color)
+local function draw_target(rec, owner, spell)
   local hero = rec.caster or owner
   local o = valid(hero) and try(hero, "get_origin")
   local me = S.me and try(S.me, "get_origin")
@@ -154,16 +140,16 @@ local function draw_target(rec, owner, spell, color)
     return
   end
 
-  zone({ kind = "target", x = me.x, y = me.y, z = me.z, r = HERO_R, at = at })
-  if paths() then
-    draw_target_line(o, me, dx, dy, color)
+  C.zone({ kind = "target", x = me.x, y = me.y, z = me.z, r = HERO_R, at = at })
+  if C.paths() then
+    draw_target_line(o, me, dx, dy)
   end
 
-  if not areas() then
+  if not C.areas() then
     return -- hidden, but Evade still parries it
   end
 
-  draw_target_rings(me, at, spell, color)
+  draw_target_rings(me, at, spell)
 end
 
 return {

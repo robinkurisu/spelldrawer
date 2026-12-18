@@ -3,7 +3,11 @@
 
 local U = require("utils.all")
 local SPELLS = require("spells.all")
+local debugging = require("menu.controls").debugging
 local P = require("detect.predict")
+local C = require("detect.caster")
+local G = require("detect.groups")
+local E = require("detect.events")
 local debug_log = require("detect.debuglog")
 
 local CFG = U.CFG
@@ -15,28 +19,14 @@ local log = U.log
 local M = CFG.UNITS_PER_M
 local dist = P.dist
 
-local enabled = require("detect.common").enabled
-local debugging = require("detect.common").debugging
-local log_throttled = require("detect.common").log_throttled
-local is_hero = require("detect.common").is_hero
-local who = require("detect.common").who
-local mod_key = require("detect.common").mod_key
-
-local DASH_SPELLS = require("detect.caster").DASH_SPELLS -- entries with a `dash_particle`
-local match_text = require("detect.caster").match_text
-local match_particle = require("detect.caster").match_particle
-local resolve_owner = require("detect.caster").resolve_owner
-local lacks_ability = require("detect.caster").lacks_ability
-local known_caster = require("detect.caster").known_caster
-local note_cast_particle = require("detect.caster").note_cast_particle
-local modifier_group = require("detect.groups").modifier_group
-local add_shot = require("detect.groups").add_shot
+local enabled, log_throttled, is_hero, who = C.enabled, C.log_throttled, C.is_hero, C.who
+local DASH_SPELLS, match_text, match_particle = C.DASH_SPELLS, C.match_text, C.match_particle
+local resolve_owner, lacks_ability, known_caster, note_cast_particle =
+  C.resolve_owner, C.lacks_ability, C.known_caster, C.note_cast_particle
+local mod_key, modifier_group, add_shot = G.mod_key, G.modifier_group, G.add_shot
 local note_echo = require("detect.track").note_echo
-local cast_at_me = require("detect.casts").cast_at_me
-local start_charge = require("detect.casts").start_charge
+local cast_at_me, start_charge, note_preview = E.cast_at_me, E.start_charge, E.note_preview
 local quiet = require("detect.scan").quiet
-
-local previews = {} -- hero handle -> his last "_preview" particle, which names the item he aims
 
 -- small load-time subsets so hot particle and modifier callbacks don't scan all SPELLS
 local TARGET_PARTICLES, RELEASE_PARTICLES, CHARGE_PARTICLES, MARK_SPELLS = {}, {}, {}, {}
@@ -229,7 +219,7 @@ local function track_particle(d)
   local low = d.name:lower()
 
   if d.name:find("_preview", 1, true) and valid(owner) then
-    previews[handle(owner)] = { name = low, t = S.now }
+    note_preview(owner, low)
   end
 
   if debugging() then
@@ -399,5 +389,4 @@ return {
   update_particle = update_particle,
   destroy_particle = destroy_particle,
   track_modifier_add = track_modifier_add,
-  previews = previews,
 }

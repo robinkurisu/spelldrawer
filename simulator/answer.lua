@@ -11,19 +11,16 @@ local S = U.state
 local abs = math.abs
 local sqrt = math.sqrt
 
-local ticked = require("evade.common").ticked
-local tuning = require("evade.common").tuning
-local CELL = require("evade.common").CELL
-local WALK_SPEED = require("evade.common").WALK_SPEED
-local level = require("evade.zones").level
+local C = require("evade.common")
+local Z = require("evade.zones")
+local H = require("evade.hazards")
 local walk_speed = require("evade.hero").walk_speed
-local spot_score = require("evade.hazards").spot_score
+
+local ticked, tuning, CELL, WALK_SPEED = C.ticked, C.tuning, C.CELL, C.WALK_SPEED
+local level, DANGEROUS, GUARD_ITEM, given_up = Z.level, Z.DANGEROUS, Z.GUARD_ITEM, Z.given_up
+local EVEN, weight_diff = H.EVEN, H.weight_diff
 
 local M = CFG.UNITS_PER_M
-local GUARD_ITEM = { lane = "Lines", circle = "Circles", cone = "Cones" } -- Block Entering's item per kind
-local DANGEROUS = 4 -- the danger level Dodge Only Dangerous keeps (evade/zones' DANGEROUS)
-local WEIGHTS = { "retreat", "team", "cover", "momentum" } -- the Evade Weights, as spot_score names them
-local EVEN = 0.05 * M -- units the weights must favour a spot by to have picked it (hazards' "even")
 
 local planned_at = -math.huge -- the S.now the dodge last had a plan that sent something: Dodge Interval counts from it
 local weighed = {} -- the last plan looked at by `weights_of`, and what it gave: { plan, other, apart, pull, late }
@@ -35,16 +32,9 @@ local function mark()
   end
 end
 
--- whether plan `p` gave fake spell `sp`'s area up: one of its `gave`, areas as drawn the frame it
--- was made, of `sp`'s shape and starting where it does
+-- whether plan `p` gave fake spell `sp`'s area up
 local function gave_up(p, sp)
-  for _, g in ipairs(p.gave or {}) do
-    if g.kind == sp.kind and abs(g.x - sp.x) < M and abs(g.y - sp.y) < M then
-      return true
-    end
-  end
-
-  return false
+  return p.gave ~= nil and given_up(sp, p.gave)
 end
 
 -- Where plan `p` went against the shortest way out, the spot it would take with every Evade Weight
@@ -82,17 +72,7 @@ local function weights_of(p)
   end
 
   -- what each weight put in for the spot taken over the shortest: the most is what pulled it there
-  local a, b, most, sum, pull = {}, {}, 0, 0, nil
-  if pcall(spot_score, other, nil, b) and pcall(spot_score, took, nil, a) then
-    for _, k in ipairs(WEIGHTS) do
-      local gain = (b[k] or 0) - (a[k] or 0)
-      sum = sum + gain
-      if gain > most then
-        pull, most = k, gain
-      end
-    end
-  end
-
+  local sum, _, _, pull = weight_diff(took, other)
   if sum <= EVEN then
     weighed.other = false
     return false

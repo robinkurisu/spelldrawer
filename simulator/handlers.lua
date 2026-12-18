@@ -24,10 +24,10 @@ local walk_speed = require("evade.hero").walk_speed
 local spells = require("simulator.spells")
 local answer = require("simulator.answer")
 local score = require("simulator.score")
-local board = require("simulator.board")
 local record = require("simulator.record")
 
 local M = CFG.UNITS_PER_M
+local SEED_CAP = 999999
 
 local live = {} -- the fake spells up now
 local fired_at = -math.huge -- the S.now the last wave was fired
@@ -55,7 +55,6 @@ local function switched(k)
 end
 
 local TICK_LISTS = { "ui_dodge", "ui_items", "ui_escape", "ui_danger", "ui_deadly" }
-local TURRET_ITEMS = { "Guardians", "Walkers", "Patron" }
 
 -- the Spells-tab ticks as a compact snapshot: for each list, whichever of ticked/unticked is
 -- shorter, so the logged line fully describes the run's ticks without listing every spell
@@ -119,21 +118,10 @@ local function use_snapshot()
   return out
 end
 
-local function guard_snapshot()
-  local guarded = {}
-  for _, item in ipairs({ "Lines", "Circles", "Cones", "Walls" }) do
-    if ticked("sp_guard", item) then
-      guarded[#guarded + 1] = item
-    end
-  end
-
-  return guarded
-end
-
-local function turret_snapshot()
+local function ticked_items(key, items)
   local out = {}
-  for _, item in ipairs(TURRET_ITEMS) do
-    if ticked("sp_turrets", item) then
+  for _, item in ipairs(items) do
+    if ticked(key, item) then
       out[#out + 1] = item
     end
   end
@@ -141,9 +129,10 @@ local function turret_snapshot()
   return out
 end
 
--- whether the simulator's switch is on
-local function on()
-  return switched("sp_sim")
+-- a run's seed from the clock and game time
+local function run_seed(now, wall)
+  local s = (math.floor(tonumber(wall) or 0) * 37 + math.floor((tonumber(now) or 0) * 997)) % SEED_CAP
+  return math.floor(math.abs(s)) + 1
 end
 
 -- drops the fake spells up now, unjudged: the switch off, the script off, or you dead
@@ -199,10 +188,10 @@ end
 
 -- A run's settings as one deterministic JSON line, so two runs can be told apart.
 local function log_run()
-  local guarded = guard_snapshot()
+  local guarded = ticked_items("sp_guard", CFG.GUARD_SHAPES)
   local ticks = tick_snapshot()
   local use_on = use_snapshot()
-  local turrets = turret_snapshot()
+  local turrets = ticked_items("sp_turrets", CFG.DEFAULTS.sp_turrets)
   local ok, speed = pcall(walk_speed)
   local speed_units = ok and tonumber(speed) or nil
   local walk, dash = num("sp_walk"), num("sp_dash")
@@ -232,7 +221,7 @@ end
 -- its summary logged as it goes off; between, judges the fake spells up, then fires the next wave
 -- when Interval is up.
 local function update()
-  if not on() then
+  if not switched("sp_sim") then
     if running then
       running = false
       score.summary()
@@ -245,7 +234,7 @@ local function update()
     running = true
     fired_at = -math.huge -- a new run fires its first wave at once, not on the old run's timer
     run_number = run_number + 1
-    current_seed = record.seed(S.now, os and os.time and os.time() or 0)
+    current_seed = run_seed(S.now, os and os.time and os.time() or 0)
     math.randomseed(current_seed)
     judged_count = 0
     score.reset()
@@ -311,7 +300,7 @@ local function draw()
 
   state.drawing = nil
   if switched("sp_sim_board") then
-    board.draw(on())
+    score.draw(switched("sp_sim"))
   end
 end
 

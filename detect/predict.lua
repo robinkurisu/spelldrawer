@@ -47,6 +47,17 @@ local function raise(p, dz)
   return Vector(p.x, p.y, p.z + dz)
 end
 
+-- the floor under `p`, up to 1000 u below (returns `p` if nothing hit)
+local function ground_below(p, ignore, walls_only)
+  local top = raise(p, 10)
+  local frac = trace_frac(top, raise(p, -1000), ignore, walls_only)
+  if not frac or frac >= 1 then
+    return p
+  end
+
+  return Vector(p.x, p.y, top.z - 1010 * frac)
+end
+
 -- `p` moved `k` times `dir`
 local function along(p, dir, k)
   return Vector(p.x + dir.x * k, p.y + dir.y * k, p.z + dir.z * k)
@@ -336,6 +347,7 @@ return {
   raise = raise,
   along = along,
   trace_frac = trace_frac,
+  ground_below = ground_below,
   gravity_of = gravity_of,
   diving = diving,
   predict_arc = predict_arc,

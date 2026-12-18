@@ -3,7 +3,6 @@
 
 local U = require("utils.base")
 
-U.OWNER_FIELDS = { "m_hOwnerEntity", "m_hOwner", "m_hCaster", "m_hAbilityOwner", "m_hOwnerPawn", "m_nOwner" } -- where an entity names its owner
 U.SLOTS = { -- a hero's four ability slots
   EAbilitySlots_t and EAbilitySlots_t.ESlot_Signature_1 or 0,
   EAbilitySlots_t and EAbilitySlots_t.ESlot_Signature_2 or 1,
@@ -59,26 +58,60 @@ function U.handle(e)
   return e and U.try(e, "get_handle")
 end
 
--- modifier names repeat: lower each spelling once, not once per ask
+-- string names repeat every read: lower each spelling once
 local low_cache = {}
+
+function U.lower(s)
+  if not s or s == "" then
+    return nil
+  end
+
+  local low = low_cache[s]
+  if not low then
+    low = s:lower()
+    low_cache[s] = low
+  end
+
+  return low
+end
 
 -- whether `e` wears a modifier whose name, lower-cased, contains `key`
 function U.has_modifier(e, key)
   local mods = e and U.try(e, "get_modifiers")
   for _, m in ipairs(type(mods) == "table" and mods or {}) do
-    local n = U.try(m, "get_name")
-    if n then
-      local low = low_cache[n]
-      if not low then
-        low = n:lower()
-        low_cache[n] = low
-      end
-
-      if low:find(key, 1, true) then
-        return true
-      end
+    local low = U.lower(U.try(m, "get_name"))
+    if low and low:find(key, 1, true) then
+      return true
     end
   end
 
   return false
+end
+
+-- the original (user) button mask held on `cmd`, as an integer
+function U.orig_buttons(cmd)
+  return math.tointeger(U.try(cmd, "get_orig_buttons_down_mask")) or 0
+end
+
+local CLICK_KEY = InputBitMask_t and InputBitMask_t.IN_ATTACK or 1
+
+-- Confirms a targeted spell/item cast with alternating left clicks: presses on odd counts,
+-- releases a held fire button on even counts so the next odd command is a fresh click.
+function U.confirm_click(cmd, n)
+  if n % 2 == 1 then
+    cmd:press(CLICK_KEY)
+  elseif U.orig_buttons(cmd) & CLICK_KEY ~= 0 then
+    cmd:release(CLICK_KEY)
+  end
+end
+
+-- Silent aim at `pos` for `ability` (optionally on `target`), running `on_aimed` once aimed.
+function U.silent_aim(cmd, pos, target, ability, on_aimed)
+  return cmd:aim({
+    aim_pos = pos,
+    target_ent = target,
+    ability_ent = ability,
+    aim_type = aim and aim.type.SILENT or 2,
+    on_aimed_callback = on_aimed,
+  })
 end

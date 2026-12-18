@@ -54,7 +54,6 @@ return {
     release_anim = "^ability_bench_slam_hit", -- ends the ring as she stamps, if she was quick
     lingers = false,                              -- over once it hits
     flat = true,                                  -- she lifts on her long legs before the stamp (replay 13-28)
-    motion = "aura",
     radius_prop = "Radius",                       -- 8 m in vdata, scales with spirit range
     radius = 8,
   },
@@ -75,7 +74,6 @@ return {
     -- m_CastBombParticle on Bebop, 0.00-0.06 s before the bomb's particle, every cast in a match
     -- (2026-11-21): the bomb's own names no caster, and taken as whoever plays Bebop your own was drawn
     cast_particle = "bebop_sticky_bomb_cast.vpcf",
-    motion = "aura",
     radius_prop = "Radius",                       -- 8 m in vdata, scales with spirit range
     radius = 8,
     duration = 3.5,                               -- FuseTime, from the particle
@@ -99,7 +97,6 @@ return {
     -- (replay 2026-11-07). So the slash circle rides on him, like Chain Gang's ring on Billy.
     dash_particle = "nano_dash_instant.vpcf",     -- m_DashLineEffect, on him for the dash
     modifier = "modifier_citadel_shiv_dash",
-    motion = "aura",
     radius_prop = "SlashRadius",                  -- 4 m slash circle
     radius = 4,
     dash_range_prop = "AbilityCastRange",         -- 9 m: the whole dash drawn as a lane from where it began
@@ -126,7 +123,6 @@ return {
     -- two channels and Werewolf's unload, so `aim`, which checks Calico's own channel, matches too.
     modifier = "channeling",
     aim = true,
-    motion = "aura",
     radius_prop = "Radius",                       -- 7.5 m burst around him, same on both hits
     radius = 7.5,                                 -- when an enemy's ability doesn't read
     duration_prop = "AbilityChannelTime",         -- 3 s until he returns
@@ -153,7 +149,6 @@ return {
     modifier = "modifier_vacuumaura",             -- its victims' modifier_vacuumaura_target too: a pawn
                                                   -- without the ability is a victim and doesn't match
     aim = true,
-    motion = "aura",
     radius_prop = "VacuumRadius",                 -- 7 m in vdata, +2 m with the first upgrade
     radius = 7,
     -- In game (2026-11-10) the ring came only from his channel (`aim`), as the pull had you: 0.30 s
@@ -181,7 +176,6 @@ return {
     -- fell, its ground area spreading out at once
     -- shortcut: the ring sits where his dead pawn's origin reads; if it is drawn off his body, Debug
     -- Mode's "charging on" line says where he was taken from
-    motion = "aura",
     charge_particle = "frank_revive_death.vpcf",  -- the .vpcf keeps it off _debuff, _ground_proj and the rest
     charge_max = 3.05,                            -- the channel, to just past the blast
     release = 3.0,                                -- AbilityChannelTime, and the replay's
@@ -205,7 +199,6 @@ return {
     -- on the skeleton from its warning to its blast
     particles = { "necro_ghoul_warning.vpcf" },
     carried = true,
-    motion = "aura",
     radius_prop = "ExplosionRadius",              -- 6.5 m in vdata, scales with spirit range
     radius = 6.5,
     duration = 0.26,                              -- the earliest blast seen, ExplodeDelay 0.23 s in vdata
@@ -229,7 +222,6 @@ return {
     -- m_bIsHidden, as Singularity's was, which never showed on an enemy; its m_ChargeParticle starts
     -- the ring on him, timed to the blast. In the replay (2026-11-10 22-20) the stun came 3.3 s after
     -- the cast, the ring followed him as he walked
-    motion = "aura",
     charge_particle = "inferno_fire_bomb_charge.vpcf",
     charge_max = 3.3,                             -- the charge, to just past the blast
     release = 3.25,                               -- ExplodeDelay
@@ -265,7 +257,6 @@ return {
     -- shortcut: the vdata top speed, not one measured; lower it if dashes are spent on Stone Forms
     -- that came down nowhere near you
     drift = 8,                                    -- MoveSpeedMax
-    motion = "aura",
     radius_prop = "Radius",                       -- 5.75 m in vdata, scales with spirit range
     radius = 5.75,
   },
@@ -293,7 +284,6 @@ return {
     modifier = "ability_burrow/modifier_",        -- "..._burrow", then "..._spin": one ring through both.
                                                   -- Its victims' "modifier_spin/modifier_slow" too: a
                                                   -- pawn without the ability doesn't match
-    motion = "aura",
     radius_prop = "Radius",                       -- 5.5 m in vdata, scales with spirit range
     radius = 5.5,
     duration_prop = "AbilityChannelTime",         -- 5 s under ground
@@ -318,7 +308,6 @@ return {
     -- shortcut: the cast particle reaching an enemy's client is unseen (you only played him
     -- yourself, 2026-11-11); if no ring shows on an enemy Pocket, Debug Mode's "anim" lines name his
     -- cast clip for `charge_anim`
-    motion = "aura",
     charge_particle = "pocket_affliction_cast",
     charge_max = 0.65,                            -- the cast delay, to just past the hit
     release = 0.6,                                -- AbilityCastDelay
@@ -341,7 +330,6 @@ return {
     -- only made on his own client: never seen off an enemy
     -- shortcut: the channel scales with spirit duration items, the burst then later than drawn; its
     -- end still ends the ring, so raise charge_max if the burst comes once it is gone
-    motion = "aura",
     charge_anim = "ability_enchant_satchel_start",
     charge_max = 1.8,                             -- to past the slowest exit
     release = 1.67,                               -- cast delay 0.15 + AbilityChannelTime 1.5, and the bot's
@@ -370,7 +358,6 @@ return {
     charge_max = 0.25,
     release = 0.15,                               -- AbilityCastDelay
     lingers = false,                              -- over once it hits
-    motion = "aura",
     radius_prop = "SlashRadius",                  -- 10 m in vdata
     radius = 10,
   },

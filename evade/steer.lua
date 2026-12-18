@@ -14,32 +14,79 @@ local S = U.state
 local abs = math.abs
 local sqrt = math.sqrt
 
-local tuning = require("evade.common").tuning
-local frame = require("evade.common").frame
-local camera_yaw = require("evade.hero").camera_yaw
-local pinned = require("evade.hero").pinned
-local IN = require("evade.keys").IN
-local DASH_KEY = require("evade.keys").DASH_KEY
-local MOVE_KEYS = require("evade.keys").MOVE_KEYS
-local buttons = require("evade.keys").buttons
-local key_names = require("evade.keys").key_names
-local log_presses = require("evade.keys").log_presses
-local channeling = require("evade.casting").channeling
-local casting = require("evade.casting").casting
-local read_wind = require("evade.casting").read_wind
-local winding = require("evade.casting").winding
-local own_spells = require("evade.spellkeys").own_spells
-local parry = require("evade.parry").parry
-local parry_melee = require("evade.parry").parry_melee
-local cast = require("evade.escape").cast
-local guard = require("evade.guard").guard
+local C = require("evade.common")
+local Z = require("evade.zones")
+local H = require("evade.hero")
+local K = require("evade.keys")
+local Cast = require("evade.casting")
+local Parry = require("evade.parry")
+local Escape = require("evade.escape")
+
+local tuning, frame, WALK_SPEED = C.tuning, C.frame, C.WALK_SPEED
+local IN, DASH_KEY, MOVE_KEYS = K.IN, K.DASH_KEY, K.MOVE_KEYS
+local buttons, key_names, axes = K.buttons, K.key_names, K.axes
 
 local ARRIVE = 20 -- units from a path point that count as having reached it
 local PARRY_ROOT = 0.42 -- no dash goes before this far into a parry (from its tap): it fails until then
+local GUARD_LOOK = 0.15 -- seconds of walking ahead the guard checks: about how far you take to stop
 
 local held = nil -- the direction keys the last command held for the dodge
 local steer_logged_at = -math.huge -- when Debug Mode last logged the walk
+local guard_logged_at = -math.huge -- when Debug Mode last logged the guard
 local stun_told = false -- whether Debug Mode told of this stun yet
+
+-- Whether walking on `keys` (relative to the camera at `yaw`, radians; +y left of +x) leads from
+-- `o` into an area within GUARD_LOOK, `ahead` units of walking, carried on by your run.
+local function walks_into(o, yaw, run, ahead, keys)
+  local f, l = axes(keys)
+  if f == 0 and l == 0 then
+    return false
+  end
+
+  local n = ahead / sqrt(f * f + l * l)
+  local dx = (f * math.cos(yaw) - l * math.sin(yaw)) * n + run.x * GUARD_LOOK
+  local dy = (f * math.sin(yaw) + l * math.cos(yaw)) * n + run.y * GUARD_LOOK
+  return Z.threatened(o.x + dx, o.y + dy, o.z)
+end
+
+-- Keeps your own movement keys from walking you into an area, while you stand clear of them all
+-- (inside one already, your keys are your way out).
+local function guard(cmd)
+  local down = buttons(cmd) & MOVE_KEYS
+  local o = down ~= 0 and U.try(S.me, "get_origin")
+  local yaw = o and H.camera_yaw(cmd)
+  if not yaw or Z.threatened(o.x, o.y, o.z) then
+    return
+  end
+
+  yaw = math.rad(yaw)
+  -- your run carries you on GUARD_LOOK whatever keys you let go, and runs past EMaxMoveSpeed
+  local run = frame.motion or { x = 0, y = 0 }
+  local ahead = math.max(H.speed_stat("EMaxMoveSpeed", WALK_SPEED),
+    sqrt(run.x * run.x + run.y * run.y)) * GUARD_LOOK
+  if not walks_into(o, yaw, run, ahead, down) then
+    return
+  end
+
+  local fb, lr = down & (IN.IN_FORWARD | IN.IN_BACK), down & (IN.IN_MOVELEFT | IN.IN_MOVERIGHT)
+  local keep = 0
+  if fb ~= 0 and lr ~= 0 then
+    if not walks_into(o, yaw, run, ahead, fb) then
+      keep = fb
+    elseif not walks_into(o, yaw, run, ahead, lr) then
+      keep = lr
+    end
+  end
+
+  cmd:release(down & ~keep)
+  cmd.forwardmove, cmd.leftmove = axes(keep)
+
+  if debugging() and abs(S.now - guard_logged_at) > 0.5 then
+    guard_logged_at = S.now
+    U.log("dodge guard: let go of %s (it walks you into an area)%s", key_names(down & ~keep),
+      keep ~= 0 and (", kept " .. key_names(keep)) or "")
+  end
+end
 
 -- The speed your own cast holds you to, for the walk's timing (S.crawl): your run as update samples
 -- it, 0.1 s apart, once a movement key has been down 0.25 s of it (so no sample has your standing
@@ -74,7 +121,7 @@ local function path_keys(cmd, p, o)
 
   local n = path[p.k]
   local dx, dy = n.x - o.x, n.y - o.y
-  local yaw, yaw_src = camera_yaw(cmd)
+  local yaw, yaw_src = H.camera_yaw(cmd)
   if dx * dx + dy * dy < 1 or not yaw then
     return nil
   end
@@ -111,7 +158,7 @@ local function try_dash(cmd, p, o, keys, was_held, charging, acting)
     return
   end
 
-  local busy = charging or casting(cmd, p.dire) or acting
+  local busy = charging or Cast.casting(cmd, p.dire) or acting
   if busy then
     if debugging() and not p.cast_told then
       U.log("dodge: dash not tapped, you are casting (%s)", busy)
@@ -121,7 +168,7 @@ local function try_dash(cmd, p, o, keys, was_held, charging, acting)
     return
   end
 
-  if pinned(frame.mods) then
+  if H.pinned(frame.mods) then
     return
   end
 
@@ -136,7 +183,7 @@ end
 -- Stunned, nothing you press goes out: no parry, dash or spell is spent on it, and each is tried
 -- once it lets go if still in time. True while stunned.
 local function stunned()
-  if pinned(frame.mods) ~= "stunned" then
+  if H.pinned(frame.mods) ~= "stunned" then
     stun_told = false
     return false
   end
@@ -153,14 +200,14 @@ end
 -- an escape spell plan: nothing is walked, your keys stay yours. Not pressed into your cast, as a
 -- parry isn't; once pressed it is its own
 local function steer_spell(cmd, p, charging)
-  local busy = not p.cast_at and (charging or casting(cmd, p.dire))
+  local busy = not p.cast_at and (charging or Cast.casting(cmd, p.dire))
   if busy and debugging() and not p.cast_told then
     U.log("dodge: %s not pressed, you are casting (%s)", p.spell.name, busy)
   end
 
   p.cast_told = p.cast_told or busy
   if not busy then
-    cast(cmd, p)
+    Escape.cast(cmd, p)
   end
 end
 
@@ -204,18 +251,18 @@ end
 local function steer(cmd)
   S.evade_cmd = nil
   frame.mods = S.me and U.try(S.me, "get_modifiers")
-  log_presses(cmd)
-  read_wind()
+  K.log_presses(cmd)
+  Cast.read_wind()
 
   -- a charge being let go for this dodge: the dash or escape spell waits until it is over
-  local charging = own_spells(cmd, S.dodge)
+  local charging = Cast.own_spells(cmd, S.dodge)
   charging = charging and charging .. ", being let go"
   -- busy after a spell key of yours (the dash waits on it)
   local st = EModifierState
   local acting = abs(S.now - (S.spell_key_at or -math.huge)) < 2 and st
     and U.try(S.me, "has_modifier_state", st.MODIFIER_STATE_BUSY_WITH_ACTION) == true
     and "busy after your spell key"
-  if acting or winding() or channeling() then
+  if acting or Cast.winding() or Cast.channeling() then
     sample_crawl(cmd)
   end
 
@@ -223,7 +270,7 @@ local function steer(cmd)
     return
   end
 
-  parry_melee(cmd)
+  Parry.parry_melee(cmd)
 
   local was_held = held
   held = nil -- the direction keys this command holds for the dodge, if it gets to hold any
@@ -238,7 +285,7 @@ local function steer(cmd)
   end
 
   if p.mode == "counterspell" then
-    parry(cmd, p)
+    Parry.parry(cmd, p)
     if p.parried or not p.path then
       return -- else walk away until it is tapped (`lingers`)
     end

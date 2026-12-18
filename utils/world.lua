@@ -33,6 +33,38 @@ function U.trace_line(a, b, ignore, world)
   return trace.line(a, b, T.with, T.exclude, T.as, T.object_set, T.group, filter)
 end
 
+-- fraction of `a`->`b` cleared by a trace, or nil when the trace fails
+function U.trace_fraction(a, b, ignore, world)
+  local tr = U.trace_line(a, b, ignore, world)
+  local f = tr and U.field(tr, "fraction")
+  return type(f) == "number" and f or nil
+end
+
+-- `ent`'s health as a 0..1 share, or nil when unreadable (values > 1 are taken as 0..100)
+function U.health_share(ent)
+  local ok, hp = pcall(HERO_LIB.get_health_percent, ent)
+  hp = ok and tonumber(hp) or nil
+  if hp and hp > 1 then
+    hp = hp / 100
+  end
+
+  return hp
+end
+
+-- cached Tahoma UI font by weight (400 regular, 700 bold); nil when unavailable
+local fonts = {}
+function U.load_font(weight)
+  local h = fonts[weight]
+  if h ~= nil then
+    return h or nil
+  end
+
+  local flags = Enum and Enum.FontCreate and Enum.FontCreate.FONTFLAG_ANTIALIAS or 16
+  local ok, loaded = pcall(Render.LoadFont, "Tahoma", flags, weight)
+  fonts[weight] = ok and loaded or false
+  return ok and loaded or nil
+end
+
 -- the wall trace alone: true when your eyes reach his (`hero`, handle `h`) chest or head past the
 -- world, with of everything else him alone in the way (a trooper in between doesn't hide him)
 local function clear_line(me, hero, h)

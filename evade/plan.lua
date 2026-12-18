@@ -41,9 +41,6 @@ local path_length = require("evade.escape").path_length
 local way_out = require("evade.escape").way_out
 local dash_out = require("evade.escape").dash_out
 local blink_out = require("evade.escape").blink_out
-local plan_log_due = require("evade.debuglog").plan_log_due
-local mark_logged = require("evade.debuglog").mark_logged
-local note_areas = require("evade.debuglog").note_areas
 local log_health_loss = require("evade.debuglog").log_health_loss
 local log_dash_check = require("evade.debuglog").log_dash_check
 local log_stats = require("evade.debuglog").log_stats
@@ -52,6 +49,7 @@ local log_block = require("evade.debuglog").log_block
 local log_given_up = require("evade.debuglog").log_given_up
 local log_spell_change = require("evade.debuglog").log_spell_change
 local log_plan = require("evade.debuglog").log_plan
+local note_areas = require("evade.debuglog").note_areas
 
 local MIN_REACT = 0.1 -- Reaction Time's floor (its slider's minimum): a setting saved at 0 broke the dodge
 local WALK_SLACK = 0.12 -- seconds a walk must beat the hit by to be taken before a dash
@@ -234,9 +232,8 @@ local function plan_block(o, t, cs, sp, why)
   end
 
   S.dodge = p
-  if debugging() and plan_log_due(p.mode) then
-    mark_logged(p.mode)
-    log_block(cs, sp, why, t)
+  if debugging() then
+    log_block(p.mode, cs, sp, why, t)
   end
 end
 
@@ -635,7 +632,7 @@ local function plan_without(g, gave, t, tz, urgent)
     return false
   end
 
-  if debugging() and (g.on or plan_log_due(q.mode)) then
+  if debugging() then
     log_given_up(gave, g.tries, g.on, q.mode)
   end
 
@@ -769,8 +766,7 @@ local function plan_new(o, prev, t, tz, urgent, hp)
   stamp_plan(p, nil, t)
   p.run.n = p.run.n + 1
   S.dodge = p
-  if debugging() and plan_log_due(p.mode) then
-    mark_logged(p.mode)
+  if debugging() then
     log_plan(p, o, t, walk_info)
   end
 end

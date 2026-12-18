@@ -3,6 +3,7 @@
 
 local U = require("utils.all")
 local SPELLS = require("spells.all")
+local debugging = require("menu.controls").debugging
 
 local S = U.state
 local try = U.try
@@ -11,14 +12,47 @@ local valid = U.valid
 local handle = U.handle
 local log = U.log
 
-local enabled = require("detect.common").enabled
-local debugging = require("detect.common").debugging
-local log_throttled = require("detect.common").log_throttled
-local is_hero = require("detect.common").is_hero
-local is_enemy = require("detect.common").is_enemy
-local who = require("detect.common").who
-
+local PAWN = "C_CitadelPlayerPawn"
+local OWNER_FIELDS = { "m_hOwnerEntity", "m_hOwner", "m_hCaster", "m_hAbilityOwner", "m_hOwnerPawn", "m_nOwner" }
 local CAST_GAP = 0.3 -- s: most from a cast to its carried ring's particle
+
+-- whether the spell is detected: always, unless it has a `ui` that says no
+local function enabled(s)
+  return not s.ui or s.ui:Get(s.name)
+end
+
+-- at most one line every 0.5 s
+local function log_throttled(msg, ...)
+  if not debugging() or S.now - S.last_log < 0.5 then
+    return
+  end
+
+  S.last_log = S.now
+  log(msg, ...)
+end
+
+-- whether `e` is a hero (a player pawn)
+local function is_hero(e)
+  return try(e, "get_class_name") == PAWN
+end
+
+-- whether hero `p` is on the other team: not you, not an ally
+local function is_enemy(p)
+  return handle(p) ~= handle(S.me) and HERO_LIB.is_same_team(S.me, p) ~= true
+end
+
+-- `p` as the log names him: "you", "an ally" or "an enemy"
+local function who(p)
+  if handle(p) == handle(S.me) then
+    return "you"
+  end
+
+  if HERO_LIB.is_same_team(S.me, p) == true then
+    return "an ally"
+  end
+
+  return "an enemy"
+end
 
 local casts = {} -- spell -> its `cast_particle`s of the last second, as { pawn, t }
 local unread = {} -- spell id -> its ability failed to read (logged once)
@@ -63,32 +97,10 @@ local function active_spells()
   return list
 end
 
--- whether any of `names` contains `key`
-local function has_text(names, key)
-  for _, name in ipairs(names) do
-    if name ~= "" and name:find(key, 1, true) then
-      return true
-    end
-  end
-
-  return false
-end
-
--- whether any of `names` contains any of `keys`
-local function has_any(names, keys)
-  for _, key in ipairs(keys) do
-    if has_text(names, key) then
-      return true
-    end
-  end
-
-  return false
-end
-
 -- whether `str` contains any of `keys`, ignoring case; nil if not. No table built per call: it
 -- runs per matched particle every scan
 local function match_text(str, keys)
-  if not str or str == "" then
+  if not str or str == "" or not keys then
     return nil
   end
 
@@ -123,7 +135,7 @@ local function match_particle(name, active)
   if not list then
     list = {}
     for _, s in ipairs(SPELLS) do
-      if match_text(name, s.particles or {}) and not match_text(name, s.skip or {}) then
+      if match_text(name, s.particles) and not match_text(name, s.skip) then
         table.insert(list, s)
       end
     end
@@ -142,9 +154,8 @@ local function match_class(e, cls, active)
   local list = class_matches[key]
   if not list then
     list = {}
-    local names = { cls:lower(), vdata:lower() }
     for _, s in ipairs(SPELLS) do
-      if has_any(names, s.classes or {}) then
+      if match_text(cls, s.classes) or match_text(vdata, s.classes) then
         table.insert(list, s)
       end
     end
@@ -157,9 +168,8 @@ end
 
 -- whether a class is named by some entry's `classes`
 local function class_named(cls)
-  local names = { cls:lower() }
   for _, s in ipairs(SPELLS) do
-    if has_any(names, s.classes or {}) then
+    if match_text(cls, s.classes) then
       return true
     end
   end
@@ -218,7 +228,7 @@ end
 
 -- the entity that owns `e`, by its owner fields
 local function owner_of(e)
-  for _, f in ipairs(U.OWNER_FIELDS) do
+  for _, f in ipairs(OWNER_FIELDS) do
     local h = field(e, f)
     if type(h) == "table" then
       h = field(h, "m_Value")
@@ -418,6 +428,12 @@ local function note_cast_particle(low, owner)
 end
 
 return {
+  PAWN = PAWN,
+  enabled = enabled,
+  log_throttled = log_throttled,
+  is_hero = is_hero,
+  is_enemy = is_enemy,
+  who = who,
   DASH_SPELLS = DASH_SPELLS,
   CAST_SOUNDS = CAST_SOUNDS,
   active_spells = active_spells,

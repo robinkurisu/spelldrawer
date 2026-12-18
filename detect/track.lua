@@ -2,6 +2,7 @@
 -- and updates its predicted landing, lane and timing from its measured motion.
 
 local U = require("utils.all")
+local debugging = require("menu.controls").debugging
 local P = require("detect.predict")
 local debug_log = require("detect.debuglog")
 
@@ -17,9 +18,7 @@ local len = P.len
 local dist = P.dist
 local dist2 = P.dist2
 local raise = P.raise
-local trace_frac = P.trace_frac
 
-local debugging = require("detect.common").debugging
 local add_shot = require("detect.groups").add_shot
 local proj_key = require("detect.groups").proj_key
 
@@ -213,10 +212,9 @@ local function line_shot(g, spell, s, p)
   -- `flat` (Bookwyrm's dragon): a flyer whose danger is on the floor below it, so its lane runs
   -- there
   if spell.flat then
-    local frac = trace_frac(raise(p, 10), raise(p, -1000), g.landing_ent, true)
-    local z = frac and frac < 1 and p.z + 10 - 1010 * frac or p.z
-    from = Vector(p.x, p.y, z)
-    start = Vector(start.x, start.y, z)
+    local gnd = P.ground_below(p, g.landing_ent, true)
+    from = Vector(p.x, p.y, gnd.z)
+    start = Vector(start.x, start.y, gnd.z)
     v = Vector(v.x, v.y, 0)
   end
 

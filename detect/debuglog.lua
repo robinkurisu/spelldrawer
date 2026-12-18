@@ -3,7 +3,9 @@
 
 local U = require("utils.all")
 local SPELLS = require("spells.all")
+local debugging = require("menu.controls").debugging
 local P = require("detect.predict")
+local C = require("detect.caster")
 
 local CFG = U.CFG
 local S = U.state
@@ -17,16 +19,14 @@ local M = CFG.UNITS_PER_M
 local dist = P.dist
 local dist2 = P.dist2
 
-local debugging = require("detect.common").debugging
-local is_hero = require("detect.common").is_hero
-local who = require("detect.common").who
-local mod_key = require("detect.common").mod_key
-local sound_name = require("detect.common").sound_name
-local match_text = require("detect.caster").match_text
-local resolve_owner = require("detect.caster").resolve_owner
-local pawn_id = require("detect.caster").pawn_id
+local PAWN = C.PAWN
+local is_hero = C.is_hero
+local who = C.who
+local match_text = C.match_text
+local resolve_owner = C.resolve_owner
+local pawn_id = C.pawn_id
+local mod_key = require("detect.groups").mod_key
 
-local PAWN = "C_CitadelPlayerPawn"
 local PROJECTILE = "C_CitadelProjectile"
 local ANIM_NEAR = 40 -- m: enemy clips this close are logged (Debug Mode)
 local PROBE_SPAN = 0.6 -- s of history listed before a bullet spell's shot
@@ -378,7 +378,7 @@ end
 
 -- Debug Mode, cast probe: the probed hero's sounds (or a sourceless one near him), to find an
 -- item's own cast sound
-function debug_log.probe_sound(ev, src)
+function debug_log.probe_sound(ev, src, sname)
   if not (debugging() and probing() and valid(probe_ent)) then
     return
   end
@@ -400,7 +400,7 @@ function debug_log.probe_sound(ev, src)
   end
 
   cast_probe(valid(src) and src or nil, "sound %s%s",
-    sound_name(ev) or tostring(field(ev, "soundevent_hash")), where)
+    sname or tostring(field(ev, "soundevent_hash")), where)
 end
 
 return debug_log

@@ -54,26 +54,17 @@ local GUARD_REACH = 6 * CFG.UNITS_PER_M -- a guardian's swing hits you within th
 
 local counter_was -- Counterspell's last state as logged: "down", "ready" or "none"
 
--- Whether Counterspell (`item`, or any ability) is on its cooldown, and what it says, for Debug
--- Mode. Any of three readings counts: HERO_LIB.is_ability_in_cd, can_be_executed's COOLDOWN, or
--- is_ability_ready saying no. When none answers, it is down for its cooldown from its last block,
--- seen as its modifier_active coming on you (detect). get_cooldown is only logged.
+-- Whether Counterspell (`item`) is on its cooldown, and what it says, for Debug Mode.
+-- When none of the ability readings answer, it is down for its cooldown from its last block,
+-- seen as its modifier_active coming on you (detect).
 local function counter_down(item)
-  local okc, in_cd = pcall(HERO_LIB.is_ability_in_cd, item)
-  local okr, ready = pcall(HERO_LIB.is_ability_ready, item)
-  local state = U.try(item, "can_be_executed")
-  local states = Enum and Enum.AbilityExecuteState
-  local down = okc and in_cd == true or states and state == states.COOLDOWN
-    or okr and ready == false
+  local down, detail, okc, okr, state = U.ability_cd(item, true)
   -- abs: curtime restarts on each map
   if not okc and not okr and state == nil and S.counter_blocked
     and math.abs(S.now - S.counter_blocked) < COUNTER_COOLDOWN then
     down = true
   end
 
-  local detail = ("in_cd %s, can_be_executed %s, ready %s, get_cooldown %s"):format(
-    okc and tostring(in_cd) or "?", tostring(state), okr and tostring(ready) or "?",
-    tostring(U.try(item, "get_cooldown")))
   return down, detail
 end
 
@@ -86,19 +77,14 @@ local function parry_down()
     return false, "parry not found"
   end
 
-  local okc, in_cd = pcall(HERO_LIB.is_ability_in_cd, ab)
-  local state = U.try(ab, "can_be_executed")
-  local states = Enum and Enum.AbilityExecuteState
-  local down = okc and in_cd == true or state ~= nil and states ~= nil and state == states.COOLDOWN
-  local detail = ("in_cd %s, can_be_executed %s, get_cooldown %s"):format(
-    okc and tostring(in_cd) or "?", tostring(state), tostring(U.try(ab, "get_cooldown")))
+  local down, detail = U.ability_cd(ab, false)
   return down, detail
 end
 
 -- Debug Mode: Counterspell's cooldown as it changes, with every reading, so one real block in a
 -- real match shows which of them tracks it (a sandbox has no cooldowns)
 local function log_counter()
-  local item = debugging() and S.me and U.find_ability(S.me, "upgrade_counterspell")
+  local item = debugging() and S.me and U.find_ability(S.me, U.COUNTERSPELL.key)
   local down, detail = false, nil
   if item then
     down, detail = counter_down(item)
@@ -120,7 +106,7 @@ end
 -- hit itself, not held to the parry's own lag: a parry that blocks nothing costs the parry's ~1 s
 -- cooldown, not Counterspell's.
 local function counterspell(o, t, targeted)
-  local item = U.find_ability(S.me, "upgrade_counterspell")
+  local item = U.find_ability(S.me, U.COUNTERSPELL.key)
   if not item then
     return nil, "no Counterspell"
   end
@@ -382,7 +368,6 @@ local function parry_melee(cmd)
 end
 
 return {
-  counter_down = counter_down,
   log_counter = log_counter,
   counterspell = counterspell,
   parry = parry,

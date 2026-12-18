@@ -18,6 +18,7 @@ local tuning = require("evade.common").tuning
 local frame = require("evade.common").frame
 local secs = require("evade.common").secs
 local fraction = require("evade.common").fraction
+local spell_lead = require("evade.common").spell_lead
 local inside = require("evade.zones").inside
 local reach_over = require("evade.zones").reach_over
 local danger = require("evade.zones").danger
@@ -30,12 +31,10 @@ local stat = require("evade.hero").stat
 local speed_stat = require("evade.hero").speed_stat
 local pinned = require("evade.hero").pinned
 local airborne = require("evade.hero").airborne
-local CLICK_KEY = require("evade.keys").CLICK_KEY
 local hazard = require("evade.hazards").hazard
 local spot_score = require("evade.hazards").spot_score
 local around = require("evade.hazards").around
 local floor_at = require("evade.search").floor_at
-local counter_down = require("evade.parry").counter_down
 local may_release = require("evade.casting").may_release
 
 local DASH_DIST = 5 -- meters of a ground dash, when its stats don't read
@@ -319,7 +318,7 @@ local function spell_unready(sp, ab)
     return sp.name .. " not ready"
   end
 
-  local readings = select(2, counter_down(ab))
+  local _, readings = U.ability_cd(ab, true)
   local found_as = tostring(U.try(ab, "get_name"))
   return ("%s not ready (%s, found as %s)"):format(sp.name, readings, found_as)
 end
@@ -344,6 +343,25 @@ local function kept_for_worse(sp, o, targeted, t)
     sp.cc and "crowd control " or "")
 end
 
+-- builds a planned escape spot carrying the spell's shared fields
+local function make_spot(sp, x, y, z, ent)
+  return {
+    x = x, y = y, z = z,
+    ent = ent,
+    key = sp.key,
+    name = sp.name,
+    cast = sp.cast,
+    dur = sp.dur,
+    block = sp.block,
+    up = sp.up,
+    cc = sp.cc,
+    shield = sp.shield,
+    self = sp.self,
+    click = sp.click,
+    solid = sp.solid,
+  }
+end
+
 -- one that blocks (`block`) is cast where you stand, if the soonest hit `t` has a time and comes
 -- after its cast (and your wind-up's let go)
 local function block_spot(sp, o, t)
@@ -355,18 +373,7 @@ local function block_spot(sp, o, t)
     return nil, "too late for " .. sp.name
   end
 
-  return {
-    x = o.x, y = o.y, z = o.z,
-    key = sp.key,
-    name = sp.name,
-    cast = sp.cast,
-    dur = sp.dur,
-    block = true,
-    up = sp.up,
-    cc = sp.cc,
-    shield = sp.shield,
-    self = sp.self,
-  }
+  return make_spot(sp, o.x, o.y, o.z)
 end
 
 -- Why a flight would come too late (an area you stand in, or a spell cast at you, hits before it
@@ -438,15 +445,7 @@ local function weigh_blink(c, sp, o, goal, dist, a, t)
     end
   end
 
-  local spot = {
-    x = x, y = y, z = z,
-    key = sp.key,
-    name = sp.name,
-    cast = sp.cast,
-    dur = sp.dur,
-    click = sp.click,
-    solid = sp.solid, -- Warp Stone: you stay targetable (the simulator's `blocking` reads it)
-  }
+  local spot = make_spot(sp, x, y, z)
   local tie = 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len)
   local h = hazard(x, y)
   if h > 0 and not ring then
@@ -530,8 +529,7 @@ local function ally_spot(sp, o, goal)
     local p = u.mine and u.h ~= me and (u.kind == "hero" or u.kind == "trooper") and U.try(u.e, "get_origin")
     if p and (p.x - o.x) ^ 2 + (p.y - o.y) ^ 2 + (p.z - o.z) ^ 2 <= reach * reach
       and not danger(p.x, p.y, p.z) and fraction(eye, Vector(p.x, p.y, p.z + CFG.BODY_Z), true) >= 1 then
-      local spot = { x = p.x, y = p.y, z = p.z, ent = u.e, key = sp.key, name = sp.name, cast = sp.cast,
-        dur = sp.dur, click = sp.click }
+      local spot = make_spot(sp, p.x, p.y, p.z, u.e)
       local h = hazard(p.x, p.y)
       if h > 0 then
         if not risky_h or h < risky_h then
@@ -753,8 +751,8 @@ local function cast(cmd, p)
   -- hit. One given a `lead` (Warp Stone in a big ring) waits to be clear that long before it. One
   -- landing in a big ring (`timed`) waits as against a spell cast at you
   local left = p.t and p.t - (S.now - p.at)
-  if (sp.lead or (p.targeted or sp.block or sp.timed) and not sp.up) and not p.cast_at
-    and left > sp.cast + (sp.lead or math.min(tuning.counter_lead, sp.dur / 2)) then
+  local wait_lead = spell_lead(p)
+  if wait_lead and not p.cast_at and left and left > wait_lead then
     return
   end
 
@@ -801,11 +799,7 @@ local function cast(cmd, p)
   -- on every other command until `cast` is up, so that click comes before the game takes one
   if sp.click and p.cast_at then
     p.clicks = (p.clicks or 0) + 1
-    if p.clicks % 2 == 1 then
-      cmd:press(CLICK_KEY)
-    elseif (math.tointeger(U.try(cmd, "get_orig_buttons_down_mask")) or 0) & CLICK_KEY ~= 0 then
-      cmd:release(CLICK_KEY) -- held fire button: let go so the next odd command is a fresh click
-    end
+    U.confirm_click(cmd, p.clicks)
   end
 
   -- Debug Mode, once a plan: a press the aim has held up
@@ -818,10 +812,8 @@ local function cast(cmd, p)
   -- Tag Along: at the unit's chest, where it is now
   local at = sp.ent and U.try(sp.ent, "get_origin")
   S.evade_cmd = cmd
-  cmd:aim({ aim_pos = at and Vector(at.x, at.y, at.z + CFG.BODY_Z) or Vector(sp.x, sp.y, sp.z),
-    target_ent = sp.ent, ability_ent = ab,
-    aim_type = aim and aim.type.SILENT or 2,
-    on_aimed_callback = function()
+  U.silent_aim(cmd, at and Vector(at.x, at.y, at.z + CFG.BODY_Z) or Vector(sp.x, sp.y, sp.z),
+    sp.ent, ab, function()
       if p.cast_at then
         return
       end
@@ -831,7 +823,7 @@ local function cast(cmd, p)
       if debugging() then
         U.log("dodge: %s pressed, aimed silently", sp.name)
       end
-    end })
+    end)
 end
 
 return {

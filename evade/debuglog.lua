@@ -24,7 +24,9 @@ local stat = require("evade.hero").stat
 local speed_stat = require("evade.hero").speed_stat
 local around = require("evade.hazards").around
 local seen = require("evade.hazards").seen
-local log_weights = require("evade.hazards").log_weights
+local WEIGHTS = require("evade.hazards").WEIGHTS
+local EVEN = require("evade.hazards").EVEN
+local weight_diff = require("evade.hazards").weight_diff
 local path_length = require("evade.escape").path_length
 
 local BIG_HIT = 30 -- health: a hit this big lists what enemies did before it (a burn ticks 10)
@@ -172,8 +174,33 @@ local function log_dodge_over(r, o, hp)
     hp and r.hp and (", %.0f health lost"):format(math.max(0, r.hp - hp)) or "")
 end
 
+-- Debug Mode: the weights at work, written only when they took a dodge somewhere other than `other`
+-- (a walk's nearest way out, the dash out soonest, an escape spell's spot with every weight at 0):
+-- what each weight put in for the spot taken over that one, and the sliders as set
+local function log_weights(took, other, what)
+  local m, says, sliders = CFG.UNITS_PER_M, {}, {}
+  local sum, a, b = weight_diff(took, other)
+  for _, k in ipairs(WEIGHTS) do
+    table.insert(says, ("%s %+.1f"):format(k, ((b[k] or 0) - (a[k] or 0)) / m))
+    table.insert(sliders, ("%s %.2f"):format(k,
+      around.weight[k] / 2 / (k == "retreat" and around.home_scale or 1)))
+  end
+
+  -- a dash the weights score even with the soonest is the one ending nearest the walk's way out
+  U.log("dodge weights: took %s, the two %.1f m apart. In its favour, m: %s%s. Sliders: %s; " ..
+    "retreat counted x%.1f",
+    what, sqrt((took.x - other.x) ^ 2 + (took.y - other.y) ^ 2) / m, table.concat(says, ", "),
+    abs(sum) < EVEN and " (even: taken as the one nearest the walk's way out)" or "",
+    table.concat(sliders, ", "), around.home_scale)
+end
+
 -- a plan against a spell cast at you
-local function log_block(cs, sp, why, t)
+local function log_block(mode, cs, sp, why, t)
+  if not plan_log_due(mode) then
+    return
+  end
+
+  mark_logged(mode)
   local what = cs and "counterspell" or sp and (sp.name .. ", timed to the hit")
     or ("no escape (" .. why .. ")")
   local wind = frame.wind > 0 and (", %.2f s counted to let go of your wind-up"):format(frame.wind)
@@ -183,6 +210,10 @@ end
 
 -- a plan found once some areas were given up, with their danger levels
 local function log_given_up(gave, tries, on, mode)
+  if not (on or plan_log_due(mode)) then
+    return
+  end
+
   local lv = {}
   for i, zn in ipairs(gave) do
     lv[i] = level(zn) .. (zn.cc and " (stuns)" or "")
@@ -319,6 +350,11 @@ end
 -- A plan as it is made: what it does and when the hit is due, the walk's part (`w`: what slows or
 -- holds you), what weighed in, and what it answers.
 local function log_plan(p, o, t, w)
+  if not plan_log_due(p.mode) then
+    return
+  end
+
+  mark_logged(p.mode)
   local walk = walk_part(p, w)
   local vs = against_part(o)
   local round = hazards_part(p, o) .. weights_part(p, o)
@@ -367,8 +403,6 @@ local function log_plan(p, o, t, w)
 end
 
 return {
-  plan_log_due = plan_log_due,
-  mark_logged = mark_logged,
   note_areas = note_areas,
   log_health_loss = log_health_loss,
   log_dash_check = log_dash_check,

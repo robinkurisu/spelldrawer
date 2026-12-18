@@ -6,6 +6,9 @@ U.CFG = {
   UNITS_PER_M = 39.37,
   HEAD = 70,
   HERO_R = 20, -- units: a hero's half-width, and any unit's
+  LOW_HEALTH = 0.5, -- health share at or below which danger/dispel thresholds tighten
+  BOX_HALF_HEIGHT = 40, -- units: a projectile lane's box reaches at most this far above/below its path
+  GUARD_SHAPES = { "Lines", "Circles", "Cones", "Walls" },
   -- the size of a spell whose entry names none, m: one number for the drawing and the dodge
   RADIUS = 7,        -- the ring a spell lands in
   AURA_RADIUS = 1.5, -- the ring on a hero

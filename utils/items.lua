@@ -9,7 +9,7 @@ local U = require("utils.base")
 -- parry does, so it is timed to the hit and needs a hit time. The menu's Items and Escapes cards
 -- list them, each with its dropdown kept in `use_ui` (Off: never cast); evade.lua casts them.
 -- Counterspell, the item whose parry blocks a spell: last in the Items card, the same way
-U.COUNTERSPELL = { name = "Counterspell", image = "panorama/images/items/vitality/counterspell_psd.vtex_c" }
+U.COUNTERSPELL = { key = "upgrade_counterspell", name = "Counterspell", image = "panorama/images/items/vitality/counterspell_psd.vtex_c" }
 
 -- The items that remove debuffs, in the order tried: pictured in the menu's Debuff Removal row,
 -- pressed by dispel.lua. Dispel Magic first, its cooldown the shorter (45 s to 55 s). Divine

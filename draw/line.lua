@@ -1,37 +1,24 @@
 -- "line" spells: a shot's or dash's lane, drawn as a 3D box along its straight path, cut short by a
--- unit in its way (Unit Collision), and the area it may end in; and an aura dash's lane on the
--- floor.
+-- unit in its way (Unit Collision), and the area it may end in.
 
 local U = require("utils.all")
 local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local C = require("draw.common")
+local D = require("draw.shapes")
+local M = require("draw.marker")
 
 local CFG = U.CFG
 local S = U.state
 local try = U.try
 local valid = U.valid
-local fmt = U.fmt
 local sin = math.sin
-
-local areas = require("draw.common").areas
-local paths = require("draw.common").paths
-local zone = require("draw.common").zone
-local on_me = require("draw.common").on_me
-local project = require("draw.shapes").project
-local rgba = require("draw.shapes").rgba
-local quad = require("draw.shapes").quad
-local weight = require("draw.shapes").weight
-local stroke = require("draw.shapes").stroke
-local text = require("draw.shapes").text
-local fan = require("draw.shapes").fan
-local draw_marker = require("draw.marker").draw_marker
+local WHITE = D.WHITE
 
 local BOX_STEPS = 16 -- segments per box edge, so edges still draw when one end is off screen
 local BOX_DRAW_MAX = 80 -- meters: a lane's rails are drawn this far from its start, 5 m a step at most
-local BOX_HALF_HEIGHT = 40 -- units: a projectile's box is at most this far above and below its path
 local HERO_BOX_BELOW = 0.5 -- meters: a hero's lane reaches this far under his feet, like his hitbox
 local HERO_BOX_HEIGHT = 2.5 -- meters above his feet, for spells without a `height`
 local SCAN_SPEED = 0.7 -- box scan slice, box lengths per second, for spells without a `speed`
-local DASH_STEPS = 16 -- segments per floor lane edge, so edges still draw when one end is off screen
 local UNIT_R = CFG.HERO_R -- a unit's half-width
 
 -- where the shot is now on the lane from `a` (`dx`, `dy`, `dz` to its end, `len3` long): a bullet
@@ -60,7 +47,7 @@ local function box_span(rec, spell, w)
       (spell.height or HERO_BOX_HEIGHT) * CFG.UNITS_PER_M - CFG.BODY_Z
   end
 
-  return -math.min(w, BOX_HALF_HEIGHT), math.min(w, BOX_HALF_HEIGHT)
+  return -math.min(w, CFG.BOX_HALF_HEIGHT), math.min(w, CFG.BOX_HALF_HEIGHT)
 end
 
 -- The lane's danger area, for the dodge, from `a` to `b`, `w` each side.
@@ -88,7 +75,7 @@ local function lane_zone(rec, spell, w, a, b, live, len3)
   end
 
   -- `hit_modifier` on you: it already has you (Abrams' drag), nothing left to dodge this cast
-  if spell.hit_modifier and not rec.had_you and on_me(spell.hit_modifier) then
+  if spell.hit_modifier and not rec.had_you and C.on_me(spell.hit_modifier) then
     rec.had_you = true
   end
 
@@ -100,7 +87,7 @@ local function lane_zone(rec, spell, w, a, b, live, len3)
   -- (`strike`) it lands all along the lane `at` then instead
   local urgent = rec.charging and spell.release_from and not rec.strike_at
     and S.now >= (rec.charge_at or rec.first) + spell.release_from
-  zone({
+  C.zone({
     kind = "lane",
     x = a.x, y = a.y, z = a.z,
     bx = b.x, by = b.y, bz = b.z,
@@ -130,7 +117,7 @@ end
 local function box_slice(corners, a, dx, dy, dz, t)
   local pts = {}
   for k, c in ipairs(corners) do
-    pts[k] = project(Vector(a.x + dx * t + c[1], a.y + dy * t + c[2], a.z + dz * t + c[3])) or false
+    pts[k] = D.project(Vector(a.x + dx * t + c[1], a.y + dy * t + c[2], a.z + dz * t + c[3])) or false
   end
 
   pts[5] = pts[1]
@@ -154,9 +141,9 @@ local function draw_rails(slice, len3, col)
     local ramp = math.min(1, (i - 1) / BOX_STEPS * 4)
     for k = 1, 4 do
       local r1, r2 = rails[k], rails[k % 4 + 1]
-      quad(r1[i - 1], r1[i], r2[i], r2[i - 1], col(18 * ramp))
+      D.quad(r1[i - 1], r1[i], r2[i], r2[i - 1], col(18 * ramp))
       if r1[i - 1] and r1[i] then
-        Render.Line(r1[i - 1], r1[i], col(200 * ramp), 1.5 * weight())
+        Render.Line(r1[i - 1], r1[i], col(200 * ramp), 1.5 * D.weight())
       end
     end
   end
@@ -179,7 +166,7 @@ end
 -- The flight lane as a 3D box with half-size `w` round its straight path, and its danger area.
 -- `body` draws the box, `cap` highlights the end where the projectile stops, `cut_end` shortens
 -- the lane to a unit that stopped it.
-local function draw_box(rec, w, color, body, cap, spell, cut_end)
+local function draw_box(rec, w, body, cap, spell, cut_end)
   local path = rec.path
   local a, b = path[1], cut_end or path[#path]
 
@@ -225,7 +212,7 @@ local function draw_box(rec, w, color, body, cap, spell, cut_end)
 
   local corners = box_corners(rec, spell, w, dx, dy, len)
   local function col(alpha)
-    return rgba(color, alpha * fade)
+    return D.rgba(WHITE, alpha * fade)
   end
 
   local function slice(t)
@@ -237,110 +224,20 @@ local function draw_box(rec, w, color, body, cap, spell, cut_end)
     -- a thrown shot still in his hand has no slice riding with it
     local t = ride_t(rec, spell, along, len3)
     if t >= 0 and t <= 1 then
-      stroke(slice(t), col(230), 2)
+      D.stroke(slice(t), col(230), 2)
     end
   end
 
   local e = slice(1)
   if cap then
-    quad(e[1], e[2], e[3], e[4], col(60 + 40 * sin(S.rt * 6)))
-    stroke(e, col(45), 7)
+    D.quad(e[1], e[2], e[3], e[4], col(60 + 40 * sin(S.rt * 6)))
+    D.stroke(e, col(45), 7)
     if ui.sp_labels:Get() and e[1] then
-      text(Vec2(e[1].x + 8, e[1].y - 8), spell.name .. " hit", col(255))
+      D.text(Vec2(e[1].x + 8, e[1].y - 8), spell.name .. " hit", col(255))
     end
   end
 
-  stroke(e, col(240), 2)
-end
-
--- A lane flat on the floor, `r` each side of o + (dx, dy) * d for d from d0 to d1 ((dx, dy) a unit
--- vector), its height going from z0 to z1: filled, its edges and both ends stroked.
-local function floor_strip(o, dx, dy, d0, d1, r, z0, z1, color)
-  local left, right = {}, {}
-  for i = 0, DASH_STEPS do
-    local f = i / DASH_STEPS
-    local d, z = d0 + (d1 - d0) * f, z0 + (z1 - z0) * f
-    local x, y = o.x + dx * d, o.y + dy * d
-    left[i + 1] = project(Vector(x - dy * r, y + dx * r, z)) or false
-    right[i + 1] = project(Vector(x + dy * r, y - dx * r, z)) or false
-  end
-
-  for i = 2, DASH_STEPS + 1 do
-    quad(left[i - 1], left[i], right[i], right[i - 1], rgba(color, 22))
-  end
-
-  for _, edge in ipairs({ left, right }) do
-    fan(nil, edge, color)
-  end
-
-  local n = DASH_STEPS + 1
-  stroke({ left[1], right[1] }, rgba(color, 230), 2)
-  stroke({ left[n], right[n] }, rgba(color, 230), 2)
-end
-
--- Debug Mode: how far and how fast an aura dash really goes, against its vdata speed
-local function log_dash(rec, o, from, spell, speed)
-  rec.dash_log = S.now
-  local moved = math.sqrt((o.x - from.x) ^ 2 + (o.y - from.y) ^ 2) / CFG.UNITS_PER_M
-  U.log("%s dash: %.1f m from where first seen, %.2f s on%s", spell.name, moved,
-    S.now - rec.dash_t0,
-    speed and fmt(" (DashSpeed covers that in %.2f s)", moved * CFG.UNITS_PER_M / speed) or "")
-end
-
--- An "aura" dash (`dash_range`): the rest of the dash on the floor, a lane as wide as the ring that
--- rides on him, from just behind him to a ring's radius past where it ends. The range counts from
--- where the dash began, so the far end stays put while he travels.
-local function draw_dash_lane(rec, o, owner, spell, r, color)
-  rec.dash_from = rec.dash_from or Vector(o.x, o.y, o.z)
-  rec.dash_t0 = rec.dash_t0 or S.now
-  local from = rec.dash_from
-
-  -- once he has moved, the way he went; until then where he aims (a targeted dash goes at its
-  -- target)
-  local dx, dy = o.x - from.x, o.y - from.y
-  if dx * dx + dy * dy < CFG.UNITS_PER_M ^ 2 then
-    local f = U.aim_dir(rec.caster)
-    if not f then
-      return
-    end
-
-    dx, dy = f.x, f.y
-  end
-
-  local len = math.sqrt(dx * dx + dy * dy)
-  if len < 0.01 then
-    return
-  end
-
-  dx, dy = dx / len, dy / len
-  local range = U.ability_value(owner, spell, spell.dash_range_prop, spell.dash_range)
-  -- still to go, to where the slash is centred `land_offset` past the dash's end
-  local togo = math.max(0, range - ((o.x - from.x) * dx + (o.y - from.y) * dy))
-    + (spell.land_offset or 0) * CFG.UNITS_PER_M
-
-  -- the slash rides along the rest of the dash: the lane reaches you at her dash speed after any
-  -- wind-up left; without a speed there is no time to get out of its way
-  local speed = spell.dash_speed
-  zone({
-    kind = "lane",
-    x = o.x, y = o.y, z = o.z,
-    bx = o.x + dx * togo, by = o.y + dy * togo, bz = o.z,
-    r = r,
-    px = o.x, py = o.y,
-    speed = speed,
-    at = not speed and S.now or nil,
-    delay = rec.fires_at and math.max(0, rec.fires_at - S.now),
-  })
-
-  if debugging() and S.now - (rec.dash_log or -1) >= 0.1 then
-    log_dash(rec, o, from, spell, speed)
-  end
-
-  if not paths() then
-    return -- hidden, but Evade still dodges it
-  end
-
-  floor_strip(o, dx, dy, -r, togo + r, r, o.z + 4, o.z + 4, color)
+  D.stroke(e, col(240), 2)
 end
 
 -- How far along the lane (0-1) unit `u` stops the shot, or nil: past `t0`, within the lane's width
@@ -457,7 +354,7 @@ local function lane_fires(rec, spell, land)
 end
 
 -- "line" spells: the lane as a box, cut short by a unit in its way, and the area it may end in.
-local function draw_line(rec, owner, spell, color)
+local function draw_line(rec, owner, spell)
   -- `hit_after` (Threadsap): it comes back along its whole line, so its lane runs from its caster
   -- to where it ends, a thread already past you included, and on while it sits there stopped
   local o = spell.hit_after and rec.land and valid(rec.owner)
@@ -477,14 +374,14 @@ local function draw_line(rec, owner, spell, color)
 
   if o then
     local from = Vector(o.x, o.y, o.z + CFG.BODY_Z)
-    draw_box({ path = { from, rec.land }, first = rec.first }, w, color, paths(), areas(), spell)
+    draw_box({ path = { from, rec.land }, first = rec.first }, w, C.paths(), C.areas(), spell)
   elseif rec.path then
-    draw_box(rec, w, color, paths() and not flat, areas() and not flat, spell, cut_end)
-    if flat and paths() then
+    draw_box(rec, w, C.paths() and not flat, C.areas() and not flat, spell, cut_end)
+    if flat and C.paths() then
       local dx, dy = land.x - rec.pos.x, land.y - rec.pos.y
       local len = math.sqrt(dx * dx + dy * dy)
       if len > 1 then
-        floor_strip(rec.pos, dx / len, dy / len, 0, len + w, w, rec.pos.z, land.z, color)
+        D.floor_strip(rec.pos, dx / len, dy / len, 0, len + w, w, rec.pos.z, land.z, WHITE)
       end
     end
   end
@@ -492,16 +389,15 @@ local function draw_line(rec, owner, spell, color)
   -- a shot that zaps all round it as it goes (`around`): its ring on it wherever it is, untimed, so
   -- Evade walks out of it rather than parrying a hit already on you; stuck, that is its area
   if spell.around and rec.pos then
-    draw_marker(rec.pos, owner, spell, color)
+    M.draw_marker(rec.pos, owner, spell)
   end
 
   if land and not flat then
     local fires = lane_fires(rec, spell, land)
-    draw_marker(land, owner, spell, color, not spell.untimed and fires or nil, rec.first)
+    M.draw_marker(land, owner, spell, not spell.untimed and fires or nil, rec.first)
   end
 end
 
 return {
   draw_line = draw_line,
-  draw_dash_lane = draw_dash_lane,
 }

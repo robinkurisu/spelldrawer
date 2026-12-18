@@ -81,8 +81,7 @@ end
 -- (2026-11-21)
 local function input_card(tab)
   local grp = tab:Create("Input Control", Enum.GroupSide.Right)
-  local shapes = { "Lines", "Circles", "Cones", "Walls" }
-  ui.sp_guard = grp:MultiCombo("Block Entering", shapes, CFG.DEFAULTS.sp_guard)
+  ui.sp_guard = grp:MultiCombo("Block Entering", CFG.GUARD_SHAPES, CFG.DEFAULTS.sp_guard)
   pcall(ui.sp_guard.Icon, ui.sp_guard, "\u{f3ed}") -- shield
   ui.sp_guard:ToolTip("Too boxed in by a big trap? Untick its shape.\n"
     .. "Ticked shapes: your keys stop at their edge.\n"
@@ -389,8 +388,7 @@ end
 -- about as short (evade's spot_score)
 local function weights_card(tab)
   local grp = tab:Create("Evade Weights", Enum.GroupSide.Right)
-  local turrets = { "Guardians", "Walkers", "Patron" }
-  ui.sp_turrets = grp:MultiCombo("Avoid Turrets", turrets, CFG.DEFAULTS.sp_turrets)
+  ui.sp_turrets = grp:MultiCombo("Avoid Turrets", CFG.DEFAULTS.sp_turrets, CFG.DEFAULTS.sp_turrets)
   pcall(ui.sp_turrets.Icon, ui.sp_turrets, "\u{f447}") -- chess rook
   ui.sp_turrets:ToolTip("Enemy turrets a dodge keeps away from.\n"
     .. "Evade goes round them when there is a way; if every way out of a spell\n"

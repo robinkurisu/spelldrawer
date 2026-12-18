@@ -2,24 +2,15 @@
 -- with a wave rolling out to its reach as it hits.
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local debugging = require("menu.controls").debugging
+local C = require("draw.common")
+local D = require("draw.shapes")
 
 local CFG = U.CFG
 local S = U.state
 local try = U.try
 local valid = U.valid
-
-local PULSE_PERIOD = require("draw.common").PULSE_PERIOD
-local areas = require("draw.common").areas
-local zone = require("draw.common").zone
-local project = require("draw.shapes").project
-local rgba = require("draw.shapes").rgba
-local ground_point = require("draw.shapes").ground_point
-local arc_pts = require("draw.shapes").arc_pts
-local stroke = require("draw.shapes").stroke
-local text = require("draw.shapes").text
-local bands = require("draw.shapes").bands
-local ground_fan = require("draw.shapes").ground_fan
+local WHITE = D.WHITE
 
 local CONE_STEPS = 24 -- segments along a fan's edge
 
@@ -58,21 +49,21 @@ end
 
 -- the fan: filled, its two sides, and a wave rolling out to its reach, at its end as it hits when
 -- that is known (it leaves him `sweep_from` s in); a timed fan fills up behind its wave
-local function draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell, color)
-  ground_fan(o, r, yaw - half, yaw + half, CONE_STEPS, color, 30, back)
+local function draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell)
+  D.ground_fan(o, r, yaw - half, yaw + half, CONE_STEPS, WHITE, 30, back)
 
   -- its two sides, in pieces, so they show with the caster off screen too
   for _, a in ipairs({ yaw - half, yaw + half }) do
     local side = {}
-    local n = bands(r - back)
+    local n = D.bands(r - back)
     for k = 0, n do
-      side[k + 1] = ground_point(o, back + (r - back) * k / n, a) or false
+      side[k + 1] = D.ground_point(o, back + (r - back) * k / n, a) or false
     end
 
-    stroke(side, rgba(color, 220), 2)
+    D.stroke(side, D.rgba(WHITE, 220), 2)
   end
 
-  local p = (S.rt / PULSE_PERIOD) % 1
+  local p = (S.rt / C.PULSE_PERIOD) % 1
   local lead = spell.sweep_from or 0
   local timed = hit and hit > lead
   if timed then
@@ -80,22 +71,17 @@ local function draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell, col
   end
 
   if timed and p > 0 then
-    ground_fan(o, back + (r - back) * p, yaw - half, yaw + half, CONE_STEPS, color, 70, back)
+    D.ground_fan(o, back + (r - back) * p, yaw - half, yaw + half, CONE_STEPS, WHITE, 70, back)
   else
-    local wave = arc_pts(o, back + (r - back) * p, yaw - half, yaw + half, CONE_STEPS)
-    stroke(wave, rgba(color, timed and 230 or 210 * (1 - p)), 2)
+    local wave = D.arc_pts(o, back + (r - back) * p, yaw - half, yaw + half, CONE_STEPS)
+    D.stroke(wave, D.rgba(WHITE, timed and 230 or 210 * (1 - p)), 2)
   end
 
-  if ui.sp_labels:Get() then
-    local c = project(feet)
-    if c then
-      text(Vec2(c.x + 8, c.y - 8), spell.name, color)
-    end
-  end
+  D.world_label(feet, spell.name, WHITE)
 end
 
 -- "cone" spells: the fan in front of the hero, and its danger area.
-local function draw_cone(rec, owner, spell, color)
+local function draw_cone(rec, owner, spell)
   local since, hit, charged = cone_timing(rec, spell)
   if not since then
     return
@@ -136,7 +122,7 @@ local function draw_cone(rec, owner, spell, color)
   local feet = o
   o = Vector(o.x - math.cos(yaw) * back, o.y - math.sin(yaw) * back, o.z)
   r = r + back
-  zone({
+  C.zone({
     kind = "cone",
     x = o.x, y = o.y, z = o.z,
     r = r,
@@ -146,11 +132,11 @@ local function draw_cone(rec, owner, spell, color)
     at = hit and S.now - since + hit,
   })
 
-  if not areas() then
+  if not C.areas() then
     return -- hidden, but Evade still dodges it
   end
 
-  draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell, color)
+  draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell)
 end
 
 return {

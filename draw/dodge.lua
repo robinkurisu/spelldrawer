@@ -2,18 +2,11 @@
 -- spot, and what it decided (walk, dash, parry or nothing) with the times.
 
 local U = require("utils.all")
+local C = require("draw.common")
+local D = require("draw.shapes")
 
 local S = U.state
 local fmt = U.fmt
-
-local PULSE_PERIOD = require("draw.common").PULSE_PERIOD
-local state = require("draw.common").state
-local project = require("draw.shapes").project
-local rgba = require("draw.shapes").rgba
-local stroke = require("draw.shapes").stroke
-local world_ring = require("draw.shapes").world_ring
-local world_pin = require("draw.shapes").world_pin
-local text = require("draw.shapes").text
 
 local SAFE = Color(90, 230, 130) -- the dodge's safe spot and path
 local BLOCKED = Color(160, 160, 160, 110) -- a cell you can't stand on or step to
@@ -25,9 +18,9 @@ local HOT = Color(255, 85, 85) -- a cell in danger, and no escape: red, as white
 -- expanded cells bigger
 local function draw_cells(plan)
   for _, c in pairs(plan.cells) do
-    local p = project(Vector(c.x, c.y, c.z + 4))
+    local p = D.project(Vector(c.x, c.y, c.z + 4))
     if p then
-      local color = c.blocked and BLOCKED or rgba(c.hot and HOT or SAFE, 120)
+      local color = c.blocked and BLOCKED or D.rgba(c.hot and HOT or SAFE, 120)
       Render.FilledCircle(p, c.done and 3 or 2, color)
     end
   end
@@ -81,26 +74,25 @@ end
 local function draw_goal(plan, goal, col)
   local pts = {}
   for i, n in ipairs(plan.path) do
-    pts[i] = project(Vector(n.x, n.y, n.z + 4)) or false
+    pts[i] = D.project(Vector(n.x, n.y, n.z + 4)) or false
   end
 
-  stroke(pts, rgba(col, 50), 7)
-  stroke(pts, rgba(col, 230), 2)
+  D.glow_stroke(pts, col)
   local aim = plan.path[plan.k]
   if aim then
-    world_ring(Vector(aim.x, aim.y, aim.z + 4), 12, rgba(col, 255), 2, 16)
+    D.world_ring(Vector(aim.x, aim.y, aim.z + 4), 12, D.rgba(col, 255), 2, 16)
   end
 
   local at = Vector(goal.x, goal.y, goal.z + 4)
-  local p = (S.rt / PULSE_PERIOD) % 1
-  world_ring(at, 24, rgba(col, 230), 2, 32)
-  world_ring(at, 24 + 24 * p, rgba(col, 200 * (1 - p)), 2, 32)
-  world_pin(at, col)
+  local p = (S.rt / C.PULSE_PERIOD) % 1
+  D.world_ring(at, 24, D.rgba(col, 230), 2, 32)
+  D.world_ring(at, 24 + 24 * p, D.rgba(col, 200 * (1 - p)), 2, 32)
+  D.world_pin(at, col)
 end
 
 -- Evade Path: the dodge's plan, drawn
 local function draw_dodge(plan)
-  state.drawing = nil -- the path is no spell's: drawn at its own thickness, not the last spell's
+  C.state.drawing = nil -- the path is no spell's: drawn at its own thickness, not the last spell's
   draw_cells(plan)
   local col = plan_color(plan)
   local goal = plan.goal
@@ -109,9 +101,8 @@ local function draw_dodge(plan)
   end
 
   local spot = goal or plan.from
-  local c = spot and project(Vector(spot.x, spot.y, spot.z + 4))
-  if c then
-    text(Vec2(c.x + 8, c.y - 8), plan_label(plan), col)
+  if spot then
+    D.world_label(Vector(spot.x, spot.y, spot.z + 4), plan_label(plan), col, 8, -8, true)
   end
 end
 

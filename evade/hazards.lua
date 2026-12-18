@@ -36,6 +36,13 @@ local TURRET_ITEM = { guardian = "Guardians", walker = "Walkers", patron = "Patr
 -- each turret's attack range, m (deadlock.wiki)
 -- shortcut: the Patron's isn't listed; taken as a guardian's until one is measured
 local TURRET_RANGE = { guardian = 34, walker = 24, patron = 34 }
+local WEIGHTS = { "retreat", "team", "cover", "momentum" } -- the Evade Weights, as spot_score names them
+local EVEN = 0.05 * CFG.UNITS_PER_M -- units the weights must favour a spot by to have picked it
+
+-- the squared distance from `a` to `b` on the map
+local function d2(a, b)
+  return (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2
+end
 
 local around = { -- what a search weighs besides the spells, as of the last pick_hazards:
   hazards = {}, -- { x, y, r, kind }: enemy turrets and heroes, as circles on the flat
@@ -52,9 +59,9 @@ local around = { -- what a search weighs besides the spells, as of the last pick
 local function hazard(x, y)
   local depth = 0
   for _, hz in ipairs(around.hazards) do
-    local d2 = (x - hz.x) ^ 2 + (y - hz.y) ^ 2
-    if d2 < hz.r * hz.r then
-      depth = math.max(depth, 1 - sqrt(d2) / hz.r)
+    local dd = (x - hz.x) ^ 2 + (y - hz.y) ^ 2
+    if dd < hz.r * hz.r then
+      depth = math.max(depth, 1 - sqrt(dd) / hz.r)
     end
   end
 
@@ -96,7 +103,7 @@ local function spot_score(c, best, parts)
   local w = around.weight
   p.retreat = around.home and -w.retreat * (c.x * around.home.x + c.y * around.home.y) or 0
   for _, f in ipairs(around.friends) do
-    pull = math.max(pull, f.far - math.max(f.keep, sqrt((c.x - f.x) ^ 2 + (c.y - f.y) ^ 2)))
+    pull = math.max(pull, f.far - math.max(f.keep, sqrt(d2(c, f))))
   end
 
   p.team = -w.team * pull
@@ -111,24 +118,21 @@ local function spot_score(c, best, parts)
   return s + p.cover
 end
 
--- Debug Mode: the weights at work, written only when they took a dodge somewhere other than `other`
--- (a walk's nearest way out, the dash out soonest, an escape spell's spot with every weight at 0):
--- what each weight put in for the spot taken over that one, and the sliders as set
-local function log_weights(took, other, what)
-  local a, b, m, says, sliders = {}, {}, CFG.UNITS_PER_M, {}, {}
-  local sum = spot_score(other, nil, b) - spot_score(took, nil, a)
-  for _, k in ipairs({ "retreat", "team", "cover", "momentum" }) do
-    table.insert(says, ("%s %+.1f"):format(k, (b[k] - a[k]) / m))
-    table.insert(sliders, ("%s %.2f"):format(k,
-      around.weight[k] / 2 / (k == "retreat" and around.home_scale or 1)))
+-- How much the weights favour `took` over `other`: total gain (units), per-weight parts tables
+-- `a` (`took`) and `b` (`other`), and the weight that contributed the most (`pull`).
+local function weight_diff(took, other)
+  local a, b, most, sum, pull = {}, {}, 0, 0, nil
+  if pcall(spot_score, other, nil, b) and pcall(spot_score, took, nil, a) then
+    for _, k in ipairs(WEIGHTS) do
+      local gain = (b[k] or 0) - (a[k] or 0)
+      sum = sum + gain
+      if gain > most then
+        pull, most = k, gain
+      end
+    end
   end
 
-  -- a dash the weights score even with the soonest is the one ending nearest the walk's way out
-  U.log("dodge weights: took %s, the two %.1f m apart. In its favour, m: %s%s. Sliders: %s; " ..
-    "retreat counted x%.1f",
-    what, sqrt((took.x - other.x) ^ 2 + (took.y - other.y) ^ 2) / m, table.concat(says, ", "),
-    abs(sum) < 0.05 * m and " (even: taken as the one nearest the walk's way out)" or "",
-    table.concat(sliders, ", "), around.home_scale)
+  return sum, a, b, pull
 end
 
 -- (x, y) as a unit vector, or 0, 0 when it is under a unit long
@@ -162,8 +166,8 @@ local function pick_lean(o, prev)
     hx, hy = prev.goal.x - o.x, prev.goal.y - o.y
   end
 
-  local len = sqrt(hx * hx + hy * hy)
-  around.lean = not around.toward and len > 1 and { x = hx / len, y = hy / len } or nil
+  local ux, uy = unit(hx, hy)
+  around.lean = not around.toward and (ux ~= 0 or uy ~= 0) and { x = ux, y = uy } or nil
 end
 
 -- Aggressive Dodge: no hazards, and the dodge angled at the enemy hero nearest your crosshair
@@ -178,7 +182,7 @@ local function aim_aggressive(o, me)
   local best
   for _, u in ipairs(U.units(debugging())) do
     local q = u.kind == "hero" and not u.mine and u.h ~= me and U.try(u.e, "get_origin")
-    local d = q and (q.x - o.x) ^ 2 + (q.y - o.y) ^ 2
+    local d = q and d2(q, o)
     if d and (not best or d < best) then
       best, around.toward = d, q
     end
@@ -194,7 +198,7 @@ local function note_enemy(u, q, o, item)
     table.insert(around.hazards, { x = q.x, y = q.y, r = r, kind = u.kind })
   end
 
-  if u.kind == "hero" and (q.x - o.x) ^ 2 + (q.y - o.y) ^ 2 < SIGHT * SIGHT then
+  if u.kind == "hero" and d2(q, o) < SIGHT * SIGHT then
     table.insert(around.eyes, Vector(q.x, q.y, q.z + CFG.HEAD))
     return true
   end
@@ -221,11 +225,6 @@ local function note_friend(u, q, posts)
   end
 
   return nil
-end
-
--- the squared distance from `a` to `b` on the map
-local function d2(a, b)
-  return (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2
 end
 
 -- The way back: toward the nearest of your guardians and walkers behind you (nearer your Patron
@@ -258,7 +257,7 @@ local function pick_hazards(o)
   local def = CFG.DEFAULTS
   around.hazards, around.toward, around.home, around.friends, around.eyes = {}, nil, nil, {}, {}
   -- twice the slider: at 0.5 a unit of Retreat or Team is worth a unit of a longer way out
-  for _, k in ipairs({ "retreat", "team", "cover", "momentum" }) do
+  for _, k in ipairs(WEIGHTS) do
     around.weight[k] = 2 * tuned("sp_" .. k, def["sp_" .. k])
   end
 
@@ -274,7 +273,7 @@ local function pick_hazards(o)
   for _, u in ipairs(U.units(debugging())) do
     local item = TURRET_ITEM[u.kind]
     local q = u.h ~= me and (u.kind == "hero" or item) and U.try(u.e, "get_origin")
-    if q and u.kind == "hero" and (q.x - o.x) ^ 2 + (q.y - o.y) ^ 2 < FIGHT * FIGHT then
+    if q and u.kind == "hero" and d2(q, o) < FIGHT * FIGHT then
       outnumbered = outnumbered + (u.mine and -1 or 1)
     end
 
@@ -292,11 +291,13 @@ local function pick_hazards(o)
 end
 
 return {
+  WEIGHTS = WEIGHTS,
+  EVEN = EVEN,
   around = around,
   hazard = hazard,
   seen = seen,
   spot_score = spot_score,
-  log_weights = log_weights,
+  weight_diff = weight_diff,
   pick_lean = pick_lean,
   pick_hazards = pick_hazards,
 }

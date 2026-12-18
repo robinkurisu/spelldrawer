@@ -9,10 +9,9 @@ local S = U.state
 local valid = U.valid
 local handle = U.handle
 local dist = P.dist
-local raise = P.raise
-local trace_frac = P.trace_frac
+local ground_below = P.ground_below
 
-local is_hero = require("detect.common").is_hero
+local is_hero = require("detect.caster").is_hero
 
 local KEPT = { -- fields a group keeps when a scan rebuilds it
   "logged", "cone_at", "cone_seen", "dash_from", "at_me", "charge_until", "charge_at", "hit_in",
@@ -47,6 +46,11 @@ local function group_for(groups, spell, owner, inst)
 
   groups[key] = g
   return g
+end
+
+-- the key of a spell's group on a hero (see modifier_group)
+local function mod_key(s, pawn)
+  return s.id .. ":mod" .. tostring(handle(pawn))
 end
 
 -- The group of a spell whose projectile is the hero himself (a dash, leap or wind-up). Its dash
@@ -137,18 +141,6 @@ local function control_point(cps, n)
   end
 
   return found
-end
-
--- the floor under `p`: a tell's CP0 can float (Disengaging Sigil's is at Apollo's waist), and
--- the ability itself traces down 1000 u for its area
-local function ground_below(p, ignore)
-  local top = raise(p, 10)
-  local frac = trace_frac(top, raise(p, -1000), ignore)
-  if not frac or frac >= 1 then
-    return p
-  end
-
-  return Vector(p.x, p.y, top.z - 1010 * frac)
 end
 
 -- where a tell's area lies: its first control point (or `warning_cp`), on the floor
@@ -253,6 +245,7 @@ local function fold_into_projectiles(groups)
 end
 
 return {
+  mod_key = mod_key,
   group_for = group_for,
   modifier_group = modifier_group,
   add_group = add_group,

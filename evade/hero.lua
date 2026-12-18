@@ -121,9 +121,7 @@ end
 
 -- the escape items and spells that can go bad: Counterspell, the evade spells, the debuff removal
 -- items (built once at load time)
-local WATCHED_ITEMS = {
-  { key = "upgrade_counterspell", name = U.COUNTERSPELL.name, image = U.COUNTERSPELL.image },
-}
+local WATCHED_ITEMS = { U.COUNTERSPELL }
 for _, sp in ipairs(U.EVADE_SPELLS) do
   WATCHED_ITEMS[#WATCHED_ITEMS + 1] = sp
 end

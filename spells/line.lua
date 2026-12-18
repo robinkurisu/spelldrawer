@@ -119,7 +119,6 @@ return {
     image = "panorama/images/hud/abilities/bull_charge_psd.vtex_c",
     ability = "citadel_ability_bull_charge",
     modifier = "modifier_citadel_bull_charging", -- on Abrams while he charges
-    motion = "line",
     -- no distance property: 1.4 s duration at the ramp's average speed
     -- (18.75 -> 30 m/s) is about 34 m
     range = 34,
@@ -179,7 +178,6 @@ return {
     -- then on it leaves it the fastest way, a dash first. Timed to one likely release (0.65 s), it
     -- dashed before he could let go, then gave up once the guess had passed
     release_from = 0.6,                           -- just under the soonest he has let go, 0.66 s
-    motion = "line",
     -- Counterspell blocks it when the parry is up in time: off his clip (`strike`) it goes
     -- 0.07-0.09 s before the stab, and none of 6 got through, 4 of them aimed within 1 m of you.
     -- Off the lunge's own lane, 0.00-0.04 s before it, 13 parries were up as it hit and none
@@ -209,7 +207,6 @@ return {
     modifier = "fencer_ult_cast_delay",           -- m_AutoCastDelayModifier: on Apollo for the 1.5 s
                                                   -- wind-up (AbilityCastDelay)
     aim = true,                                   -- also covers the hold-to-delay channel after it
-    motion = "line",
     range_prop = "DashRange",                     -- 27 m in vdata, +8 m with the first upgrade
     range = 27,
     width = 7, -- dash radius
@@ -243,7 +240,6 @@ return {
     -- you (aimed at you, it stops behind you and comes back through you): so its lane runs from her
     hit_after = 0.5,
     steer = true,
-    motion = "line",
     range = 35,                                   -- AbilityCastRange
     width = 3.5,                                  -- ExplodeRadius
     speed = 2600,                                 -- ProjectileSpeed
@@ -268,7 +264,6 @@ return {
       "bebop_hook_precast",                     -- m_PrecastHookParticle: during the 0.1 s cast delay
       "bebop_hook_retrieve",                    -- m_HookRetrieveParticle and m_LinkEffect (_chain): the pull
     },
-    motion = "line",
     range_prop = "AbilityCastRange",              -- 30 m in vdata, +30 m with the second upgrade
     range = 30,
     width = 0.84,                                 -- m_flBulletRadius 33 u / 39.37 = 0.84 m
@@ -310,7 +305,6 @@ return {
     charge_max = 0.5,                             -- the clip's length
     release = 0.35,                               -- AbilityCastDelay
     speed = 1200,                                 -- ChargeSpeed u/s (ran 1094-1113 over its first sample)
-    motion = "line",
     -- no distance property: AbilityDuration 0.3 s * ChargeSpeed 1200 u/s / 39.37 = 9.1 m; the
     -- speed curve reaches full speed by 3% of the charge, so about 9 m (+0.4 s with the second
     -- upgrade: 0.7 * 1200 / 39.37 = 21 m)
@@ -336,7 +330,6 @@ return {
     classes = { "citadel_ability_nano_clustergrenade" },
     particles = { "nano_cluster_grenade.vpcf" },   -- m_mapProjectileInfos.primary.m_particle
     projectile = "nano_cluster_grenade.vpcf",      -- the .vpcf suffix keeps it off its variants
-    motion = "line",
     skip = {
       "nano_cluster_grenade_explosion",          -- m_ExplodeParticle and its child parts
       "nano_cluster_grenade_model",
@@ -384,7 +377,6 @@ return {
       "unicorn_ball_bounce",                      -- m_BounceParticle
       "unicorn_ball_next_target_debuff",          -- m_NextTargetModifier.m_NextTargetParticle: on the target
     },
-    motion = "line",
     -- The orb flies until it hits something. In game (Debug Mode, 16 shots that missed, 2026-11-09)
     -- it went 13.5 to 66.7 m at a steady 2000 u/s, each ending on a wall. Its weapon info sets no
     -- range or lifetime of its own, so it has weapon_info_base's: m_flBulletLifetime 2 s, 101.6 m
@@ -423,7 +415,6 @@ return {
     -- a sandbox Doorman bot) every bell blew 0.58-0.68 s after the cast, for 55 (ExplosionDamage)
     particles = { "doorman_bell_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off its children
     projectile = "doorman_bell_projectile.vpcf",
-    motion = "line",
     -- shortcut: the drag curve read as a per-tick speed factor stops it ~47 m out, in the air if it
     -- hits nothing first; unmeasured, Debug Mode logs how far it flew when it blows
     range = 47,
@@ -450,7 +441,6 @@ return {
     -- it scoops up the first enemy hero it touches and carries him on
     particles = { "doorman_cart_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off _allied and _cast
     projectile = "doorman_cart_projectile.vpcf",
-    motion = "line",
     range_prop = "AbilityCastRange",              -- 20 m in vdata, +25 m with the second upgrade
     range = 20,
     width = 1.74,                                 -- m_flTriggerRadius 68.4 u / 39.37
@@ -478,7 +468,6 @@ return {
     -- `classes`: on_bullet_create matches it by `ability` and its tracer is followed like Malice's
     particles = { "drifter_stalkers_mark_projectile.vpcf" }, -- m_szBulletTravelTracerParticle
     projectile = "drifter_stalkers_mark_projectile.vpcf",    -- the .vpcf keeps it off _impact/_debuff/_teleport
-    motion = "line",
     -- No cast range (AbilityCastRange 0) or lifetime of its own: weapon_info_base's m_flRange 7000 u
     -- (2 s m_flBulletLifetime at its speed is further). The lane stops at the first wall anyway
     range = 177.8,
@@ -502,7 +491,6 @@ return {
     -- AbilityCastDelay 0.42 s; it tosses up every enemy it passes (modifier_citadel_tossup)
     particles = { "dynamo_gravity_wave.vpcf" },   -- m_particle
     projectile = "dynamo_gravity_wave.vpcf",
-    motion = "line",
     -- An enemy's cast delay doesn't reach the client, but his stomp clip does: in game (2026-11-10)
     -- it started 0.06 s after the cast, and the toss landed 0.66 s after it from 13.9 m. The lane
     -- is drawn along his aim from it, timed to the wave leaving at the cast delay.
@@ -539,7 +527,6 @@ return {
     -- Held (AbilityCastDelay 0.5 s, then he lets go when he likes), then an arrow flies as a bullet:
     -- on_bullet_create matches it by `ability`. Only the shot is drawn, not his charge: from range a
     -- dash gets out of it, and Counterspell blocks it
-    motion = "line",
     range = 254,                                  -- m_flRange 10000 u; the lane stops at the first wall
     width = 0.61,                                 -- m_flBulletRadius 24 u
     speed = 8000,                                 -- m_flBulletSpeed
@@ -554,7 +541,6 @@ return {
     classes = { "blood_shard_dagger" },
     particles = { "ghost_blood_shard_dagger.vpcf" },
     projectile = "ghost_blood_shard_dagger.vpcf",
-    motion = "line",
     skip = {
       "ghost_blood_shard_dagger_impact",
       "ghost_blood_shard_dagger_debuff",
@@ -579,7 +565,6 @@ return {
     ability = "ability_sleep_dagger",
     -- A dagger thrown as a bullet (m_mapWeaponInfos.primary): on_bullet_create matches it by `ability`
     -- (the weapon reads "ability_sleep_dagger", 2026-11-10). It puts you to sleep for 2.75 s
-    motion = "line",
     -- shortcut: m_flBulletGravityScale 0.2 drops it ~0.2 m over 50 m, drawn straight; Malice's 3 s
     -- bullet lifetime taken for its range, as vdata gives none
     range = 266.7,
@@ -609,7 +594,6 @@ return {
     -- A lasso thrown as a bullet (m_mapWeaponInfos.primary): on_bullet_create matches it by `ability`
     -- (the weapon reads "ability_gravity_lasso", 2026-11-10). It lifts the first enemy hero it
     -- catches and drags him after her
-    motion = "line",
     -- shortcut: the bullet's own m_flRange is 10000 u; the 20 m cast range taken as how far it
     -- reaches, unmeasured. Debug Mode's "passes" line shows a lasso that catches from further
     range_prop = "AbilityCastRange",              -- 20 m in vdata
@@ -640,7 +624,6 @@ return {
     -- own speed, its ring is on it wherever it is (`around`), and once it stops that ring is its area
     particles = { "astro_barrel_rope_burn.vpcf" }, -- m_particle (the burning fuse); the .vpcf keeps it off _explode
     projectile = "astro_barrel_rope_burn.vpcf",
-    motion = "line",
     around = true,
     untimed = true,                               -- the ring at the lane's end too: shot, not timed
     -- shortcut: BarrelLifetime 8 s at its ~20 m/s roll (BarrelRollSpeedMoveMin), unmeasured; the
@@ -666,7 +649,6 @@ return {
     -- on him for the ride: 0.85-0.86 s in game (2026-11-11), which is 20 m at 24 m/s. The copy it
     -- gives its victims is "..._aura_apply", on pawns without the ability
     modifier = "modifier_mirage_tornado_aura",
-    motion = "line",
     range_prop = "AbilityCastRange",              -- 20 m in vdata, scales with spirit range
     range = 20,
     width = 4,                                    -- Radius
@@ -683,7 +665,6 @@ return {
     -- tracer is followed like Stalker's Mark's. AbilityCharges 2, 1 s apart: each is its own bullet
     particles = { "mirage_flying_beetle_projectile.vpcf" }, -- m_szBulletTravelTracerParticle
     projectile = "mirage_flying_beetle_projectile.vpcf",
-    motion = "line",
     -- No cast range (AbilityCastRange 0) or lifetime of its own: weapon_info_base's 2 s
     -- m_flBulletLifetime at its speed, 6000 u. The lane stops at the first wall anyway.
     -- shortcut: m_flBulletGravityScale 0.4 left out, the lane is straight; over 30 m (0.39 s) it
@@ -721,7 +702,6 @@ return {
     projectile = "bookworm_dragonfire.vpcf",
     bullet = "!",                                 -- no weapon reads this: the book is a bullet named for
                                                   -- the ability, and would be drawn as the dragon's lane
-    motion = "line",
     range_prop = "DragonTravelRange",             -- 20 m in vdata, scales with spirit range
     range = 20,
     width = 4,                                    -- Radius
@@ -760,7 +740,6 @@ return {
     particles = { "bookworm_ultimate.vpcf" },     -- m_particle; the .vpcf keeps it off _cast and
                                                   -- _channel_cast
     projectile = "bookworm_ultimate.vpcf",
-    motion = "line",
     range_prop = "AbilityCastRange",              -- 600 m in vdata: the whole map
     range = 600,
     width = 0.85,                                 -- KnightChargeWidth 1.7 m, halved
@@ -779,7 +758,6 @@ return {
     -- shortcut: the lane runs AbilityCastRange 25 m; the bullet's own m_flRange is 254 m. Not
     -- measured in game: a swap from past 25 m means the range is the bullet's
     skip = { "chrono_swap" },                     -- the tracer and the swap's effects: the bullet draws it
-    motion = "line",
     range_prop = "AbilityCastRange",              -- 25 m in vdata, scales with spirit range
     range = 25,
     width = 0.82,                                 -- m_flBulletRadius 32.4 u / 39.37 u per meter
@@ -801,7 +779,6 @@ return {
     -- m_flBulletRadius 10 u) straight at his crosshair: the weapon reads "synth_barrage"
     -- (2026-11-11). Each bursts where it hits for DamagePerProjectile 32 and a 24% slow within
     -- Radius 4.5 m. Drawn per missile: its lane and the burst at its end, timed to the hit
-    motion = "line",
     range = 254,                                  -- m_flRange 10000 u; AbilityCastRange is 0
     width = 0.25,                                 -- m_flBulletRadius 10 u
     speed = 2300,                                 -- m_flBulletSpeed
@@ -841,7 +818,6 @@ return {
     -- Once on you it zaps every TickRate 0.1 s for as long as you stay in it, and Counterspell only
     -- holds it off 0.8 s (2026-11-11): walk out of it instead
     around = true,
-    motion = "line",
     range = 216,                                  -- MaxLifetime 5 s at 1700 u/s; the first wall ends it sooner
     width = 4.25,                                 -- ShockRadius: the zap reaches that far off the ball
     speed = 1700,                                 -- m_flSpeed
@@ -875,7 +851,6 @@ return {
     charge_anim = "ability_boot_kick_start",
     charge_max = 0.35,                            -- the cast delay, then the dash's own lane
     release = 0.25,                               -- AbilityCastDelay
-    motion = "line",
     -- AbilityCastRange 10.6 m in the 0.35 s channel: 1190 u/s on average, ~1270 at the top of
     -- m_LeapingSpeedCurve, which is flat from 5% to 88% of it
     speed = 1270,
@@ -899,7 +874,6 @@ return {
     -- (2026-11-11), so on_bullet_create matches it by `ability`. It slows and locks out movement
     -- abilities and stamina for DebuffDuration 1.5 s.
     -- shortcut: m_flBulletGravityScale 0.2 drops it ~0.3 m over 30 m, drawn straight, as Sleep Dagger
-    motion = "line",
     -- no cast range (AbilityCastRange 0) or lifetime of its own: weapon_info_base's 2 s at its speed
     range = 152.4,
     width = 0.97,                                 -- m_flBulletRadius 38 u / 39.37
@@ -927,7 +901,6 @@ return {
     charge_anim = "ability_mauling_leap_stand_start",
     charge_max = 0.45,
     release = 0.35,                               -- AbilityCastDelay
-    motion = "line",
     speed = 1300,                                 -- AbilityCastRange 18.1 m over the 0.55 s channel
     range = 18.4,                                 -- 18.1 m and LeapForwardOffset 0.3 m
     width = 2.8,                                  -- LeapRadius
@@ -946,7 +919,6 @@ return {
     -- Knives thrown as bullets (m_mapWeaponInfos.primary, m_vecScatterOffsets: three, 2 deg apart):
     -- on_bullet_create matches each by `ability` ("bullet from citadel_ability_shiv_dagger" in
     -- game, 2026-11-11). AbilityCharges 2. A hit bleeds you (BleedDPSPerStack 10 for 5 s) and slows
-    motion = "line",
     -- shortcut: m_flBulletGravityScale 0.2 drawn straight, as Sleep Dagger's
     range = 254,                                  -- m_flRange 10000 u (3 s lifetime is further)
     width = 0.58,                                 -- m_flBulletRadius 23 u
@@ -979,7 +951,6 @@ return {
     -- shortcut: the echo taken to run his dash's path at DashSpeed; if one hits from off that lane,
     -- Debug Mode's "lane:" line under the hit says where
     echo = 0.75,
-    motion = "line",
     range_prop = "DashRange",                     -- 12 m in vdata, +2 m with the second upgrade
     range = 12,
     width = 2.5,                                  -- DashRadius
@@ -1008,7 +979,6 @@ return {
     -- which could start one along his aim, as Lightning Ball's clip does
     particles = { "magician_bolt.vpcf" },         -- m_particle; the .vpcf keeps it off _beam/_core/_explosion
     projectile = "magician_bolt.vpcf",
-    motion = "line",
     redirect = true,
     range = 81,                                   -- 4 s at InitialProjectileVelocity 800 u/s; no `speed`: 1500 once turned
     width = 0.64,                                 -- m_flTriggerRadius 25 u
@@ -1043,7 +1013,6 @@ return {
     -- "Bishop Dash by ... lane" line against where it hit checks them
     particles = { "chessmaster_move_bishop.vpcf" },
     path_cps = { 10, 11 },
-    motion = "line",
     range = 17,                                   -- MoveDistance 12 m, +5 m with the first upgrade
     width = 2.5,                                  -- ImpactRadius
     speed = 1500,                                 -- BishopMoveSpeed
@@ -1074,7 +1043,6 @@ return {
     -- 0.6-0.7 s after his clip, 6-9.7 m out
     classes = { "chessmaster_fork_projectile" },
     redirect = true,
-    motion = "line",
     -- shortcut: no lifetime in vdata; the recast's AbilityCastRange 35 m, as it rooted you from 17-19 m
     range = 35,
     width = 1.8,                                  -- m_flCapsuleTriggerRadius 70 u
@@ -1091,7 +1059,6 @@ return {
     -- the key, no cast delay: "bullet from citadel_ability_hornet_sting" in game (2026-11-11). A hit
     -- does ImpactDamage 40 and a 5 s bleed and resist cut. All 13 came with her aim, one lane, while
     -- the crows fanned out round you (replay 2026-11-11 18-17-48): `scatter` lays the fan
-    motion = "line",
     -- m_vecScatterOffsets' horizontal offsets, taken as degrees as Shiv's knives' 2 are.
     -- shortcut: their vertical ones (up to 6.5 deg) are left out, drawn level with her aim
     scatter = { 0, -3, 3, -3.5, 3.5, -6, 6, -6.5, 6.5 },
@@ -1117,7 +1084,6 @@ return {
     image = "panorama/images/hud/abilities/viper/viper_debuffdagger_psd.vtex_c", -- m_strAbilityImage
     ability = "ability_viper_debuffdagger",
     -- AbilityCharges 2. A hit slows (SlowPercent 28 for 2 s) and stacks damage and slow
-    motion = "line",
     -- shortcut: m_flBulletGravityScale 0.2 drawn straight, as Sleep Dagger's
     range = 213.4,                                -- m_flBulletLifetime 2 s at its speed (m_flRange is further)
     width = 0.58,                                 -- m_flBulletRadius 23 u
@@ -1134,7 +1100,6 @@ return {
     -- Her ultimate: the first enemy hit is petrified for PetrifyDuration 2.2 s
     -- shortcut: the Radius 12 m ring the hit opens on its target (replay 2026-11-11 18-13-09) is not
     -- drawn; only the bola's own lane is dodged
-    motion = "line",
     range = 101.6,                                -- m_flBulletLifetime 2 s at its speed (m_flRange is further)
     width = 1.14,                                 -- m_flBulletRadius 45 u
     speed = 2000,                                 -- m_flBulletSpeed, no gravity
@@ -1171,7 +1136,6 @@ return {
     -- In game walked 1-2 m off its lane it turned and hit, 5 of 5 (2026-11-11, replay 2026-11-17
     -- 16-50-55); dashed 10 m, it missed 2 of 2
     turns = true,
-    motion = "line",
     -- No lifetime in vdata (AbilityCastRange 500 m, hidden): flies until it hits; the first wall ends
     -- the lane sooner
     range = 100,
@@ -1204,7 +1168,6 @@ return {
     particles = { "artist_homingbrush_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off _head/_trail
     projectile = "artist_homingbrush_projectile.vpcf",
     steer = true,
-    motion = "line",
     range = 105,                                  -- 3 s guided at 1380 u/s; the first wall ends it sooner
     width = 0.76,                                 -- m_flTriggerRadius 30 u
     speed = 1380,                                 -- m_flSpeed
@@ -1238,7 +1201,6 @@ return {
     throw_delay = 0.13,
     steer = true,
     flat = true,                                  -- it rolls on the floor, whatever her aim's pitch
-    motion = "line",
     range = 50,                                   -- MaxDamageTime 2 s at 975 u/s
     width = 2,                                    -- GroundAuraRadius: the trail it paints
     speed = 975,                                  -- m_flSpeed
@@ -1275,7 +1237,6 @@ return {
     -- Until then her lane is walked out of; from then on left the fastest way, a dash first
     release_from = 0.3,
     min_speed = 20,                               -- she doesn't dash: the lane is the charge's alone
-    motion = "line",
     range_prop = "SlashLength",
     range = 22,
     -- shortcut: SlashRadius 41 u (1.04 m) taken as each side of its middle, though her slash looks
@@ -1320,7 +1281,6 @@ return {
     -- late; Counterspell's 0.8 s block covers it; a negative `throw_delay` if a dodge cuts it fine
     cast_sound = "Mods.Tech.Silence.Wave.Cast",
     throw_delay = 0,
-    motion = "line",
     range_prop = "AbilityCastRange",              -- 40 m in vdata, +20 m with the last upgrade
     range = 40,
     -- shortcut: one width for a wave that widens, 2.5 m a side at him to 5.5 m at 40 m: its 20 m out.

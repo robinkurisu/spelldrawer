@@ -2,20 +2,12 @@
 -- the menu is open (the menu itself only lays out widgets, too narrow for it). It lists
 -- menu/changelog.lua, scrolled with the mouse wheel.
 
+local U = require("utils.all")
 local CHANGELOG = require("menu.changelog")
 local ui = require("menu.controls").ui
 
-local log_font, log_bold
+local log_font, log_bold = U.load_font(400), U.load_font(700)
 local log_scroll, log_rows, log_rows_w = 0, nil, nil -- log_rows: { rows, height } at width log_rows_w
-
-do
-  local flag = Enum and Enum.FontCreate and Enum.FontCreate.FONTFLAG_ANTIALIAS or 16
-  local ok, h = pcall(Render.LoadFont, "Tahoma", flag, 400)
-  if ok then log_font = h end
-
-  ok, h = pcall(Render.LoadFont, "Tahoma", flag, 700)
-  if ok then log_bold = h end
-end
 
 -- splits text into lines no wider than width, at spaces; a longer word gets a line of its own.
 -- measure(str) gives a string's width; characters if left out

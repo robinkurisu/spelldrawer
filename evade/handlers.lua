@@ -8,7 +8,7 @@
 -- evade/
 --   handlers.lua   this file: what spelldrawer.lua calls
 --   plan.lua       update: the plan, step by step, and the give-up loop
---   steer.lua      steer: the plan's keys, every command
+--   steer.lua      steer: the plan's keys, every command, and the area guard
 --   zones.lua      which areas count, their danger, and when they hit you
 --   search.lua     the grid search for a safe spot
 --   hazards.lua    turrets and enemy heroes to keep away from, and the Evade Weights
@@ -16,9 +16,7 @@
 --   parry.lua      Counterspell and the melee parry, planned and tapped
 --   hero.lua       your hero: speed, stats, stunned or rooted, in the air
 --   keys.lua       input bits, your buttons, Input Control, your ping from the game's display
---   casting.lua    your own channels and wind-ups, and letting a charge go
---   spellkeys.lua  your spell keys held back during a dodge
---   guard.lua      your keys kept out of an area while you stand clear
+--   casting.lua    your own channels, wind-ups, and spell keys held back during a dodge
 --   debuglog.lua   what Debug Mode logs about each plan
 --   common.lua     shared tuning, what this frame found, small helpers
 

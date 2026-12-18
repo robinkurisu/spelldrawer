@@ -2,6 +2,7 @@
 -- them. Every drawer goes through these.
 
 local U = require("utils.all")
+local ui = require("menu.controls").ui
 
 local CFG = U.CFG
 local S = U.state
@@ -13,19 +14,9 @@ local state = require("draw.common").state
 
 local OFF_SCREEN = 5000 -- pixels: a point further off than this is behind the camera, or far to the side
 local BANDS = 6 -- rings a ground fan is filled in when its centre is off screen
+local WHITE = Color(255, 255, 255) -- every enemy spell
 
--- the label font: Tahoma, bold; nil when it doesn't load, and labels are skipped
-local function load_font()
-  local flags = Enum.FontCreate and Enum.FontCreate.FONTFLAG_ANTIALIAS or 16
-  local ok, h = pcall(Render.LoadFont, "Tahoma", flags, 700)
-  if ok then
-    return h
-  end
-
-  return nil
-end
-
-local font = load_font() -- the label font
+local font = U.load_font(700) -- the label font (Tahoma, bold; nil when unavailable)
 
 -- A world point on the screen, or nil. A point just off screen still gets coordinates past the
 -- edge and is kept: the renderer clips a piece with a corner there, where dropping the piece cut
@@ -78,16 +69,6 @@ local function ground_point(center, radius, a)
   return project(Vector(center.x + cos(a) * radius, center.y + sin(a) * radius, center.z))
 end
 
--- screen points around a ground circle; off-screen points are false, so strokes break there
-local function ring_pts(center, radius, segments)
-  local pts = {}
-  for i = 0, segments do
-    pts[i + 1] = ground_point(center, radius, i / segments * pi * 2) or false
-  end
-
-  return pts
-end
-
 -- screen points along a ground arc `r` out from `center`, from angle a0 to a1 in `steps`
 local function arc_pts(center, r, a0, a1, steps)
   local pts = {}
@@ -96,6 +77,11 @@ local function arc_pts(center, r, a0, a1, steps)
   end
 
   return pts
+end
+
+-- screen points around a ground circle; off-screen points are false, so strokes break there
+local function ring_pts(center, radius, segments)
+  return arc_pts(center, radius, 0, pi * 2, segments)
 end
 
 -- line thickness by the spell's danger level: 1 as written, 5 three times as thick
@@ -156,22 +142,77 @@ local function text(pos, str, color)
   end
 
   Render.Text(font, 11, str, Vec2(pos.x + 1, pos.y + 1), SHADOW)
-  Render.Text(font, 11, str, pos, color)
+  Render.Text(font, 11, str, pos, color or WHITE)
 end
 
--- a filled fan from `center` to the `edge` points (no fill without a center), with a glowing
--- edge: a wide faint stroke under a crisp one
-local function fan(center, edge, color, fill)
-  if center then
-    for i = 2, #edge do
-      if edge[i - 1] and edge[i] then
-        tri({ center, edge[i - 1], edge[i] }, rgba(color, fill))
-      end
-    end
+-- a world-space label at `pos`, offset by `(dx, dy)` on screen; gated on Labels unless `always`
+local function world_label(pos, str, color, dx, dy, always)
+  if not (always or ui.sp_labels:Get()) then
+    return
   end
 
-  stroke(edge, rgba(color, 45), 7)
-  stroke(edge, rgba(color, 230), 2)
+  local c = project(pos)
+  if c then
+    text(Vec2(c.x + (dx or 8), c.y + (dy or -8)), str, color)
+  end
+end
+
+-- a glowing stroke: a wide faint stroke under a crisp one
+local function glow_stroke(pts, color)
+  color = color or WHITE
+  stroke(pts, rgba(color, 45), 7)
+  stroke(pts, rgba(color, 230), 2)
+end
+
+-- filled triangle fan from screen `center` to `edge` points
+local function fill_fan(center, edge, color, alpha)
+  if not center then
+    return
+  end
+
+  local col = rgba(color or WHITE, alpha)
+  for i = 2, #edge do
+    if edge[i - 1] and edge[i] then
+      tri({ center, edge[i - 1], edge[i] }, col)
+    end
+  end
+end
+
+-- a filled fan from `center` to `edge` (no fill without `center`), with a glowing edge
+local function fan(center, edge, color, fill)
+  fill_fan(center, edge, color, fill)
+  glow_stroke(edge, color)
+end
+
+-- A lane flat on the floor, `r` each side of o + (dx, dy) * d for d from d0 to d1 ((dx, dy) a unit
+-- vector), its height going from z0 to z1: filled, its edges glowing and ends stroked (`caps`).
+local function floor_strip(o, dx, dy, d0, d1, r, z0, z1, color, steps, fill, caps)
+  color = color or WHITE
+  steps = steps or 16
+  local left, right = {}, {}
+  for i = 0, steps do
+    local f = i / steps
+    local d, z = d0 + (d1 - d0) * f, z0 + (z1 - z0) * f
+    local x, y = o.x + dx * d, o.y + dy * d
+    left[i + 1] = project(Vector(x - dy * r, y + dx * r, z)) or false
+    right[i + 1] = project(Vector(x + dy * r, y - dx * r, z)) or false
+  end
+
+  local col = rgba(color, fill or 22)
+  for i = 2, steps + 1 do
+    quad(left[i - 1], left[i], right[i], right[i - 1], col)
+  end
+
+  if caps ~= false then
+    glow_stroke(left, color)
+    glow_stroke(right, color)
+    local n = steps + 1
+    stroke({ left[1], right[1] }, rgba(color, 230), 2)
+    stroke({ left[n], right[n] }, rgba(color, 230), 2)
+  else
+    stroke(left, rgba(color, 230), 2)
+    stroke(right, rgba(color, 230), 2)
+  end
 end
 
 -- rings to fill a fan of `radius` in: at least BANDS, and one every 2 m for a long one, as a
@@ -235,20 +276,23 @@ end
 
 return {
   BANDS = BANDS,
+  WHITE = WHITE,
   project = project,
   rgba = rgba,
-  tri = tri,
   quad = quad,
   ground_point = ground_point,
   ring_pts = ring_pts,
   arc_pts = arc_pts,
   weight = weight,
   stroke = stroke,
+  glow_stroke = glow_stroke,
+  fill_fan = fill_fan,
+  floor_strip = floor_strip,
   world_ring = world_ring,
   world_cross = world_cross,
   world_pin = world_pin,
   text = text,
-  fan = fan,
+  world_label = world_label,
   bands = bands,
   ground_fan = ground_fan,
 }

@@ -20,6 +20,8 @@
 
 local U = require("utils.all")
 local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local C = require("draw.common")
+local D = require("draw.shapes")
 
 local CFG = U.CFG
 local S = U.state
@@ -27,14 +29,8 @@ local try = U.try
 local valid = U.valid
 local handle = U.handle
 local fmt = U.fmt
+local WHITE = D.WHITE
 
-local state = require("draw.common").state
-local on_me = require("draw.common").on_me
-local project = require("draw.shapes").project
-local rgba = require("draw.shapes").rgba
-local world_cross = require("draw.shapes").world_cross
-local world_pin = require("draw.shapes").world_pin
-local text = require("draw.shapes").text
 local draw_wave = require("draw.marker").draw_wave
 local draw_line = require("draw.line").draw_line
 local draw_arc = require("draw.arc").draw_arc
@@ -44,7 +40,6 @@ local draw_wall = require("draw.wall").draw_wall
 local draw_target = require("draw.target").draw_target
 local draw_dodge = require("draw.dodge").draw_dodge
 
-local COLOR = Color(255, 255, 255) -- every enemy spell
 local DRAWERS = { -- each `motion` and its drawer; any other is drawn as an "arc"
   line = draw_line,
   aura = draw_aura,
@@ -54,10 +49,10 @@ local DRAWERS = { -- each `motion` and its drawer; any other is drawn as an "arc
 }
 
 -- draws a group by its spell's `motion`
-local function draw_motion(rec, owner, spell, color)
-  state.drawing = spell
+local function draw_motion(rec, owner, spell)
+  C.state.drawing = spell
   local draw = DRAWERS[spell.motion] or draw_arc
-  return draw(rec, owner, spell, color)
+  return draw(rec, owner, spell)
 end
 
 -- A thrown projectile (not a hero) that has gone: it has landed and gone off. Its group is still
@@ -170,7 +165,7 @@ end
 
 -- one particle's control points as crosses, counting on from `count` up to CFG.MAX_CP; its name at
 -- its first when `name_it`. Returns the new count, and whether it was named
-local function draw_cps(p, size, color, count, name_it)
+local function draw_cps(p, size, count, name_it)
   local named = false
   for _, cp in ipairs(p.control_points or {}) do
     if count >= CFG.MAX_CP then
@@ -178,13 +173,10 @@ local function draw_cps(p, size, color, count, name_it)
     end
 
     count = count + 1
-    world_cross(cp.origin, size, rgba(color, 210), 1)
+    D.world_cross(cp.origin, size, D.rgba(WHITE, 210), 1)
     if name_it and not named then
       named = true
-      local sp = project(cp.origin)
-      if sp then
-        text(Vec2(sp.x + 6, sp.y - 6), U.short_name(p.name), color)
-      end
+      D.world_label(cp.origin, U.short_name(p.name), WHITE, 6, -6, true)
     end
   end
 
@@ -193,7 +185,7 @@ end
 
 -- Draw Points: a cross at each of the group's particle control points, the first three particles
 -- named when Labels is on
-local function draw_points(rec, color)
+local function draw_points(rec)
   local size = (ui.sp_size:Get() or CFG.DEFAULTS.sp_size) + 2
   local count, labels = 0, 0
   for _, p in ipairs(rec.particles or {}) do
@@ -202,7 +194,7 @@ local function draw_points(rec, color)
     end
 
     local named
-    count, named = draw_cps(p, size, color, count, ui.sp_labels:Get() and labels < 3)
+    count, named = draw_cps(p, size, count, ui.sp_labels:Get() and labels < 3)
     if named then
       labels = labels + 1
     end
@@ -220,7 +212,7 @@ local function draw_entity(rec, lp)
   if spell.motion == "arc" and projectile_gone(rec) then
     -- its tell is gone; its shockwave may still be rolling out (only ever set for an enemy's)
     if rec.wave then
-      U.report("draw", pcall(draw_wave, rec, owner, spell, COLOR))
+      U.report("draw", pcall(draw_wave, rec, owner, spell))
     end
 
     return
@@ -234,7 +226,7 @@ local function draw_entity(rec, lp)
 
   -- a mark you wear (`mark_modifier`: Hotel Guest, Static Charge, Death Slam, ...) is on you
   -- wherever its caster is: past Max Distance or behind a wall, it still hits
-  local worn = spell.mark_modifier and (rec.at_me or on_me(spell.mark_modifier))
+  local worn = spell.mark_modifier and (rec.at_me or C.on_me(spell.mark_modifier))
   if filtered(rec, owner, spell, worn) then
     return
   end
@@ -259,21 +251,16 @@ local function draw_entity(rec, lp)
     return
   end
 
-  U.report("draw", pcall(draw_motion, rec, owner, spell, COLOR))
+  U.report("draw", pcall(draw_motion, rec, owner, spell))
 
   if ui.sp_boxes:Get() then
-    world_pin(o, COLOR)
+    D.world_pin(o, WHITE)
   end
 
-  if ui.sp_labels:Get() then
-    local base = project(o)
-    if base then
-      text(Vec2(base.x + 8, base.y - 10), fmt("%s %.1fs", spell.name, S.now - rec.first), COLOR)
-    end
-  end
+  D.world_label(o, fmt("%s %.1fs", spell.name, S.now - rec.first), WHITE, 8, -10)
 
   if ui.sp_points:Get() then
-    draw_points(rec, COLOR)
+    draw_points(rec)
   end
 end
 

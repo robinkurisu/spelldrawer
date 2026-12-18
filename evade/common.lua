@@ -149,9 +149,18 @@ end
 
 -- how much of the way from `a` to `b` a trace clears; a failed trace counts as blocked (0)
 local function fraction(a, b, world)
-  local tr = U.trace_line(a, b, nil, world)
-  local f = tr and U.field(tr, "fraction")
-  return type(f) == "number" and f or 0
+  return U.trace_fraction(a, b, nil, world) or 0
+end
+
+-- Whether an escape spell plan `p` waits for the hit before pressing, and the lead time (seconds
+-- before the hit) it presses at: shared by escape.cast and casting.own_spells.
+local function spell_lead(p)
+  local sp = p.spell
+  if not (sp.lead or (p.targeted or sp.block or sp.timed) and not sp.up) then
+    return nil
+  end
+
+  return sp.cast + (sp.lead or math.min(tuning.counter_lead, sp.dur / 2))
 end
 
 return {
@@ -170,4 +179,5 @@ return {
   move_floor = move_floor,
   secs = secs,
   fraction = fraction,
+  spell_lead = spell_lead,
 }

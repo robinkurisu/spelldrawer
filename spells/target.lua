@@ -48,7 +48,6 @@ return {
     -- shortcut: the mark's name is vdata's, never seen on you in game (the replay was cast as Apollo):
     -- Debug Mode's "modifier on you" lines give the real one if it never shows
     mark_modifier = "fencer_ultimate/cursed",
-    motion = "target",
     -- A bot flinched as the dash hit and again 1.48 s later, the blast (replay 2026-11-12 20-46);
     -- vdata's DebuffDuration is 1.8 s. Timed to the sooner: Counterspell's 0.8 s covers both
     hit_delay = 1.5,
@@ -67,7 +66,6 @@ return {
     -- mark, 5 of 5. Cleansed (Dispel Magic) it doesn't blow: the target only while you wear it
     mark_modifier = "sticky_bomb_attached",
     mark_only = true,
-    motion = "target",
     hit_delay = 3.5,                              -- FuseTime
   },
   {
@@ -89,7 +87,6 @@ return {
     mark_modifier = "punkgoat_tether/tether",     -- "Chained to Billy" (_class modifier_punkgoat_tether): on
                                                   -- you while chained, gone when the chain breaks (no line
                                                   -- of sight for RopeSnapNoLOSDuration 0.5 s)
-    motion = "target",
     -- shortcut: AbilityDuration as vdata has it; a Billy with duration items pulls later, still inside
     -- Counterspell's 0.8 s block up to +0.55 s. Read it off his ability if one ever pulls past that
     hit_delay = 2.8,                              -- the pull landed 2.81 s after his modifier was seen
@@ -112,7 +109,6 @@ return {
     -- up with him to slam down. Through the cast delay his m_AutoCastDelayModifier ("castdelay")
     -- wears airheart_ult_telegraph. vdata gives no cone width for him: 90 deg, as Soul Exchange's
     particles = { "airheart_ult_telegraph.vpcf" },
-    motion = "target",
     range_prop = "AbilityCastRange",              -- 10 m in vdata (GrabRange)
     range = 10,
     angle = 90,
@@ -144,7 +140,6 @@ return {
     -- freeze off but not the 200 damage
     mark_modifier = "doorman_hotel/damage_timer",
     mark_only = true,
-    motion = "target",
     hit_delay = 6.5,
   },
   {
@@ -161,7 +156,6 @@ return {
     -- ghost_blood_exchange_tgt_screen (abilities.vdata ability_health_swap, build 6860)
     particles = { "ghost_blood_exchange_caster.vpcf" },
     target_particles = { "ghost_blood_exchange_tgt_screen" },
-    motion = "target",
     range_prop = "AbilityCastRange",              -- 5.5 m in vdata
     range = 5.5,
     angle = 90,
@@ -185,7 +179,6 @@ return {
     -- "citadel_ability_lash_ultimate/lockon" came on you 0.29 s after his ability_deathslam_lift
     -- clip, from 16.5 m; a cast from 24 m put none on you
     mark_modifier = "lash_ultimate/lockon",
-    motion = "target",
     -- The grab (modifier_lash_grapple_enemy_debuff on you) came 2.32-2.33 s after the mark, 3 slams of
     -- 3 (2026-11-10): his 2.3 s AbilityChannelTime run out. The slam itself, 110 damage, came 1.32 s
     -- after that, too late to block. Counterspell blocks the grab: tapped by hand 1.47-1.86 s after the
@@ -220,7 +213,6 @@ return {
     mark_modifier = "staticcharge",
     -- cleansed (Dispel Magic) the stun never comes: the target only while you wear it
     mark_only = true,
-    motion = "target",
     hit_delay = 3.5,                              -- ShockDelay
   },
   {
@@ -241,7 +233,6 @@ return {
     -- view mid-channel) is timed late. Debug Mode's "modifier on you" lines time the sleep
     -- ("..._ability01/effect") against the stare
     mark_modifier = "familiar_ability01/staring",
-    motion = "target",
     hit_delay = 1.9,                              -- AbilityChannelTime
   },
   {
@@ -258,7 +249,6 @@ return {
     -- shortcut: the cast particle reaching an enemy's client is unseen (you only played him yourself,
     -- 2026-11-11). If no line and ring show on you, Debug Mode's "recent" lines name his tell
     particles = { "shiv_killing_blow_cast.vpcf" }, -- the .vpcf keeps it off _cast_tgt_icon
-    motion = "target",
     range_prop = "AbilityCastRange",              -- 12 m in vdata, +6 m with the first upgrade
     range = 12,
     -- shortcut: read as the half angle (Drifter's Rend warns it may be), so 40 wide; a narrower fan
@@ -289,7 +279,6 @@ return {
     mark_modifier = "lockdown_debuff",
     -- cleansed (Dispel Magic) or escaped past 20 m, the root never comes: the target only while worn
     mark_only = true,
-    motion = "target",
     hit_delay = 2.8,                              -- EscapeTime
   },
   {
@@ -309,7 +298,6 @@ return {
     -- bot's knockdown_large_start clip was 0.55 s, from 10.1 m). If no line and ring show on you, Debug
     -- Mode's "recent" lines name her tell
     target_particles = { "wraith_psychic_lift_cast.vpcf" },
-    motion = "target",
     hit_delay = 0.45,                             -- AbilityCastDelay
   },
   {
@@ -336,7 +324,6 @@ return {
     modifier = "artist_tether/self",              -- m_SelfModifier: on her while she channels
                                                   -- (AG2 state "still_life_channeling")
     mark_modifier = "artist_tether/buildup",
-    motion = "target",
     -- In game (2026-11-18, 3 of 3) the stun landed 2.60 s after the buildup came on you, wherever she
     -- stood: its flight isn't added (m_flSpeed 3500). Added, the hit read 0.11-0.29 s late and the
     -- parry, tapped that much late, didn't come up before the stun, 3 times of 3
@@ -363,7 +350,6 @@ return {
     -- target to the hit, Counterspell was spent on nothing 0.4 s before it, 2 of 2 (2026-11-20).
     -- Its cast sound (Mods.Tech.Knockdown.Cast) comes with the mark, so the mark stays the tell
     mark_only = true,
-    motion = "target",
     hit_delay = 2.0,                              -- StunDelay
   },
   {
@@ -408,7 +394,6 @@ return {
     -- 0.3-0.5 s after the cast. Its sound came from him 0.08 s after cast_start (8 of 8): cast from it,
     -- the clips and the shot kept as they were
     cast_sound = "Mods.Tech.Decay.Cast",
-    motion = "target",
     -- 20 m in vdata, scaled by spirit range (ETechRange), and an enemy's doesn't read: in game
     -- (2026-11-11, replay 21-25) casts that took 0.97-1.4 s to land, 19-28 m, were not taken from the
     -- clip at 20
@@ -444,7 +429,6 @@ return {
     -- shortcut: timed from the sound as from the clip, so its drawn hit is ~0.08 s late; Counterspell's
     -- 0.8 s block covers it
     cast_sound = "Mods.Tech.Slowing.Hex.Cast",
-    motion = "target",
     -- vdata's range scales with spirit range and its cone is a bot's aim still turning: both with slack
     range = 35,
     angle = 60,
@@ -471,7 +455,6 @@ return {
     -- As Slowing Hex's: no aim_item in a sandbox (2026-11-20); its sound came from him 0.08 s after
     -- cast_start and 0.19-0.22 s before the debuff (2 of 2)
     cast_sound = "Mods.Tech.Spirit.Sap.Cast",
-    motion = "target",
     range = 45,                                   -- with slack, as Slowing Hex's
     angle = 60,
     hit_delay = 0.05,
@@ -497,7 +480,6 @@ return {
     aim_particle = "disarming_hex_preview",       -- m_previewParticle
     aim_gap = { -0.15, 2 },
     cast_sound = "Mods.Tech.Disarming.Hex.Cast",
-    motion = "target",
     range = 42,                                   -- with slack, as Slowing Hex's
     angle = 60,
     hit_delay = 0.05,

@@ -1,20 +1,8 @@
--- The Spell Simulator's machine-readable output: a small deterministic JSON encoder, a seed
--- chooser, and the null sentinel the simulator's records use for missing figures.
+-- The Spell Simulator's machine-readable output: a small deterministic JSON encoder, and the null
+-- sentinel the simulator's records use for missing figures.
 
 local M = {}
 M.null = {}
-
-local SEED_CAP = 999999
-
--- a run's seed from the clock and game time
-local function seed(now, wall)
-  wall = tonumber(wall) or 0
-  now = tonumber(now) or 0
-  local s = (math.floor(wall) * 37 + math.floor(now * 997)) % SEED_CAP
-  return math.floor(math.abs(s)) + 1
-end
-
-M.seed = seed
 
 -- '"', '\\', and control characters escaped for JSON
 local ESCAPES = {

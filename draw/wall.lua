@@ -5,21 +5,15 @@
 -- over it.
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local debugging = require("menu.controls").debugging
+local C = require("draw.common")
+local D = require("draw.shapes")
 
 local CFG = U.CFG
 local S = U.state
 local handle = U.handle
 local M = CFG.UNITS_PER_M
-
-local areas = require("draw.common").areas
-local zone = require("draw.common").zone
-local duration = require("draw.common").duration
-local project = require("draw.shapes").project
-local rgba = require("draw.shapes").rgba
-local quad = require("draw.shapes").quad
-local stroke = require("draw.shapes").stroke
-local text = require("draw.shapes").text
+local WHITE = D.WHITE
 
 local WALL_MIN = 3 -- spots before a wall is drawn
 local WALL_GAP = 3 -- meters between neighbouring spots that are still one wall (hands are 1 m apart)
@@ -66,7 +60,7 @@ local function wall_segments(pts, w)
     local p, q = pts[i - 1], pts[i]
     if (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 <= (WALL_GAP * M) ^ 2 then
       table.insert(segs, { p, q })
-      zone({ kind = "lane", x = p.x, y = p.y, z = p.z, bx = q.x, by = q.y, bz = q.z, r = w,
+      C.zone({ kind = "lane", x = p.x, y = p.y, z = p.z, bx = q.x, by = q.y, bz = q.z, r = w,
         wall = true })
     end
   end
@@ -75,24 +69,24 @@ local function wall_segments(pts, w)
 end
 
 -- each segment as a strip on the floor, `w` each side of the wall's axis (ux, uy)
-local function draw_segments(segs, ux, uy, w, color)
+local function draw_segments(segs, ux, uy, w)
   local nx, ny = -uy * w, ux * w
   for _, sg in ipairs(segs) do
     local p, q = sg[1], sg[2]
-    local l1 = project(Vector(p.x + nx, p.y + ny, p.z + 4))
-    local l2 = project(Vector(q.x + nx, q.y + ny, q.z + 4))
-    local r1 = project(Vector(p.x - nx, p.y - ny, p.z + 4))
-    local r2 = project(Vector(q.x - nx, q.y - ny, q.z + 4))
-    quad(l1, l2, r2, r1, rgba(color, 40))
-    stroke({ l1 or false, l2 or false }, rgba(color, 220), 2)
-    stroke({ r1 or false, r2 or false }, rgba(color, 220), 2)
+    local l1 = D.project(Vector(p.x + nx, p.y + ny, p.z + 4))
+    local l2 = D.project(Vector(q.x + nx, q.y + ny, q.z + 4))
+    local r1 = D.project(Vector(p.x - nx, p.y - ny, p.z + 4))
+    local r2 = D.project(Vector(q.x - nx, q.y - ny, q.z + 4))
+    D.quad(l1, l2, r2, r1, D.rgba(WHITE, 40))
+    D.stroke({ l1 or false, l2 or false }, D.rgba(WHITE, 220), 2)
+    D.stroke({ r1 or false, r2 or false }, D.rgba(WHITE, 220), 2)
   end
 end
 
 -- One wall's spots `pts`, in order along its axis; `rec` holds its Debug Mode log timer. Not a wall
 -- with fewer than WALL_MIN spots, or longer than `wall_max` m, or her own wall's length if that is
 -- longer: it grows with her upgrades, and hands lie up to 1.08 times it.
-local function draw_hands(pts, rec, spell, color, owner)
+local function draw_hands(pts, rec, spell, owner)
   local a, b, span = wall_axis(pts)
   local len = owner and spell.wall_length
     and U.ability_value(owner, spell, spell.wall_length_prop, spell.wall_length) or 0
@@ -115,17 +109,12 @@ local function draw_hands(pts, rec, spell, color, owner)
 
   local w = (spell.width or CFG.LANE_WIDTH) * M
   local segs = wall_segments(pts, w)
-  if not areas() then
+  if not C.areas() then
     return -- hidden, but Evade still dodges it
   end
 
-  draw_segments(segs, ux, uy, w, color)
-  if ui.sp_labels:Get() then
-    local c = project(pts[math.ceil(#pts / 2)])
-    if c then
-      text(Vec2(c.x + 8, c.y - 8), spell.name, color)
-    end
-  end
+  draw_segments(segs, ux, uy, w)
+  D.world_label(pts[math.ceil(#pts / 2)], spell.name, WHITE)
 end
 
 -- The groups of `owner`'s walls of `spell`, or nil when they were drawn already this pass: each
@@ -215,14 +204,14 @@ end
 
 -- "wall" spells: each of the caster's walls while its hands are up (`duration_prop`, from its
 -- first hand: its particles fade out after).
-local function draw_wall(_, owner, spell, color)
+local function draw_wall(_, owner, spell)
   local groups = wall_groups(owner, spell)
   if not groups then
     return
   end
 
   local walls = sort_walls(groups)
-  local dur = duration(owner, spell)
+  local dur = C.duration(owner, spell)
   for _, w in ipairs(walls) do
     local up = not dur or S.now - w.first <= dur
     if w.aimed and clip_wall_replaced(w, walls, spell) then
@@ -230,7 +219,7 @@ local function draw_wall(_, owner, spell, color)
     end
 
     if up then
-      draw_hands(w.pts, w.rec, spell, color, owner)
+      draw_hands(w.pts, w.rec, spell, owner)
     end
   end
 end
