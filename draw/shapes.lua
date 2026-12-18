@@ -79,10 +79,10 @@ local function ground_point(center, radius, a)
 end
 
 -- screen points around a ground circle; off-screen points are false, so strokes break there
-local function ring_pts(center, radius, segments, rot)
+local function ring_pts(center, radius, segments)
   local pts = {}
   for i = 0, segments do
-    pts[i + 1] = ground_point(center, radius, (rot or 0) + i / segments * pi * 2) or false
+    pts[i + 1] = ground_point(center, radius, i / segments * pi * 2) or false
   end
 
   return pts
@@ -231,7 +231,6 @@ local function ground_fan(center, radius, a0, a1, steps, color, fill, r0)
   end
 
   fan(whole and c or nil, edge, color, fill)
-  return c, edge
 end
 
 return {

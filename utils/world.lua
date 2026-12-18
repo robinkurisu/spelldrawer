@@ -176,21 +176,3 @@ function U.in_view(e, fov)
   local off = math.abs((turn + math.pi) % (2 * math.pi) - math.pi)
   return math.deg(off) <= fov / 2
 end
-
--- `p` this many meters further along the way `path` was going (a landing area that vdata measures
--- from the move's own reach), keeping p's height
-function U.ahead(p, path, meters)
-  if not meters or meters == 0 or not path or #path < 2 then
-    return p
-  end
-
-  local a, b = path[#path - 1], path[#path]
-  local dx, dy = b.x - a.x, b.y - a.y
-  local len = math.sqrt(dx * dx + dy * dy)
-  if len < 1 then
-    return p
-  end
-
-  local k = meters * U.CFG.UNITS_PER_M / len
-  return Vector(p.x + dx * k, p.y + dy * k, p.z)
-end

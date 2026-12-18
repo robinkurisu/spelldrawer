@@ -29,10 +29,17 @@ local ARC_HEAD = 16 -- 0.41 m
 local ARC_TOP = 110 -- 2.79 m
 
 -- a glowing flight path that strengthens toward its end, with dots flowing along it
-local function draw_path(path, color)
-  local pts, n = {}, #path
-  for i, pt in ipairs(path) do
-    pts[i] = project(pt) or false
+local function draw_path(path, color, i0, i1)
+  i0 = i0 or 1
+  i1 = i1 or #path
+  local n = i1 - i0 + 1
+  if n < 2 then
+    return
+  end
+
+  local pts = {}
+  for i = 1, n do
+    pts[i] = project(path[i0 + i - 1]) or false
   end
 
   for i = 2, n do
@@ -117,7 +124,8 @@ local function too_early(rec, spell)
 end
 
 -- What is still to fly of the arc, cut where it bursts on a hero in its way (`blocked_by`): its
--- path, where it lands and when, whether it bursts on a hero, and whether that hero is you.
+-- path and index slice (i0..i1), where it lands and when, whether it bursts on a hero, and
+-- whether that hero is you.
 local function still_to_fly(rec, owner, spell)
   local path, land, lands_at = rec.path, rec.land or rec.warning, rec.lands_at
 
@@ -133,18 +141,18 @@ local function still_to_fly(rec, owner, spell)
       land, lands_at = at, rec.first + (i - 1) * CFG.ARC_DT
     end
 
-    return { table.unpack(path, k, i or #path) }, land, lands_at, i ~= nil, hit_me
+    return path, k, i or #path, land, lands_at, i ~= nil, hit_me
   end
 
   -- a grenade followed in flight (Consecrating Grenade), its path from now
   if path and spell.blocked_by and not rec.mod then
     local i, at, hit_me = arc_cut(rec, owner, spell, 1)
     if i then
-      return { table.unpack(path, 1, i) }, at, S.now + (i - 1) * CFG.ARC_DT, true, hit_me
+      return path, 1, i, at, S.now + (i - 1) * CFG.ARC_DT, true, hit_me
     end
   end
 
-  return path, land, lands_at, nil, nil
+  return path, 1, path and #path or 0, land, lands_at, nil, nil
 end
 
 -- an area the ability places `ahead` in front of him, not where he comes down: flat along his aim
@@ -212,9 +220,9 @@ local function draw_arc(rec, owner, spell, color)
     return draw_wave(rec, owner, spell, color)
   end
 
-  local path, land, lands_at, burst, hit_me = still_to_fly(rec, owner, spell)
+  local path, i0, i1, land, lands_at, burst, hit_me = still_to_fly(rec, owner, spell)
   if paths() and path then
-    draw_path(path, color)
+    draw_path(path, color, i0, i1)
   end
 
   if land then

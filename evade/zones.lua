@@ -247,42 +247,21 @@ local function forget_cleared()
   end
 end
 
--- this frame's drawn areas, less those under DANGEROUS while Dodge Only Dangerous's key is held
-local function frame_areas()
-  local ctl = ui.sp_danger_only
-  if not ctl then
-    return S.zones
-  end
-
-  local ok, only = pcall(ctl.IsDown, ctl)
-  if not (ok and only == true) then
-    return S.zones
-  end
-
-  local all = {}
-  for _, zn in ipairs(S.zones) do
-    if level(zn) >= DANGEROUS then
-      table.insert(all, zn)
-    end
-  end
-
-  return all
-end
-
 -- puts area `zn` among the areas to leave or the spells cast at you, or leaves it out
 local function sort_zone(zn, o)
   local list = zn.kind == "target" and frame.targets or frame.zones
+  local guarded = guard_on(zn)
   -- a ring too big to walk out of (`big_area`) with its shape unguarded: never walked or dashed out
   -- of, only parried as a spell cast at you is, while you stand in it
-  if zn.big and not guard_on(zn) then
+  if zn.big and not guarded then
     list = o and inside(zn, o.x, o.y, o.z) and frame.targets or frame.aside
   end
 
-  local free = o and list == frame.zones and not guard_on(zn) and walked_into(zn, o)
+  local free = o and list == frame.zones and not guarded and walked_into(zn, o)
   -- a ring shown well before it goes off (`prep`: Burrow's, 2 s) with its shape unguarded: your
   -- keys are yours until `prep` seconds before it, but no move ends in it. Guarded, it is walked
   -- out of as it appears
-  local early = zn.prep and zn.at and zn.at - S.now > zn.prep and not guard_on(zn)
+  local early = zn.prep and zn.at and zn.at - S.now > zn.prep and not guarded
   if early then
     table.insert(frame.aside, zn)
   elseif not free then
@@ -302,14 +281,21 @@ local function expired(zn)
 end
 
 -- Sorts this frame's drawn areas into frame.zones and frame.targets, once a frame.
-local function pick_zones()
+local function pick_zones(o)
   frame.zones, frame.targets, frame.aside = {}, {}, {}
   local hp = health_share()
   frame.low_health = hp ~= nil and hp <= LOW_HEALTH
   forget_cleared()
-  local o = S.me and U.try(S.me, "get_origin")
-  for _, zn in ipairs(frame_areas()) do
-    if not expired(zn) then
+  o = o or (S.me and U.try(S.me, "get_origin"))
+  local ctl = ui.sp_danger_only
+  local ok, only = false, nil
+  if ctl then
+    ok, only = pcall(ctl.IsDown, ctl)
+  end
+
+  local danger_only = ok and only == true
+  for _, zn in ipairs(S.zones) do
+    if (not danger_only or level(zn) >= DANGEROUS) and not expired(zn) then
       sort_zone(zn, o)
     end
   end

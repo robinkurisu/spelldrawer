@@ -87,8 +87,6 @@ local function add_shot(spell, owner, land, path, last, lands_at, rt0)
     first = S.now,
     last = last,
     logged = true,
-    particles = {},
-    seen = {},
     land = land,
     path = path,
     shot = true,
@@ -145,8 +143,8 @@ end
 -- the ability itself traces down 1000 u for its area
 local function ground_below(p, ignore)
   local top = raise(p, 10)
-  local ok, frac = pcall(trace_frac, top, raise(p, -1000), ignore)
-  if not ok or not frac or frac >= 1 then
+  local frac = trace_frac(top, raise(p, -1000), ignore)
+  if not frac or frac >= 1 then
     return p
   end
 

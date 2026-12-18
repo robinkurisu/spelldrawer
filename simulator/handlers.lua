@@ -168,7 +168,7 @@ local function finish(sp, result, clear, o)
     warn = sp.warn, gave = sp.gave, weighted = sp.weighted, apart = sp.apart, pull = sp.pull,
     late = sp.late,
     gap = dodged and clear or nil,
-    depth = not dodged and clear or nil, react = sp.react, why = why })
+    depth = not dodged and clear or nil, react = sp.react, whys = not dodged and sp.whys or nil })
 
   local room = "never reached you"
   if clear then
@@ -261,17 +261,17 @@ local function update()
 
   -- `within`: whether you stood in it, as the dodge counts that (by the Safety Margin), the first
   -- frame it was up
-  for _, sp in ipairs(live) do
-    sp.frames = (sp.frames or 0) + 1
-    if sp.within == nil then
-      sp.within = spells.gap(sp, o.x, o.y) < tuning.margin
-    end
-  end
-
   for i = #live, 1, -1 do
     local sp = live[i]
-    answer.note(sp, o, spells.gap(sp, o.x, o.y) < tuning.margin)
-    local result, clear = spells.judge(sp, o)
+    sp.frames = (sp.frames or 0) + 1
+    local g = spells.gap(sp, o.x, o.y)
+    local inside = g < tuning.margin
+    if sp.within == nil then
+      sp.within = inside
+    end
+
+    answer.note(sp, o, inside)
+    local result, clear = spells.judge(sp, o, g)
     if result then
       finish(sp, result, clear, o)
     end
@@ -291,11 +291,8 @@ local function update()
   local f = U.aim_dir(S.me)
   local yaw = f and atan(f.y, f.x) or 0
   local warn = num("sp_sim_warn")
-  local opts = {
-    owner = nil, -- fake copies are baseline spells: the target's own items must not scale them
-  }
   for _ = 1, num("sp_sim_burst") do
-    live[#live + 1] = spells.spawn(o, yaw, warn, opts)
+    live[#live + 1] = spells.spawn(o, yaw, warn)
   end
 end
 

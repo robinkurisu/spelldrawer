@@ -8,7 +8,7 @@
 -- movement key is let go, yours included. A plan that can't escape sends nothing.
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local debugging = require("menu.controls").debugging
 
 local S = U.state
 local abs = math.abs

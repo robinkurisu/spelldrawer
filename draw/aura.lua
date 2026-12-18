@@ -94,9 +94,11 @@ local function draw_aura_rings(o, r, reach, fires, spell, color)
   fan(nil, ring_pts(o, r, 48), color)
   world_ring(Vector(o.x, o.y, o.z + CFG.HEAD), r * 0.8, rgba(color, 160), 1.5, 40)
   world_ring(o, r * (1 + 0.4 * p), rgba(color, 200 * (1 - p)), 2, 48)
-  local c = project(o)
-  if ui.sp_labels:Get() and c then
-    text(Vec2(c.x + r * 0.2 + 8, c.y + 4), spell.name, color)
+  if ui.sp_labels:Get() then
+    local c = project(o)
+    if c then
+      text(Vec2(c.x + r * 0.2 + 8, c.y + 4), spell.name, color)
+    end
   end
 end
 

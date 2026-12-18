@@ -3,7 +3,7 @@
 -- and pressed here too, aimed silently).
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local debugging = require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -49,7 +49,6 @@ local TIGHT = 1e6 -- added to one that doesn't beat the hit by DASH_SLACK: past 
 local BLINK_MIN_DIRS = 16 -- ways round you an escape spell's spot is looked for at least
 local BLINK_MAX_DIRS = 24 -- ... and at most, for long ranges
 local BLINK_ARC = 2 * CFG.UNITS_PER_M -- units between sampled spots round a ring
-local BLINK_RADII = { 0.5, 1.0 } -- shares of an aimed blink's reach to sample
 local ROOM_TRACE = 20 -- meters the trace over your head runs: past any height Flight needs
 local ROOM_SLACK = 0.5 -- meters of ceiling Flight needs past the height it climbs to: a hook it
                        -- cleared by a hair under a doorway's lintel still had you (2026-12-03)
@@ -148,22 +147,6 @@ local function way_out(o, pts, v, delay)
   return out, gain and not fail, slack
 end
 
--- the way from `o` straight to (x, y) in 5 unit steps, counted back from its end
-local function straight(o, x, y)
-  local dx, dy = x - o.x, y - o.y
-  local len = sqrt(dx * dx + dy * dy)
-  local pts = { o }
-  if len < 1 then
-    return pts
-  end
-
-  for s = len % 5, len + 0.01, 5 do
-    table.insert(pts, { x = o.x + dx / len * s, y = o.y + dy / len * s, z = o.z })
-  end
-
-  return pts
-end
-
 -- your dash as your stats say: its length, how long it lasts (~0.7 s, but you are out as soon as
 -- you cross the edge), and its speed; the air dash in the air
 local function dash_stats(air)
@@ -195,27 +178,10 @@ local function dirs_for(dist)
   return math.max(BLINK_MIN_DIRS, math.min(BLINK_MAX_DIRS, n))
 end
 
--- Distances to sample for an aimed blink: outer reach, then inner safe spots. Bounded below by
--- the body plus safety margin so a sample isn't on top of you.
+-- Distances to sample for an aimed blink: half reach (if past body + margin) and full reach.
 local function blink_radii(dist)
   local min_dist = HULL + tuning.margin
-  if dist <= min_dist then
-    return { dist }
-  end
-
-  local out = {}
-  for _, share in ipairs(BLINK_RADII) do
-    local d = dist * share
-    if d >= min_dist and (#out == 0 or abs(d - out[#out]) > 1) then
-      out[#out + 1] = d
-    end
-  end
-
-  if #out == 0 or abs(out[#out] - dist) > 1 then
-    out[#out + 1] = dist
-  end
-
-  return out
+  return dist * 0.5 >= min_dist and { dist * 0.5, dist } or { dist }
 end
 
 -- Weighs the dash at angle `a` into `c`, the candidates so far: one late (out after its hit), one
@@ -235,7 +201,7 @@ local function weigh_dash(c, o, a, goal, dist, dur, v, air, delay)
     return
   end
 
-  local time, ok, slack = way_out(o, straight(o, x, y), v, delay)
+  local time, ok, slack = way_out(o, { o, { x = x, y = y, z = o.z } }, v, delay)
   local cut = f < 1 and CUT or 0
   local spot = { x = x, y = y, z = z, time = time, dur = dur, v = v, air = air }
   if not ok then
@@ -871,7 +837,6 @@ end
 return {
   path_length = path_length,
   way_out = way_out,
-  straight = straight,
   dash_out = dash_out,
   blink_out = blink_out,
   cast = cast,

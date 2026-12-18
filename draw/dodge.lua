@@ -24,7 +24,7 @@ local HOT = Color(255, 85, 85) -- a cell in danger, and no escape: red, as white
 -- every cell the search looked at: red in danger, grey where you can't stand or step, green safe;
 -- expanded cells bigger
 local function draw_cells(plan)
-  for _, c in ipairs(plan.cells) do
+  for _, c in pairs(plan.cells) do
     local p = project(Vector(c.x, c.y, c.z + 4))
     if p then
       local color = c.blocked and BLOCKED or rgba(c.hot and HOT or SAFE, 120)

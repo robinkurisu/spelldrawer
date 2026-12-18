@@ -24,12 +24,44 @@ local function paths()
 end
 
 -- whether `spell` is ticked in the list its row `key` is in (menu/controls' LISTS); nil when it has
--- no such row or it doesn't read
-local function tick(spell, key)
-  local ok, on = pcall(function() return spell[key]:Get(spell.name) end)
-  if ok and type(on) == "boolean" then
-    return on
+-- no such row or it doesn't read. Cached per (spell, S.now) so multi-zone spells read each list once
+local tick_t, tick_cache = nil, {}
+
+local function spell_ticks(spell)
+  if not spell then
+    return nil
   end
+
+  if tick_t ~= S.now then
+    tick_t, tick_cache = S.now, {}
+  end
+
+  local c = tick_cache[spell]
+  if c then
+    return c
+  end
+
+  local function read(key)
+    local ctl = spell[key]
+    if not ctl then
+      return nil
+    end
+
+    local ok, on = pcall(ctl.Get, ctl, spell.name)
+    if ok and type(on) == "boolean" then
+      return on
+    end
+  end
+
+  c = {
+    items = read("ui_items"),
+    escape = read("ui_escape"),
+    marked = read("ui_danger"),
+    deadly = read("ui_deadly"),
+    dodge = read("ui_dodge"),
+  }
+  tick_cache[spell] = c
+  return c
 end
 
 -- A danger area as drawn, for the dodge: "circle" (x, y, z, radius r), "lane" (centre line from x,
@@ -39,17 +71,19 @@ end
 -- a danger for as long as it is drawn, and `urgent` when that can be any moment now. A circle with
 -- `grow` (units/s) is a wave rolling out from its centre, at its edge at `at`. Each carries its
 -- spell's `danger` level, 1 to 5 (spells.lua), for escape spells kept for the worst.
--- Its spell's ticks in the Spells tab's lists, read here once an area: `dodge`, `items` and
--- `escape` false when unticked in Dodge's, Items' or Escapes', `marked` the Dangerous list's and
--- `deadly` the Extreme list's (nil: unread).
+-- Its spell's ticks in the Spells tab's lists, read here once a spell per tick: `dodge`, `items`
+-- and `escape` false when unticked in Dodge's, Items' or Escapes', `marked` the Dangerous list's
+-- and `deadly` the Extreme list's (nil: unread).
 local function zone(z)
   local spell = state.drawing
+  local t = spell_ticks(spell)
   z.danger = spell and spell.danger or 1
   z.cc = spell and spell.cc -- crowd control, for Unstoppable
   z.name = spell and spell.name -- for Debug Mode's lines: which spell a plan answers, or hit you
-  z.items, z.escape, z.marked = tick(spell, "ui_items"), tick(spell, "ui_escape"),
-    tick(spell, "ui_danger")
-  z.deadly, z.dodge = tick(spell, "ui_deadly"), tick(spell, "ui_dodge")
+  if t then
+    z.items, z.escape, z.marked, z.deadly, z.dodge = t.items, t.escape, t.marked, t.deadly, t.dodge
+  end
+
   table.insert(S.zones, z)
 end
 

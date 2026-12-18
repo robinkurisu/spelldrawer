@@ -15,7 +15,6 @@ local DIVE_DOWN = math.sin(math.rad(20)) -- a dive heads 20+ deg down (vdata 30,
 local DIVE_MIN_PITCH = 30 -- deg down a hero must aim to dive (m_flMinAimAngle)
 local DIVE_FROM = 52 -- units above the feet a dive is aimed from (measured)
 local ARC_STRIDE = 5 -- arc points per wall trace: one per point was too slow
-local LINE_STEPS = 24 -- lane segments, so a partly off-screen lane still draws
 
 -- a vector's length
 local function len(v)
@@ -55,10 +54,10 @@ end
 
 -- how much of `from`->`to` a trace clears (1: nothing hit; nil: the trace failed), and the trace
 local function trace_frac(from, to, ignore, walls_only)
-  local tr = trace_line(from, to, ignore, walls_only)
-  local frac = tr and field(tr, "fraction")
+  local ok, tr = pcall(trace_line, from, to, ignore, walls_only)
+  local frac = ok and tr and field(tr, "fraction")
   if type(frac) ~= "number" then
-    return nil, tr
+    return nil, ok and tr or nil
   end
 
   return frac, tr
@@ -66,8 +65,8 @@ end
 
 -- the server's gravity, or CFG.GRAVITY_FALLBACK when it doesn't read
 local function gravity()
-  local ok, g = pcall(function() return convar.sv_gravity:float() end)
-  if ok and type(g) == "number" and g > 0 then
+  local g = try(convar and convar.sv_gravity, "float")
+  if type(g) == "number" and g > 0 then
     return g
   end
 
@@ -166,8 +165,8 @@ local function bounce_on(path, v, left, spell, ignore)
     end
 
     v = Vector(v.x, v.y, -(v.z + g * (#path - from) * dt) * spell.bounce)
-    local ok, land, more = pcall(predict_arc, path[#path], v, spell, ignore)
-    if not (ok and land) then
+    local land, more = predict_arc(path[#path], v, spell, ignore)
+    if not land then
       break
     end
 
@@ -189,16 +188,6 @@ local function bounce_on(path, v, left, spell, ignore)
   return cut[i + 1], cut
 end
 
--- LINE_STEPS + 1 points from `a` to `b`, to draw a lane by
-local function line_path(a, b)
-  local path = {}
-  for i = 0, LINE_STEPS do
-    path[i + 1] = lerp(a, b, i / LINE_STEPS)
-  end
-
-  return path
-end
-
 -- "line" motion: on from `o` at `v` for what `range` leaves since `start`, stopped by walls
 -- unless `through`. A shot with a `body` radius stops that far off the wall. Returns its end
 -- and a lane drawn from `from` (default `start`).
@@ -216,7 +205,7 @@ local function predict_line(o, v, ignore, start, range, from, through, body)
 
   local e = along(o, v, left / speed)
   if through then
-    return e, line_path(from, e)
+    return e, { from, e }
   end
 
   -- walls only: whether a unit stops it is Unit Collision's call
@@ -233,7 +222,7 @@ local function predict_line(o, v, ignore, start, range, from, through, body)
     e = lerp(o, e, frac)
   end
 
-  return e, line_path(from, e)
+  return e, { from, e }
 end
 
 -- Where `hero` aims at the ground within `aim_land` m; nil if no ground is in reach. With
@@ -351,7 +340,6 @@ return {
   diving = diving,
   predict_arc = predict_arc,
   bounce_on = bounce_on,
-  line_path = line_path,
   predict_line = predict_line,
   aim_spot = aim_spot,
   steer_vel = steer_vel,

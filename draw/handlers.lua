@@ -259,9 +259,7 @@ local function draw_entity(rec, lp)
     return
   end
 
-  if spell.motion then
-    U.report("draw", pcall(draw_motion, rec, owner, spell, COLOR))
-  end
+  U.report("draw", pcall(draw_motion, rec, owner, spell, COLOR))
 
   if ui.sp_boxes:Get() then
     world_pin(o, COLOR)

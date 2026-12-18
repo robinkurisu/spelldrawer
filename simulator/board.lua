@@ -120,9 +120,10 @@ local function board_rows()
   end
 
   if score.ways[2] then
+    local moved_n = score.ways[2].n
     bucket("Moved by Weights", score.ways[2])
-    row("Moved on Average", fmt("%.1f m", score.apart_sum / score.apart_n / m))
-    row("Out Later By", fmt("%.2f s   (most %.2f s)", score.late_sum / score.apart_n, score.late_max))
+    row("Moved on Average", fmt("%.1f m", score.apart_sum / moved_n / m))
+    row("Out Later By", fmt("%.2f s   (most %.2f s)", score.late_sum / moved_n, score.late_max))
     for _, k in ipairs(WEIGHTS) do
       if score.pulls[k] then
         bucket("by " .. WEIGHT_NAME[k], score.pulls[k])

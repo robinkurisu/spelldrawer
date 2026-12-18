@@ -38,7 +38,7 @@ local function reset()
     whys = {}, -- by the reason no way out was found, hits only
     ways = {}, -- by where the plan went: 1 the shortest way out, 2 a spot the Evade Weights moved it to
     pulls = {}, -- the spells of `ways[2]`, by the weight that counted most for the spot taken
-    apart_sum = 0, apart_n = 0, -- units between that spot and the shortest way out: summed, counted
+    apart_sum = 0, -- units between that spot and the shortest way out, summed (counted in ways[2].n)
     late_sum = 0, late_max = 0, -- seconds later it had you out than the shortest would: summed, the most
     clipped = 0, square = 0, -- hits less deep in your body than CLIP, and the rest
     gap_sum = 0, gap_n = 0, close = nil, -- units a dodged spell's edge was from your body: summed, counted, the least
@@ -75,32 +75,15 @@ local function warn_row(t)
   return #WARNS + 1
 end
 
--- Counts a hit's reasons for no way out: `why` is the dodge's, one for each escape it tried, joined
--- by ", ". One reason may hold commas of its own inside brackets ("Warp Stone not ready (in_cd
--- true, ...)"): split only outside them. Numbers read N, so one reason with other figures is one
--- row
-local function count_whys(why)
-  local depth, from = 0, 1
-  local function count(to)
-    local key = why:sub(from, to):gsub("%d+%.?%d*", "N")
+-- Counts a hit's reasons for no way out (`whys`, one entry per escape tried). Numbers read N, so
+-- one reason with other figures is one row.
+local function count_whys(whys)
+  for _, w in ipairs(whys) do
+    local key = w:gsub("%d+%.?%d*", "N")
     if key ~= "" then
       bump(score.whys, key, true)
     end
   end
-
-  for i = 1, #why do
-    local c = why:sub(i, i)
-    if c == "(" then
-      depth = depth + 1
-    elseif c == ")" then
-      depth = math.max(0, depth - 1)
-    elseif c == "," and depth == 0 and why:sub(i + 1, i + 1) == " " then
-      count(i - 1)
-      from = i + 2
-    end
-  end
-
-  count(#why)
 end
 
 -- A judged spell: `name`, `result` ("hit", "dodged" or "blocked"), `sector` it came from (0: on
@@ -127,7 +110,7 @@ local function record(r)
   end
 
   if r.weighted then
-    score.apart_sum, score.apart_n = score.apart_sum + r.apart, score.apart_n + 1
+    score.apart_sum = score.apart_sum + r.apart
     score.late_sum = score.late_sum + (r.late or 0)
     score.late_max = math.max(score.late_max, r.late or 0)
     if r.pull then
@@ -141,8 +124,8 @@ local function record(r)
     score.square = score.square + (clipped and 0 or 1)
   end
 
-  if hit and r.why then
-    count_whys(r.why)
+  if hit and r.whys then
+    count_whys(r.whys)
   end
 
   if r.gap then
@@ -218,10 +201,11 @@ local function summary()
   log_buckets("by side", score.sides, { 1, 2, 3, 4, 5, 6, 7, 8, 0 }, side_name)
   log_buckets("by evade weights", score.ways, { 1, 2 },
     function(k) return k == 1 and "the shortest way out" or "moved by the weights" end)
-  if score.apart_n > 0 then
+  local moved_n = score.ways[2] and score.ways[2].n or 0
+  if moved_n > 0 then
     log_buckets(fmt("those moved, %.1f m off the shortest and out %.2f s later on average (%.2f s at "
-      .. "most), by the weight that moved them", score.apart_sum / score.apart_n / m,
-      score.late_sum / score.apart_n, score.late_max), score.pulls, WEIGHTS, function(k) return k end)
+      .. "most), by the weight that moved them", score.apart_sum / moved_n / m,
+      score.late_sum / moved_n, score.late_max), score.pulls, WEIGHTS, function(k) return k end)
   end
 
   local spells, whys = {}, {}

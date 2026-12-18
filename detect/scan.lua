@@ -18,7 +18,6 @@ local debugging = require("detect.common").debugging
 local is_hero = require("detect.common").is_hero
 local who = require("detect.common").who
 local active_spells = require("detect.caster").active_spells
-local match_text = require("detect.caster").match_text
 local match_particle = require("detect.caster").match_particle
 local match_class = require("detect.caster").match_class
 local class_named = require("detect.caster").class_named
@@ -37,10 +36,10 @@ local note_particle = require("detect.groups").note_particle
 local note_cone = require("detect.groups").note_cone
 local fold_into_projectiles = require("detect.groups").fold_into_projectiles
 local samples = require("detect.track").samples
+local CAST_POLL_SPELLS = require("detect.modifiers").CAST_POLL_SPELLS
 local is_on = require("detect.modifiers").is_on
 local wearable = require("detect.modifiers").wearable
 local modifier_started = require("detect.modifiers").modifier_started
-local modifier_spells = require("detect.modifiers").modifier_spells
 local modifier_pawns = require("detect.modifiers").modifier_pawns
 local same_poll = require("detect.modifiers").same_poll
 
@@ -96,7 +95,7 @@ local function particle_spell(e, particles, is_pawn, active)
 
   for _, p in ipairs(particles) do
     local s = match_particle(p.name, active)
-    local tell = s and s.warning and match_text(p.name, { s.warning })
+    local tell = s and s.warning and p.name and p.name:lower():find(s.warning, 1, true)
     -- a hero can carry another's on-hit effect beside his own cast: the first spell's only
     local own = s and not tell and not s.carried and not (is_pawn and lacks_ability(e, s))
     if own then
@@ -114,8 +113,8 @@ end
 -- particles of that spell; and how many particles it has.
 local function entity_spell(e, cls, active, spells)
   local is_pawn = cls == PAWN
-  local ok, particles = pcall(U.call, e, "get_particles")
-  if not ok or type(particles) ~= "table" then
+  local particles = try(e, "get_particles")
+  if type(particles) ~= "table" then
     particles = nil
   end
 
@@ -176,7 +175,7 @@ local function walk_look(e, me_o)
     return false
   end
 
-  local spell, _, n = entity_spell(e, cls, scan_ctx.active, scan_ctx.spells)
+  local spell, _, n = entity_spell(e, cls, scan_ctx.active)
   if spell or n > 0 then
     quiet[cls] = false
   elseif q then
@@ -247,7 +246,7 @@ end
 -- an instant melee cone has only its swing particle to go by
 local function note_cone_particles(g, e, spell, matched)
   for _, p in ipairs(matched) do
-    if match_text(p.name, { spell.cone_particle }) then
+    if p.name and p.name:lower():find(spell.cone_particle, 1, true) then
       note_cone(g, e, S.now)
       return
     end
@@ -345,7 +344,7 @@ local function read_entity(groups, e, cls, me_o)
 
   if is_pawn then
     local id = pawn_id(e)
-    for _, s in ipairs(scan_ctx.spells) do
+    for _, s in ipairs(CAST_POLL_SPELLS) do
       read_hero_modifier(groups, e, s, id)
     end
   end
@@ -383,7 +382,7 @@ end
 -- puts particle event `ev` into its group; tells and wall hands get an instance of their own
 local function group_event(groups, idx, ev, owner, cps)
   local spell = ev.spell
-  local low = ev.name:lower()
+  local low = ev.low or ev.name:lower()
 
   -- a ground tell and a wall's hand are instances of their own: grouped by entity, every cast
   -- shared the first one's start time
@@ -542,10 +541,8 @@ local function scan()
   local spells = active_spells()
   -- what modifier_started just read
   local old_pawns = S.mod_pawns
-  local old_spells = S.mod_spells
 
   S.pawn_ids = {}
-  S.mod_spells = modifier_spells(spells)
   S.holders = {}
   S.pawns = {}
   S.mod_pawns = nil
@@ -563,7 +560,7 @@ local function scan()
   -- heroes first: known_caster reads them, and an ownerless carrier can come before them
   scan_heroes(spells)
   S.mod_pawns = modifier_pawns()
-  if not same_poll(old_pawns, old_spells) then
+  if not same_poll(old_pawns) then
     modifier_started()
   end
 

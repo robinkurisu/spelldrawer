@@ -20,6 +20,7 @@ local resolve_owner = require("detect.caster").resolve_owner
 local add_shot = require("detect.groups").add_shot
 
 local BULLET_LAG = 0.04 -- s: a bullet event comes this long after it left
+local SINGLE_YAW = { 0 }
 
 local bullet_matches = {} -- weapon name -> the entries its bullets can be, worked out once
 
@@ -58,15 +59,18 @@ end
 local function fire_lob(d, spell, owner)
   local o, dir = d.start_pos, d.direction
   local v = Vector(dir.x * spell.speed, dir.y * spell.speed, dir.z * spell.speed)
-  local ok, land, path = pcall(P.predict_arc, o, v, spell, owner)
-  if not ok or not land or not path then
+  local land, path = P.predict_arc(o, v, spell, owner)
+  if not land or not path then
     return
   end
 
   local flight = (#path - 1) * CFG.ARC_DT
-  S.last_shot.land = land
-  S.last_shot.lands_at = S.now + flight
-  S.last_shot.path = path
+  if S.last_shot then
+    S.last_shot.land = land
+    S.last_shot.lands_at = S.now + flight
+    S.last_shot.path = path
+  end
+
   -- `stays`: a field it leaves where it lands
   add_shot(spell, owner, land, path, S.now + flight + (spell.stays or 0), S.now + flight)
 
@@ -126,7 +130,9 @@ local function track_bullet(d)
     return
   end
 
-  S.last_shot = { spell = spell, from = d.start_pos, t = S.now }
+  if debugging() then
+    S.last_shot = { spell = spell, from = d.start_pos, t = S.now }
+  end
 
   if spell.motion == "arc" then
     fire_lob(d, spell, owner)
@@ -137,7 +143,7 @@ local function track_bullet(d)
 
   -- `scatter` (Crow Familiar): every bullet of a volley comes with the bare aim, so the first
   -- lays a lane per offset and the rest add nothing
-  local yaws = { 0 }
+  local yaws = SINGLE_YAW
   if spell.scatter then
     if volley_laid(spell, owner) then
       return

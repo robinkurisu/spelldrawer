@@ -69,31 +69,14 @@ do
   end
 end
 
--- units of `prop` through the ability-scaling path, or `default_m` meters
-local function size(owner, spell, prop, default_m)
-  return U.ability_value(owner, spell, prop, default_m)
-end
-
--- seconds of `prop` when the ability reads one, else `fallback`
-local function timing(owner, spell, prop, fallback)
-  local v = prop and U.ability_number(owner, spell, prop)
-  return v or fallback
-end
-
--- a cone's whole angle in degrees, read through its ability property
-local function cone_angle(owner, spell)
-  return U.ability_number(owner, spell, spell.angle_prop) or spell.angle or CFG.CONE_ANGLE
-end
-
 -- the side world angle `a` from you is on, with you looking along `yaw`: 1 your front, then
 -- clockwise (score's SECTORS). A yaw turns left as it grows
 local function sector(a, yaw)
   return math.floor(((yaw - a + pi / 8) % (2 * pi)) / (pi / 4)) + 1
 end
 
--- A new fake spell at you, standing at `o` and looking along `yaw`: a copy of a spell of REAL
--- picked at random, from a side picked at random. `opts` may carry:
---   owner      the ability owner whose scaling to read (nil: the spells' baseline values)
+-- A new fake spell at you, standing at `o` and looking along `yaw`: a baseline copy of a spell of
+-- REAL picked at random, from a side picked at random:
 --   kind, spell (its entry), born (S.now), sector, z, r; warn, the seconds it gives you from
 --   showing to hitting; ox, oy, where you stood; stamina, yours then (nil when it doesn't read)
 --   lane:   x, y to bx, by, `len` long; speed (units/s); rt0, the S.rt it showed, and `delay`,
@@ -101,9 +84,7 @@ end
 --   circle: x, y; at, the S.now it goes off; grow (units/s), lingers, big, prep for the planner
 --   cone:   x, y its caster's spot, yaw its aim, half its half angle; at
 -- `warn`: Warning Time, the seconds a circle or cone with no time of its own gives you
-local function spawn(o, yaw, warn, opts)
-  opts = opts or {}
-  local owner = opts.owner
+local function spawn(o, yaw, warn)
   local real, kind, scenario
   if math.random() < 0.25 then
     if #LINGERS > 0 and (#WAVES == 0 or math.random() < 0.5) then
@@ -124,12 +105,11 @@ local function spawn(o, yaw, warn, opts)
   local off = math.random() * SCATTER
   local radius
   if scenario == "grow" then
-    radius = size(owner, real, real.wave_radius_prop, real.wave_radius)
+    radius = real.wave_radius * M
     -- start the wave somewhere across you so its front has to reach you
     off = radius * (0.2 + 1.2 * math.random())
   elseif kind == "circle" then
-    radius = size(owner, real, real.radius_prop,
-      real.radius or (real.motion == "aura" and CFG.AURA_RADIUS or CFG.RADIUS))
+    radius = (real.radius or (real.motion == "aura" and CFG.AURA_RADIUS or CFG.RADIUS)) * M
     if radius > BIG then
       off = radius - BIG_IN
     end
@@ -147,29 +127,28 @@ local function spawn(o, yaw, warn, opts)
   }
 
   if kind == "lane" then
-    local range = size(owner, real, real.range_prop, real.range)
+    local range = real.range * M
     local d = math.max(0, math.min(DIST, range - M)) -- so it reaches you
     sp.len = math.max(1, math.min(range, d + PAST))
     sp.x, sp.y = ax + cos(a) * d, ay + sin(a) * d
     sp.bx, sp.by = sp.x - cos(a) * sp.len, sp.y - sin(a) * sp.len
-    sp.r = size(owner, real, real.width_prop, real.width or CFG.LANE_WIDTH)
+    sp.r = (real.width or CFG.LANE_WIDTH) * M
     sp.speed = real.speed
-    sp.rt0, sp.delay = S.rt, timing(owner, real, real.release_prop, real.release or 0)
+    sp.rt0, sp.delay = S.rt, real.release or 0
     sp.warn = sp.delay + math.max(0, d - sp.r) / sp.speed
   elseif kind == "circle" then
     sp.x, sp.y = ax, ay
     sp.r = radius
     if scenario == "grow" then
-      local wave_time = timing(owner, real, real.wave_time_prop, real.wave_time)
+      local wave_time = real.wave_time
       sp.grow = radius / math.max(0.01, wave_time)
       sp.at = S.now + wave_time
       sp.warn = math.max(0, (off - PAD) / sp.grow)
     else
-      sp.at = S.now + timing(owner, real, real.release_prop, real.release or warn)
+      sp.at = S.now + (real.release or warn)
       if scenario == "linger" then
-        local dur = timing(owner, real, real.duration_prop, real.duration or 1)
         sp.lingers = true
-        sp.linger_until = sp.at + dur
+        sp.linger_until = sp.at + (real.duration or 1)
       else
         sp.lingers = real.lingers
       end
@@ -178,11 +157,11 @@ local function spawn(o, yaw, warn, opts)
       sp.prep = real.prepare
     end
   else
-    sp.r = size(owner, real, real.range_prop, real.range or CFG.CONE_RANGE)
-    sp.half = math.rad(cone_angle(owner, real) / 2)
+    sp.r = (real.range or CFG.CONE_RANGE) * M
+    sp.half = math.rad((real.angle or CFG.CONE_ANGLE) / 2)
     sp.x, sp.y = ax + cos(a) * sp.r * CONE_STAND, ay + sin(a) * sp.r * CONE_STAND
     sp.yaw = a + pi -- back at where it is aimed
-    sp.at = S.now + timing(owner, real, real.cone_time_prop, real.cone_time or warn)
+    sp.at = S.now + (real.cone_time or warn)
   end
 
   sp.warn = sp.warn or sp.at - S.now
@@ -227,8 +206,8 @@ end
 -- over what it flew this frame, so a fast one can't skip over you.
 -- shortcut: judged flat, a jump over a lane is a hit, and a wall stops no fake spell; give `o` a
 -- height check and the lane a trace if those are to be tested
-local function judge(sp, o)
-  local g = gap(sp, o.x, o.y)
+local function judge(sp, o, g)
+  g = g or gap(sp, o.x, o.y)
   if sp.kind ~= "lane" then
     -- a wave hits when its front reaches you, before it reaches its full radius
     if sp.grow then
@@ -294,8 +273,6 @@ end
 -- draw/marker, draw/cone)
 local function area(sp)
   local z = { kind = sp.kind, x = sp.x, y = sp.y, z = sp.z, r = sp.r }
-  z.cc = sp.spell and sp.spell.cc
-  z.urgent = sp.urgent
   if sp.kind ~= "lane" then
     z.at, z.yaw, z.half = sp.at, sp.yaw, sp.half
     z.grow = sp.grow

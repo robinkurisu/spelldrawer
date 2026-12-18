@@ -127,8 +127,6 @@ local function throw_shot(s, ent)
     thrower = ent,
     first = S.now,
     logged = true,
-    particles = {},
-    seen = {},
     shot = true,
     rt0 = S.rt + s.throw_delay,
   }
@@ -171,8 +169,9 @@ end
 
 -- whether `ent` lobbed `s` within LOB_AGAIN: one throw, one arc
 local function lobbed_lately(s, ent)
+  local h = handle(ent)
   for _, g in pairs(S.groups) do
-    if g.lob and g.spell == s and g.owner == ent and S.now - g.first < LOB_AGAIN then
+    if g.lob and g.spell == s and handle(g.owner) == h and S.now - g.first < LOB_AGAIN then
       return true
     end
   end
@@ -195,14 +194,15 @@ local function lob_shot(s, ent)
   end
 
   local v = Vector(f.x * s.lob_speed, f.y * s.lob_speed, f.z * s.lob_speed + (s.lob_up or 0))
-  local ok, land, path = pcall(P.predict_arc, raise(o, BODY_Z), v, s, ent)
-  if not (ok and land) then
+  local land, path = P.predict_arc(raise(o, BODY_Z), v, s, ent)
+  if not land then
     return
   end
 
-  local touch = S.now + (#path - 1) * CFG.ARC_DT
+  local flight = (#path - 1) * CFG.ARC_DT
+  local touch = S.now + flight
   if s.bounce then
-    land, path = P.bounce_on(path, v, touch - S.now + s.arm, s, ent)
+    land, path = P.bounce_on(path, v, flight + s.arm, s, ent)
   end
 
   local g = add_group({
@@ -211,8 +211,6 @@ local function lob_shot(s, ent)
     first = S.now,
     last = S.now + (#path - 1) * CFG.ARC_DT,
     logged = true,
-    particles = {},
-    seen = {},
     land = land,
     path = path,
     shot = true,
@@ -267,7 +265,6 @@ local function aim_wall(s, ent)
     first = S.now,
     last = S.now + s.wall_delay,
     logged = true,
-    seen = {},
     shot = true,
     aimed = true,
     wall_mid = c,

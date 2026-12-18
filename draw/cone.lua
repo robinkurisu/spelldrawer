@@ -60,7 +60,6 @@ end
 -- that is known (it leaves him `sweep_from` s in); a timed fan fills up behind its wave
 local function draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell, color)
   ground_fan(o, r, yaw - half, yaw + half, CONE_STEPS, color, 30, back)
-  local c = project(feet)
 
   -- its two sides, in pieces, so they show with the caster off screen too
   for _, a in ipairs({ yaw - half, yaw + half }) do
@@ -82,12 +81,16 @@ local function draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell, col
 
   if timed and p > 0 then
     ground_fan(o, back + (r - back) * p, yaw - half, yaw + half, CONE_STEPS, color, 70, back)
+  else
+    local wave = arc_pts(o, back + (r - back) * p, yaw - half, yaw + half, CONE_STEPS)
+    stroke(wave, rgba(color, timed and 230 or 210 * (1 - p)), 2)
   end
 
-  local wave = arc_pts(o, back + (r - back) * p, yaw - half, yaw + half, CONE_STEPS)
-  stroke(wave, rgba(color, timed and 230 or 210 * (1 - p)), 2)
-  if ui.sp_labels:Get() and c then
-    text(Vec2(c.x + 8, c.y - 8), spell.name, color)
+  if ui.sp_labels:Get() then
+    local c = project(feet)
+    if c then
+      text(Vec2(c.x + 8, c.y - 8), spell.name, color)
+    end
   end
 end
 
@@ -106,9 +109,11 @@ local function draw_cone(rec, owner, spell, color)
     return
   end
 
-  local f, src = U.aim_dir(hero)
+  local f, src
   if dive then
     f, src = Vector(math.cos(dive.yaw), math.sin(dive.yaw), 0), "his aim through the dive"
+  else
+    f, src = U.aim_dir(hero)
   end
 
   if not f then

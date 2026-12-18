@@ -137,6 +137,7 @@ local function note(sp, o, within)
 
     if p.why and p.why ~= "" then
       sp.why = p.why
+      sp.whys = p.whys
     end
 
     sp.gave = sp.gave or gave_up(p, sp)

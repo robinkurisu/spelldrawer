@@ -28,7 +28,6 @@ local DASH_KEY = IN.IN_INNATE_1 -- Deadlock's dash: Shift sends IN_INNATE_1, not
 local PARRY_KEY = IN.IN_ABILITY_HELD -- the parry (F), the bit Better parry sends
 local CLICK_KEY = IN.IN_ATTACK -- your left click, which confirms a spell whose key only brings up its marker
 local MOVE_KEYS = IN.IN_FORWARD | IN.IN_BACK | IN.IN_MOVELEFT | IN.IN_MOVERIGHT
-local SLOT_KEYS = { IN.IN_ABILITY1, IN.IN_ABILITY2, IN.IN_ABILITY3, IN.IN_ABILITY4 }
 local SPELL_KEYS = IN.IN_ABILITY1 | IN.IN_ABILITY2 | IN.IN_ABILITY3 | IN.IN_ABILITY4
 -- a parry won't go while attacking, reloading or casting, so those are let go for it (your spell
 -- keys only with Release Spells on)
@@ -67,7 +66,11 @@ local function own(menu, dire)
   local key = menu .. (dire and ":1" or ":0")
   local v = own_cache[key]
   if v == nil then
-    local ok, x = pcall(function() return ui[menu]:Get() end)
+    local ctl = ui[menu]
+    local ok, x = false, nil
+    if ctl then
+      ok, x = pcall(ctl.Get, ctl)
+    end
     if not ok or x == nil then
       x = CFG.DEFAULTS[menu]
     end
@@ -164,16 +167,22 @@ end
 
 -- a slider moved to `v` (nil: left alone), unless it is already there
 local function follow(name, v)
-  local ok, now = pcall(function() return ui[name]:Get() end)
-  if v and ok and math.abs(v - (tonumber(now) or 0)) >= 0.005 then
-    pcall(ui[name].Set, ui[name], v)
+  local ctl = v and ui[name]
+  if not ctl then return end
+  local ok, now = pcall(ctl.Get, ctl)
+  if ok and math.abs(v - (tonumber(now) or 0)) >= 0.005 then
+    pcall(ctl.Set, ctl, v)
   end
 end
 
 -- once a frame, with Auto Reaction Time on: your ping read, and the Reaction Time and Hit Buffer
 -- sliders moved to it
 local function sync_react()
-  local ok, auto = pcall(function() return ui.sp_react_auto:Get() end)
+  local ctl = ui.sp_react_auto
+  local ok, auto = false, nil
+  if ctl then
+    ok, auto = pcall(ctl.Get, ctl)
+  end
   auto = ok and auto == true
   if auto ~= was_auto then
     was_auto = auto

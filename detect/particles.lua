@@ -23,7 +23,6 @@ local who = require("detect.common").who
 local mod_key = require("detect.common").mod_key
 
 local DASH_SPELLS = require("detect.caster").DASH_SPELLS -- entries with a `dash_particle`
-local CHARGE_SPELLS = require("detect.caster").CHARGE_SPELLS -- entries with a `charge_particle` or `charge_anim`
 local match_text = require("detect.caster").match_text
 local match_particle = require("detect.caster").match_particle
 local resolve_owner = require("detect.caster").resolve_owner
@@ -38,6 +37,26 @@ local start_charge = require("detect.casts").start_charge
 local quiet = require("detect.scan").quiet
 
 local previews = {} -- hero handle -> his last "_preview" particle, which names the item he aims
+
+-- small load-time subsets so hot particle and modifier callbacks don't scan all SPELLS
+local TARGET_PARTICLES, RELEASE_PARTICLES, CHARGE_PARTICLES, MARK_SPELLS = {}, {}, {}, {}
+for _, s in ipairs(SPELLS) do
+  if s.target_particles then
+    TARGET_PARTICLES[#TARGET_PARTICLES + 1] = s
+  end
+
+  if s.release_particle then
+    RELEASE_PARTICLES[#RELEASE_PARTICLES + 1] = s
+  end
+
+  if s.charge_particle then
+    CHARGE_PARTICLES[#CHARGE_PARTICLES + 1] = s
+  end
+
+  if s.mark_modifier and not s.modifier then
+    MARK_SPELLS[#MARK_SPELLS + 1] = s
+  end
+end
 
 -- the enabled entry whose `dash_particle` this is
 local function dash_spell(low)
@@ -79,8 +98,8 @@ end
 -- `target_particles`: a tell made on its target (Soul Exchange's screen effect) means you are
 -- the target, now
 local function check_target_tells(name)
-  for _, s in ipairs(SPELLS) do
-    if s.target_particles and enabled(s) and match_text(name, s.target_particles) then
+  for _, s in ipairs(TARGET_PARTICLES) do
+    if enabled(s) and match_text(name, s.target_particles) then
       cast_at_me(s, U.short_name(name))
     end
   end
@@ -88,8 +107,8 @@ end
 
 -- `release_particle`: the burst a wind-up ends in ends its charge, whatever clip played
 local function end_charges(low, owner)
-  for _, s in ipairs(CHARGE_SPELLS) do
-    if s.release_particle and low:find(s.release_particle, 1, true) then
+  for _, s in ipairs(RELEASE_PARTICLES) do
+    if low:find(s.release_particle, 1, true) then
       local pawn = valid(owner) and owner or known_caster(s)
       local g = valid(pawn) and S.groups[mod_key(s, pawn)]
       if g and g.charge_until then
@@ -102,8 +121,8 @@ end
 
 -- the enabled entry whose `charge_particle` this is
 local function charge_spell(low)
-  for _, s in ipairs(CHARGE_SPELLS) do
-    if s.charge_particle and enabled(s) and low:find(s.charge_particle, 1, true) then
+  for _, s in ipairs(CHARGE_PARTICLES) do
+    if enabled(s) and low:find(s.charge_particle, 1, true) then
       return s
     end
   end
@@ -172,6 +191,7 @@ local function open_event(d, ent, owner, low)
   S.groups[spell.id .. ":ev" .. d.index] = nil
   S.events[d.index] = {
     name = d.name,
+    low = low,
     ent = ent,
     spell = spell,
     first = S.now,
@@ -267,11 +287,7 @@ local function update_particle(d)
   -- a control point that follows an entity has no position of its own, and reads as the map's
   -- origin
   local pos = d.has_position ~= false and d.position
-  local pr = debug_log.probes[d.index]
-  if pr and pos and d.control_point == 0 then
-    debug_log.probes[d.index] = nil
-    debug_log.shot_probe(pr, pos)
-  end
+  debug_log.update_particle(d, pos)
 
   local r = S.events[d.index]
   if not r or r.frozen then
@@ -284,7 +300,7 @@ local function update_particle(d)
   end
 
   -- a landing warning's first position is the game's own landing ring: draw it this frame
-  local warning = r.spell.warning and r.name:lower():find(r.spell.warning, 1, true)
+  local warning = r.spell.warning and r.low:find(r.spell.warning, 1, true)
   if next(r.cps) == nil and warning then
     S.next_scan = 0
   end
@@ -305,7 +321,7 @@ local function destroy_particle(d)
   end
 
   -- indexes are reused: a stale probe would measure a stranger
-  debug_log.probes[d.index] = nil
+  debug_log.destroy_particle(d)
 
   local ev = S.events[d.index]
   if not ev or ev.frozen then
@@ -317,7 +333,7 @@ local function destroy_particle(d)
   -- and its fuse ends its drawing; any other release ends it now.
   local spell = ev.spell
   local timed = spell.duration or spell.duration_prop
-  local tell = spell.warning and ev.name:lower():find(spell.warning, 1, true)
+  local tell = spell.warning and ev.low:find(spell.warning, 1, true)
   if d.released and timed and tell then
     ev.plays_on = true
   else
@@ -339,9 +355,8 @@ local function modifier_on_me(mod)
   end
 
   -- a mark with no caster modifier (Death Slam's lock-on) is its own tell
-  for _, s in ipairs(SPELLS) do
-    local marks = s.mark_modifier and not s.modifier and enabled(s)
-    if marks and name:find(s.mark_modifier, 1, true) then
+  for _, s in ipairs(MARK_SPELLS) do
+    if enabled(s) and name:find(s.mark_modifier, 1, true) then
       cast_at_me(s, "its mark on you")
     end
   end

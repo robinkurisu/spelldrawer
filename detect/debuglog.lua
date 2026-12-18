@@ -24,6 +24,7 @@ local mod_key = require("detect.common").mod_key
 local sound_name = require("detect.common").sound_name
 local match_text = require("detect.caster").match_text
 local resolve_owner = require("detect.caster").resolve_owner
+local pawn_id = require("detect.caster").pawn_id
 
 local PAWN = "C_CitadelPlayerPawn"
 local PROJECTILE = "C_CitadelProjectile"
@@ -33,14 +34,21 @@ local RECENT_KEEP = 2.5 -- s of history kept for Evade's "you lost N health"
 local CAST_PROBE = 1.0 -- s an enemy's cast clip opens the cast probe for
 local GUARD_SOUND = 6 * M -- a sourceless sound this near the probed hero is his
 
-local debug_log = { -- Debug Mode's log functions, and what they remember:
-  recent = S.recent, -- what enemies did lately; U.state's table, as Evade reads it when you are hit
-  probe_until = -math.huge, -- the cast probe is open until then...
-  probe_ent = nil, -- ...on this hero
-  probes = {}, -- particle index -> a skipped effect, measured against the last shot
-  anim_seen = {}, -- "hero:clip" -> logged once
-  unmatched_bullets = {}, -- weapon name -> its bullets matched no spell (logged once)
-}
+local CARRIED_ABILITIES = {} -- ability name -> true for `carried` spells
+for _, s in ipairs(SPELLS) do
+  if s.carried and s.ability then
+    CARRIED_ABILITIES[s.ability] = true
+  end
+end
+
+local recent = S.recent -- what enemies did lately; U.state's table, as Evade reads it when you are hit
+local probe_until = -math.huge -- the cast probe is open until then...
+local probe_ent = nil -- ...on this hero
+local probes = {} -- particle index -> a skipped effect, measured against the last shot
+local anim_seen = {} -- "hero:clip" -> logged once
+local unmatched_bullets = {} -- weapon name -> its bullets matched no spell (logged once)
+
+local debug_log = {}
 
 -- Debug Mode: a diver's speed while he flies, to tell the dive from the hover
 function debug_log.flight(spell, s, v)
@@ -96,23 +104,22 @@ function debug_log.note_recent(ent, what)
     end
   end
 
-  local recent = debug_log.recent
   while recent[1] and (math.abs(S.now - recent[1].t) > RECENT_KEEP or #recent > 300) do
     table.remove(recent, 1)
   end
 
-  table.insert(debug_log.recent, { t = S.now, h = h, what = what })
+  table.insert(recent, { t = S.now, h = h, what = what })
 end
 
 -- Debug Mode, cast probe: for CAST_PROBE s after an enemy's cast clip, every particle, modifier,
 -- sound and bullet is logged as it comes, to find what tells one item's cast from another's.
-function debug_log.probing()
-  return math.abs(S.now - debug_log.probe_until) <= CAST_PROBE and S.now <= debug_log.probe_until
+local function probing()
+  return math.abs(S.now - probe_until) <= CAST_PROBE and S.now <= probe_until
 end
 
 -- only an enemy hero's, a projectile's or no one's (a projectile's particles are owned by no one)
-function debug_log.cast_probe(ent, f, ...)
-  if not (debugging() and debug_log.probing()) then
+local function cast_probe(ent, f, ...)
+  if not (debugging() and probing()) then
     return
   end
 
@@ -130,11 +137,11 @@ function debug_log.open_probe(ent, name)
     return
   end
 
-  debug_log.probe_until = S.now + CAST_PROBE
-  debug_log.probe_ent = ent
-  log("cast probe: %s by %s, %d kept before it", name, tostring(handle(ent)), #debug_log.recent)
+  probe_until = S.now + CAST_PROBE
+  probe_ent = ent
+  log("cast probe: %s by %s, %d kept before it", name, tostring(handle(ent)), #recent)
 
-  for _, r in ipairs(debug_log.recent) do
+  for _, r in ipairs(recent) do
     if math.abs(S.now - r.t) <= 0.5 then
       log("cast probe:   -%.2f s %s%s", S.now - r.t, r.what, r.h and "" or " (no owner)")
     end
@@ -167,17 +174,17 @@ function debug_log.particle(d, owner)
   debug_log.note_recent(owner, "particle " .. U.short_name(d.name))
 
   local on = valid(d.entity) and try(d.entity, "get_class_name") or nil
-  debug_log.cast_probe(valid(owner) and owner or d.entity, "particle %s, owner %s, on %s", d.name,
+  cast_probe(valid(owner) and owner or d.entity, "particle %s, owner %s, on %s", d.name,
     valid(owner) and who(owner) or "none", tostring(on))
 
   local shot = S.last_shot
-  if shot and S.now - shot.t < 6 and match_text(d.name, shot.spell.skip or {}) then
-    debug_log.probes[d.index] = { shot = shot, name = d.name }
+  if shot and S.now - shot.t < 6 and shot.spell.skip and match_text(d.name, shot.spell.skip) then
+    probes[d.index] = { shot = shot, name = d.name }
   end
 end
 
 -- the nearest a path passes `me` on the map: { dd = distance squared, z = its height over him }
-function debug_log.nearest_pass(path, me)
+local function nearest_pass(path, me)
   local near
   for i = 2, #path do
     local p, q = path[i - 1], path[i]
@@ -194,11 +201,11 @@ function debug_log.nearest_pass(path, me)
 end
 
 -- Debug Mode: where a bullet spell's skipped effect went off, against its shot and drawn arc
-function debug_log.shot_probe(pr, pos)
+local function shot_probe(pr, pos)
   local shot = pr.shot
   local me = shot.path and S.me and try(S.me, "get_origin")
   -- a lob's nearest pass to you: what draw's ARC_BODY (`contact`) must cover
-  local near = me and debug_log.nearest_pass(shot.path, me)
+  local near = me and nearest_pass(shot.path, me)
 
   local landed = ""
   if shot.land then
@@ -216,10 +223,22 @@ function debug_log.shot_probe(pr, pos)
     dist(pos, shot.from) / M, S.now - shot.t, landed, passed)
 end
 
+function debug_log.update_particle(d, pos)
+  local pr = probes[d.index]
+  if pr and pos and d.control_point == 0 then
+    probes[d.index] = nil
+    shot_probe(pr, pos)
+  end
+end
+
+function debug_log.destroy_particle(d)
+  probes[d.index] = nil
+end
+
 -- Debug Mode: how far and long a projectile particle flew, to set `range` and `speed`
 function debug_log.projectile_flight(ev)
   local to = ev.cps[0] and ev.cps[0].origin
-  local is_proj = ev.spell.projectile and ev.name:lower():find(ev.spell.projectile, 1, true)
+  local is_proj = ev.spell.projectile and (ev.low or ev.name:lower()):find(ev.spell.projectile, 1, true)
   if not (to and ev.from and is_proj) then
     return
   end
@@ -237,15 +256,12 @@ function debug_log.modifier_add(mod, target, abil, mine)
   if not mine then
     debug_log.note_recent(target, "modifier " .. name)
     -- which of a `carried` spell's modifiers (Air Drop) marks the drop
-    for _, s in ipairs(abil ~= "" and SPELLS or {}) do
-      if s.carried and s.ability == abil then
-        log("modifier on %s: %s (ability %s)", who(target), name, abil)
-        break
-      end
+    if CARRIED_ABILITIES[abil] then
+      log("modifier on %s: %s (ability %s)", who(target), name, abil)
     end
   end
 
-  debug_log.cast_probe(target, "modifier %s on %s (ability %s)", name, who(target), abil)
+  cast_probe(target, "modifier %s on %s (ability %s)", name, who(target), abil)
 
   if mine then
     log("modifier on you: %s / %s (ability %s)", name, tostring(try(mod, "get_vdata_class_name")),
@@ -257,20 +273,20 @@ end
 function debug_log.unmatched_bullet(d)
   -- your own weapons, once each, to fill in `bullet`
   local yours = S.me and handle(d.shooter) == handle(S.me)
-  if yours and not debug_log.unmatched_bullets[d.weapon_name] then
-    debug_log.unmatched_bullets[d.weapon_name] = true
+  if yours and not unmatched_bullets[d.weapon_name] then
+    unmatched_bullets[d.weapon_name] = true
     log("bullet from %s matches no line spell", d.weapon_name)
   end
 
   local shooter = resolve_owner(d.shooter) or d.shooter
   debug_log.note_recent(shooter, "bullet " .. d.weapon_name)
-  debug_log.cast_probe(shooter, "bullet %s", d.weapon_name)
+  cast_probe(shooter, "bullet %s", d.weapon_name)
 end
 
 -- what `owner` showed in the moments before his shot, as text
-function debug_log.recent_before(owner)
+local function recent_before(owner)
   local seen = {}
-  for _, r in ipairs(debug_log.recent) do
+  for _, r in ipairs(recent) do
     local age = S.now - r.t
     local his = not r.h or r.h == handle(owner)
     if his and age >= 0 and age <= PROBE_SPAN then
@@ -286,21 +302,14 @@ end
 function debug_log.bullet(d, spell, owner, o, land)
   local so = try(owner, "get_origin")
   local me = S.me and try(S.me, "get_origin")
-  local ex, ey = land.x - o.x, land.y - o.y
-
-  local passes = -1
-  if me then
-    local along_t = ((me.x - o.x) * ex + (me.y - o.y) * ey) / math.max(1, ex * ex + ey * ey)
-    local t = math.max(0, math.min(1, along_t))
-    passes = sqrt((me.x - o.x - ex * t) ^ 2 + (me.y - o.y - ey * t) ^ 2) / M
-  end
+  local near = me and nearest_pass({ o, land }, me)
 
   log("bullet %s -> %s: lane %.1f m, starts %.1f m from its shooter, passes %.1f m from you",
-    d.weapon_name, spell.name, sqrt(ex * ex + ey * ey + (land.z - o.z) ^ 2) / M,
-    so and dist(o, so) / M or -1, passes)
+    d.weapon_name, spell.name, dist(land, o) / M,
+    so and dist(o, so) / M or -1, near and sqrt(near.dd) / M or -1)
 
   if handle(owner) ~= handle(S.me) then
-    log("%s fired; before it: %s", spell.name, debug_log.recent_before(owner))
+    log("%s fired; before it: %s", spell.name, recent_before(owner))
   end
 end
 
@@ -337,7 +346,7 @@ function debug_log.dive_landing(s, ent)
   local dx, dy = o.x - dv.o.x, o.y - dv.o.y
   local cy, sy = math.cos(dv.yaw), math.sin(dv.yaw)
   log("%s: he landed %.1f m from its drawn spot (%.1f m past it along his aim, %.1f m across), "
-    .. "%.2f s after its drawn hit", s.name, sqrt(dx * dx + dy * dy) / M, (dx * cy + dy * sy) / M,
+    .. "%.2f s after its drawn hit", s.name, dist(o, dv.o, true) / M, (dx * cy + dy * sy) / M,
     (dy * cy - dx * sy) / M, S.now - dv.at)
 end
 
@@ -358,23 +367,27 @@ function debug_log.clip(ent, clip, name)
   end
 
   local key = tostring(handle(ent)) .. ":" .. name
-  if debug_log.anim_seen[key] then
+  if anim_seen[key] then
     return
   end
 
-  debug_log.anim_seen[key] = true
+  anim_seen[key] = true
   log("anim: %s (hero %s, %.1f m off) started %s, %.2f s", who(ent),
-    tostring(HERO_LIB.get_hero_id(ent)), d / M, name, tonumber(field(clip, "duration")) or -1)
+    tostring(pawn_id(ent)), d / M, name, tonumber(field(clip, "duration")) or -1)
 end
 
 -- Debug Mode, cast probe: the probed hero's sounds (or a sourceless one near him), to find an
 -- item's own cast sound
 function debug_log.probe_sound(ev, src)
+  if not (debugging() and probing() and valid(probe_ent)) then
+    return
+  end
+
   local o = not valid(src) and field(ev, "position")
-  local p = o and try(debug_log.probe_ent, "get_origin")
+  local p = o and try(probe_ent, "get_origin")
   local near = p and dist2(o, p) < GUARD_SOUND * GUARD_SOUND
   local his = valid(src)
-    and (handle(src) == handle(debug_log.probe_ent) or try(src, "get_class_name") == PROJECTILE)
+    and (handle(src) == handle(probe_ent) or try(src, "get_class_name") == PROJECTILE)
   if not (near or his) then
     return
   end
@@ -386,7 +399,7 @@ function debug_log.probe_sound(ev, src)
     where = " on " .. tostring(try(src, "get_class_name"))
   end
 
-  debug_log.cast_probe(valid(src) and src or nil, "sound %s%s",
+  cast_probe(valid(src) and src or nil, "sound %s%s",
     sound_name(ev) or tostring(field(ev, "soundevent_hash")), where)
 end
 

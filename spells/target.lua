@@ -68,8 +68,6 @@ return {
     mark_modifier = "sticky_bomb_attached",
     mark_only = true,
     motion = "target",
-    range_prop = "AbilityCastRange",
-    range = 6,                                    -- unread: the mark decides the target, not this
     hit_delay = 3.5,                              -- FuseTime
   },
   {
@@ -92,8 +90,6 @@ return {
                                                   -- you while chained, gone when the chain breaks (no line
                                                   -- of sight for RopeSnapNoLOSDuration 0.5 s)
     motion = "target",
-    range_prop = "AbilityCastRange",              -- 12 m grab radius in vdata, +5 m with the third upgrade
-    range = 12,
     -- shortcut: AbilityDuration as vdata has it; a Billy with duration items pulls later, still inside
     -- Counterspell's 0.8 s block up to +0.55 s. Read it off his ability if one ever pulls past that
     hit_delay = 2.8,                              -- the pull landed 2.81 s after his modifier was seen
@@ -149,8 +145,6 @@ return {
     mark_modifier = "doorman_hotel/damage_timer",
     mark_only = true,
     motion = "target",
-    range_prop = "AbilityCastRange",
-    range = 10,                                   -- unread: the mark decides the target, not this
     hit_delay = 6.5,
   },
   {
@@ -192,9 +186,6 @@ return {
     -- clip, from 16.5 m; a cast from 24 m put none on you
     mark_modifier = "lash_ultimate/lockon",
     motion = "target",
-    range_prop = "AbilityCastRange",              -- 20 m
-    range = 20,
-    angle = 40,                                   -- LockonConeAngle
     -- The grab (modifier_lash_grapple_enemy_debuff on you) came 2.32-2.33 s after the mark, 3 slams of
     -- 3 (2026-11-10): his 2.3 s AbilityChannelTime run out. The slam itself, 110 damage, came 1.32 s
     -- after that, too late to block. Counterspell blocks the grab: tapped by hand 1.47-1.86 s after the
@@ -230,9 +221,6 @@ return {
     -- cleansed (Dispel Magic) the stun never comes: the target only while you wear it
     mark_only = true,
     motion = "target",
-    range_prop = "AbilityCastRange",              -- 15 m in vdata, +5 m with the second upgrade
-    range = 15,
-    angle = 20,                                   -- m_flTargetingConeAngle
     hit_delay = 3.5,                              -- ShockDelay
   },
   {
@@ -254,9 +242,6 @@ return {
     -- ("..._ability01/effect") against the stare
     mark_modifier = "familiar_ability01/staring",
     motion = "target",
-    range_prop = "Radius",                        -- 19 m in vdata, +3 m with the second upgrade
-    range = 19,
-    angle = 35,                                   -- m_flTargetingConeAngle, his preview's cone
     hit_delay = 1.9,                              -- AbilityChannelTime
   },
   {
@@ -305,9 +290,6 @@ return {
     -- cleansed (Dispel Magic) or escaped past 20 m, the root never comes: the target only while worn
     mark_only = true,
     motion = "target",
-    range_prop = "AbilityCastRange",              -- 15 m in vdata
-    range = 15,
-    angle = 70,                                   -- m_flTargetingConeAngle
     hit_delay = 2.8,                              -- EscapeTime
   },
   {
@@ -328,9 +310,6 @@ return {
     -- Mode's "recent" lines name her tell
     target_particles = { "wraith_psychic_lift_cast.vpcf" },
     motion = "target",
-    range_prop = "AbilityCastRange",              -- 10 m in vdata, +6 m with the third upgrade
-    range = 10,
-    angle = 60,                                   -- m_flTargetingConeAngle
     hit_delay = 0.45,                             -- AbilityCastDelay
   },
   {
@@ -358,9 +337,6 @@ return {
                                                   -- (AG2 state "still_life_channeling")
     mark_modifier = "artist_tether/buildup",
     motion = "target",
-    range_prop = "AbilityCastRange",              -- 25 m in vdata
-    range = 25,
-    angle = 20,                                   -- m_flTargetingConeAngle
     -- In game (2026-11-18, 3 of 3) the stun landed 2.60 s after the buildup came on you, wherever she
     -- stood: its flight isn't added (m_flSpeed 3500). Added, the hit read 0.11-0.29 s late and the
     -- parry, tapped that much late, didn't come up before the stun, 3 times of 3
@@ -388,7 +364,6 @@ return {
     -- Its cast sound (Mods.Tech.Knockdown.Cast) comes with the mark, so the mark stays the tell
     mark_only = true,
     motion = "target",
-    range = 45,                                   -- AbilityCastRange
     hit_delay = 2.0,                              -- StunDelay
   },
   {

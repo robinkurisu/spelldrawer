@@ -99,9 +99,11 @@ local function draw_hands(pts, rec, spell, color, owner)
   local ok = #pts >= WALL_MIN and span <= math.max((spell.wall_max or 26) * M, len * 1.15)
   local ux = ok and (b.x - a.x) / math.max(1, span) or 0
   local uy = ok and (b.y - a.y) / math.max(1, span) or 0
-  table.sort(pts, function(p, q)
-    return (p.x - a.x) * ux + (p.y - a.y) * uy < (q.x - a.x) * ux + (q.y - a.y) * uy
-  end)
+  if ok then
+    table.sort(pts, function(p, q)
+      return (p.x - a.x) * ux + (p.y - a.y) * uy < (q.x - a.x) * ux + (q.y - a.y) * uy
+    end)
+  end
 
   if debugging() and S.now - (rec.wall_log or -math.huge) > 1 then
     log_wall(rec, pts, spell, span, ok, a, ux, uy)
@@ -118,16 +120,18 @@ local function draw_hands(pts, rec, spell, color, owner)
   end
 
   draw_segments(segs, ux, uy, w, color)
-  local c = project(pts[math.ceil(#pts / 2)])
-  if ui.sp_labels:Get() and c then
-    text(Vec2(c.x + 8, c.y - 8), spell.name, color)
+  if ui.sp_labels:Get() then
+    local c = project(pts[math.ceil(#pts / 2)])
+    if c then
+      text(Vec2(c.x + 8, c.y - 8), spell.name, color)
+    end
   end
 end
 
 -- The groups of `owner`'s walls of `spell`, or nil when they were drawn already this pass: each
 -- hand is a group of its own, and her walls are all drawn once a pass. A pass is told by its own
 -- S.zones table, as S.now holds still across the frames of one tick.
-local function wall_groups(rec, owner, spell)
+local function wall_groups(owner, spell)
   local key = spell.id .. tostring(handle(owner))
   if wall_drawn[key] == S.zones then
     return nil
@@ -211,8 +215,8 @@ end
 
 -- "wall" spells: each of the caster's walls while its hands are up (`duration_prop`, from its
 -- first hand: its particles fade out after).
-local function draw_wall(rec, owner, spell, color)
-  local groups = wall_groups(rec, owner, spell)
+local function draw_wall(_, owner, spell, color)
+  local groups = wall_groups(owner, spell)
   if not groups then
     return
   end

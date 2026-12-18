@@ -21,8 +21,6 @@ local function index(obj, name)
   return obj[name]
 end
 
-U.call = call
-
 -- `obj`'s method `method` called with the rest, or nil when `obj` is nil or the call errors
 function U.try(obj, method, ...)
   if obj == nil then

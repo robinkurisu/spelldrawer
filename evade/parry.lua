@@ -16,7 +16,7 @@
 -- parried too
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local debugging = require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -25,6 +25,7 @@ local sqrt = math.sqrt
 local tuning = require("evade.common").tuning
 local frame = require("evade.common").frame
 local ticked = require("evade.common").ticked
+local tuned = require("evade.common").tuned
 local secs = require("evade.common").secs
 local answers = require("evade.zones").answers
 local use_floor = require("evade.common").use_floor
@@ -160,7 +161,6 @@ local function counterspell(o, t, targeted)
   return {
     item = item,
     window = window,
-    cooldown = tonumber(U.try(item, "get_scaled_property", "AbilityCooldown")) or COUNTER_COOLDOWN,
   }
 end
 
@@ -254,7 +254,7 @@ local function parry(cmd, p)
   end
 
   p.parried, p.parry_until = true, S.now + p.counterspell.window
-  S.parry = { from = S.now, to = p.parry_until, cooldown = p.counterspell.cooldown }
+  S.parry = { from = S.now, to = p.parry_until }
   if debugging() then
     -- what the item says of its own cooldown, to learn whether a real block puts it down
     local _, item = counter_down(p.counterspell.item)
@@ -307,10 +307,10 @@ local function tap_melee(cmd, m, d, off, left)
     return false
   end
 
-  if not m.taps and casting(cmd, nil, "sp_melee_cast") then
+  local busy = not m.taps and casting(cmd, nil, "sp_melee_cast")
+  if busy then
     if debugging() and not m.cast_told then
-      U.log("dodge: %s not parried, you are casting (%s)",
-        m.what or "heavy melee", casting(cmd, nil, "sp_melee_cast"))
+      U.log("dodge: %s not parried, you are casting (%s)", m.what or "heavy melee", busy)
     end
 
     m.cast_told = true
@@ -356,8 +356,8 @@ local function melee_step(cmd, h, m, me)
   -- `reach` holds every tap, the second too
   local reach = d <= (m.hit_at and GUARD_REACH or MELEE_FAR)
   -- Dodge Arc, as for a spell: not from behind or beside you; once in view it stays as you turn
-  local fov = ui.sp_fov and ui.sp_fov:Get()
-  m.in_view = m.in_view or not fov or fov >= 360 or U.in_view(m.ent, fov)
+  local fov = tuned("sp_fov", CFG.DEFAULTS.sp_fov)
+  m.in_view = m.in_view or fov >= 360 or U.in_view(m.ent, fov)
   if not m.up and (m.taps or near and at_me) and parry_up() then
     parry_came_up(m)
   end

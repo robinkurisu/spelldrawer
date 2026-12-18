@@ -98,49 +98,41 @@ end
 -- cards, by index: 0 Off (use_off), 1 Everything (no floor), 2 Dangerous, 3 Extreme
 local USE_ON = { [2] = 4, [3] = 5 }
 
--- the Use On reading of escape `sp` (or Counterspell): `{ none = true }` without a dropdown
+-- the Use On reading of escape `sp` (or Counterspell): false without a dropdown or when unread,
+-- else the numeric index 0..3
 local function read_use(sp)
   fresh_cache()
-  local c = use_cache[sp]
-  if not c then
+  local v = use_cache[sp]
+  if v == nil then
     local ctl = sp.use_ui
     if not ctl then
-      c = { none = true }
+      v = false
     else
       local ok, i = pcall(ctl.Get, ctl)
-      c = { ok = ok, i = tonumber(i) }
+      v = ok and tonumber(i) or false
     end
 
-    use_cache[sp] = c
+    use_cache[sp] = v
   end
 
-  return c
+  return v
 end
 
 -- escape `sp` (or Counterspell) set to Off in its Use On dropdown: never used. One that doesn't
 -- read counts as on
 local function use_off(sp)
-  local c = read_use(sp)
-  if c.none then
-    return false
-  end
-
-  return c.ok and c.i == 0
+  return read_use(sp) == 0
 end
 
 -- The danger level escape `sp` (or Counterspell) is kept for: its Use On dropdown, else the
 -- `danger` it comes with (utils/items.lua); nil when it goes on anything
 local function use_floor(sp)
-  local c = read_use(sp)
-  if c.none then
+  local i = read_use(sp)
+  if i == false then
     return sp.danger
   end
 
-  if c.ok and c.i ~= nil then
-    return USE_ON[c.i]
-  end
-
-  return sp.danger
+  return USE_ON[i]
 end
 
 -- the Dodge card's Walking or Dashing (ui key `k`): the danger level from which it moves you out of
@@ -162,10 +154,6 @@ local function fraction(a, b, world)
   return type(f) == "number" and f or 0
 end
 
-local function forget_cache()
-  cache_at = nil
-end
-
 return {
   CELL = CELL,
   REACH = REACH,
@@ -180,7 +168,6 @@ return {
   use_floor = use_floor,
   use_off = use_off,
   move_floor = move_floor,
-  forget_cache = forget_cache,
   secs = secs,
   fraction = fraction,
 }

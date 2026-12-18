@@ -243,13 +243,12 @@ local function expand(s, c)
   end
 end
 
--- The search out from `o` (`reach`: cells each way, base REACH when nil): the first cell out of
--- every area to come off the heap is the cheapest to reach, so it is both the safe spot and the
--- end of the path there. Returns a plan: every cell looked at, the spot (`goal`) and the path to
--- it, the nearest way out (`near`, hazards or not) and the nearest clear of hazards (`first`).
-local function search(o, reach_arg)
-  local reach = math.floor(math.max(REACH, math.min(MAX_REACH,
-    tonumber(reach_arg) or REACH)) + 0.5)
+-- The search out from `o`: the first cell out of every area to come off the heap is the cheapest
+-- to reach, so it is both the safe spot and the end of the path there. Returns a plan: every cell
+-- looked at, the spot (`goal`) and the path to it, the nearest way out (`near`, hazards or not)
+-- and the nearest clear of hazards (`first`).
+local function search(o)
+  local reach = reach_for(o)
   local W = 2 * reach + 1
   local haz = hazard(o.x, o.y)
   local start = { i = 0, j = 0, x = o.x, y = o.y, z = o.z, g = 0, hot = true, haz = haz }
@@ -276,19 +275,14 @@ local function search(o, reach_arg)
 
   local goal = s.goal or s.least
   local plan = {
-    cells = {},
+    cells = s.cells,
     goal = goal,
     k = 2,
     at = S.now,
     from = start,
     near = s.near,
     first = s.first,
-    reach = reach,
   }
-  for _, c in pairs(s.cells) do
-    table.insert(plan.cells, c)
-  end
-
   if goal then
     plan.path = path_to(goal)
   end
@@ -299,6 +293,5 @@ end
 return {
   floor_at = floor_at,
   path_to = path_to,
-  reach_for = reach_for,
   search = search,
 }

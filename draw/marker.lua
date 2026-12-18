@@ -40,7 +40,6 @@ end
 -- grenade would touch you, `contact`); `pad`: units the dodge keeps clear of it past the ring.
 local function draw_marker(land, owner, spell, color, at, first, r, pad)
   local radius = r or U.ability_value(owner, spell, spell.radius_prop, spell.radius or CFG.RADIUS)
-  local center = project(land)
   zone({ kind = "circle", x = land.x, y = land.y, z = land.z, r = radius + (pad or 0), at = at })
   if not areas() then
     return -- hidden, but Evade still dodges it
@@ -54,6 +53,11 @@ local function draw_marker(land, owner, spell, color, at, first, r, pad)
   end
 
   ground_fan(land, radius, 0, 2 * pi, steps, color, 28) -- tinted ground disc
+  local center
+  if (at and first and at > first) or ui.sp_labels:Get() then
+    center = project(land)
+  end
+
   if at and first and at > first then
     draw_countdown(land, center, radius, steps, color, at, first)
   end

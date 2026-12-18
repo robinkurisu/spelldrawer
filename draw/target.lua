@@ -59,12 +59,11 @@ local function tracked_shot_at(rec, spell, me)
 end
 
 -- `mark_modifier`: you are its target while you wear its mark (a chain can break before the pull).
--- A mark that is its own tell (no caster `modifier`: Death Slam's lock-on) holds until the hit. A
--- channel that then throws its hit (`modifier` and `speed`: Still Life) holds once it is over, the
--- shot on its way; its caster's modifier gone before then (unseen for 1.5 scans) is a cancel.
+-- A mark that is its own tell (no caster `modifier`: Death Slam's lock-on) holds until the hit.
+-- When a caster `modifier` is also set, his modifier gone before the hit (unseen for 1.5 scans) is
+-- a cancel.
 local function mark_at_me(rec, spell)
   local due = rec.first + (spell.hit_delay or 0) - CFG.TAIL_GRACE
-  local thrown = spell.modifier and spell.speed and S.now >= due
   local cancelled = spell.modifier and rec.mod_at and S.now - rec.mod_at > CFG.SCAN_EVERY * 1.5
     and S.now < due
   local worn_now = on_me(spell.mark_modifier)
@@ -73,7 +72,7 @@ local function mark_at_me(rec, spell)
     rec.first = S.now
   end
 
-  rec.at_me = not cancelled and (thrown and rec.at_me or worn_now
+  rec.at_me = not cancelled and (worn_now
     or not spell.modifier and not spell.mark_only and rec.at_me)
 end
 
@@ -104,9 +103,11 @@ local function draw_target_rings(me, at, spell, color)
   local closing = 30 + 60 * math.min(1, left / math.max(0.1, spell.hit_delay or 0.5))
   world_ring(me, 30, rgba(color, 230), 2, 32)
   world_ring(me, closing, rgba(color, 160), 2, 32)
-  local c = project(me)
-  if ui.sp_labels:Get() and c then
-    text(Vec2(c.x + 8, c.y - 8), fmt("%s on you, %.2f s", spell.name, left), color)
+  if ui.sp_labels:Get() then
+    local c = project(me)
+    if c then
+      text(Vec2(c.x + 8, c.y - 8), fmt("%s on you, %.2f s", spell.name, left), color)
+    end
   end
 end
 
@@ -151,13 +152,6 @@ local function draw_target(rec, owner, spell, color)
   local at = shot_at or rec.first + (spell.hit_delay or 0) + (spell.speed and d / spell.speed or 0)
   if S.now > at + CFG.TAIL_GRACE then
     return
-  end
-
-  -- thrown: kept until it lands, its caster's modifier gone or not
-  local thrown = spell.mark_modifier and spell.modifier and spell.speed
-    and S.now >= rec.first + (spell.hit_delay or 0)
-  if thrown then
-    rec.last = math.max(rec.last or 0, at)
   end
 
   zone({ kind = "target", x = me.x, y = me.y, z = me.z, r = HERO_R, at = at })

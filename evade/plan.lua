@@ -5,7 +5,7 @@
 -- hit. If nothing works it sends nothing (mode "none"): an input that can't save you is wasted.
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local debugging = require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -15,7 +15,6 @@ local sqrt = math.sqrt
 local tuning = require("evade.common").tuning
 local frame = require("evade.common").frame
 local tuned = require("evade.common").tuned
-local forget_cache = require("evade.common").forget_cache
 local secs = require("evade.common").secs
 local move_floor = require("evade.common").move_floor
 local level = require("evade.zones").level
@@ -36,12 +35,10 @@ local pick_hazards = require("evade.hazards").pick_hazards
 local pick_lean = require("evade.hazards").pick_lean
 local path_to = require("evade.search").path_to
 local search = require("evade.search").search
-local reach_for = require("evade.search").reach_for
 local log_counter = require("evade.parry").log_counter
 local counterspell = require("evade.parry").counterspell
 local path_length = require("evade.escape").path_length
 local way_out = require("evade.escape").way_out
-local straight = require("evade.escape").straight
 local dash_out = require("evade.escape").dash_out
 local blink_out = require("evade.escape").blink_out
 local plan_log_due = require("evade.debuglog").plan_log_due
@@ -239,7 +236,7 @@ local function plan_block(o, t, cs, sp, why)
   S.dodge = p
   if debugging() and plan_log_due(p.mode) then
     mark_logged(p.mode)
-    log_block(p, cs, sp, why, t)
+    log_block(cs, sp, why, t)
   end
 end
 
@@ -276,7 +273,7 @@ end
 local function dash_running(p, o, hot, t)
   local react = tuning.react
   tuning.react = math.max(0, react - (S.now - (p.dashed_at or S.now)))
-  local made = select(2, way_out(o, straight(o, p.dash.x, p.dash.y), p.dash.v))
+  local made = select(2, way_out(o, { o, { x = p.dash.x, y = p.dash.y, z = o.z } }, p.dash.v))
   tuning.react = react
   local cs = hot and t and not p.parried and not made and counterspell(o, t)
   if not cs then
@@ -427,7 +424,7 @@ local function plan_stands(p, t, o)
         frame.zones = less(all, p.gave)
       end
 
-      local path = remaining_path(o, p.path or path_to(p.goal))
+      local path = remaining_path(o, p.path)
       local ok = path_gets_out(o, path, speed, PATH_EPS)
       frame.zones = all
       if not ok then
@@ -441,7 +438,7 @@ end
 
 -- Remember what a plan was made against: coarse areas, the absolute hit time, and when it was made
 local function stamp_plan(p, zones, t)
-  p.sig, p.hit_at, p.at = zone_sig(zones), t and S.now + t or nil, S.now
+  p.sig, p.hit_at, p.at, p.path_at = zone_sig(zones), t and S.now + t or nil, S.now, S.now
 end
 
 -- a walk under way to a spot still safe, and with `o` its remaining path still getting out in
@@ -528,7 +525,7 @@ local function pick_escape(o, p, t, tz, walk_ok)
     whys[#whys + 1] = why
   end
 
-  p.why = table.concat(whys, ", ")
+  p.why, p.whys = table.concat(whys, ", "), whys
   if p.mode == "spell" and p.spell.block then
     p.goal, p.path = nil, nil -- it is blocked where you stand: no walking
   elseif p.mode == "dash" or p.mode == "spell" then
@@ -553,7 +550,7 @@ end
 -- shortcut: air strafing is never planned for itself, only walked when no dash or parry answers
 local function plan_once(o, prev, t, tz, urgent)
   local speed, slow, crawl = walk_speed()
-  local p = search(o, reach_for(o))
+  local p = search(o)
   local hold = pinned()
   walk_info.slow, walk_info.crawl, walk_info.hold = slow, crawl and speed, hold
   local walk = frame.walk and not hold
@@ -577,7 +574,7 @@ local function plan_once(o, prev, t, tz, urgent)
   -- quick dash: the walk gets out too late (or with under WALK_SLACK to spare), so a dash out is
   -- faster than a walk when the walk's slack says so; no walk in the air
   local quick = not act and walk_ok and not walk_on(prev) and not urgent and not airborne() and t
-    and (walk_slack or (t - (p.walk - tuning.react))) < WALK_SLACK
+    and walk_slack < WALK_SLACK
     and frame.dash and dash_out(o, t, p.goal)
   if act then
     p.mode, p.spell = "spell", act
@@ -643,7 +640,10 @@ local function plan_without(g, gave, t, tz, urgent)
   end
 
   q.gave, q.t = gave, t
-  stamp_plan(q, g.all, t)
+  if g.on then
+    stamp_plan(q, g.all, t)
+  end
+
   g.p, g.t = q, t
   return true
 end
@@ -777,18 +777,17 @@ end
 
 -- Once a frame: the plan while you stand in danger, using the areas drawn last frame.
 local function update()
+  sync_react() -- Auto Reaction Time moves the sliders before they are read
   read_tuning()
   forget_last_map()
-  pick_zones()
+  local o = S.me and U.try(S.me, "get_origin")
+  pick_zones(o)
   -- after pick_zones: wind_up asks dire_now, which reads this frame's areas and your health
   frame.wind = wind_up()
-  sync_react() -- Auto Reaction Time moves the sliders before they are read
-  forget_cache()
   tuning.react = math.max(MIN_REACT, tuned("sp_react", CFG.DEFAULTS.sp_react)) + frame.wind
   log_counter()
   notify_stale()
   local shield = parry_shield()
-  local o = S.me and U.try(S.me, "get_origin")
   if debugging() then
     note_areas(o)
   end

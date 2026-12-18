@@ -177,10 +177,11 @@ local function ride_t(rec, spell, along, len3)
 end
 
 -- The flight lane as a 3D box with half-size `w` round its straight path, and its danger area.
--- `body` draws the box, `cap` highlights the end where the projectile stops.
-local function draw_box(rec, w, color, body, cap, spell)
+-- `body` draws the box, `cap` highlights the end where the projectile stops, `cut_end` shortens
+-- the lane to a unit that stopped it.
+local function draw_box(rec, w, color, body, cap, spell, cut_end)
   local path = rec.path
-  local a, b = path[1], path[#path]
+  local a, b = path[1], cut_end or path[#path]
 
   -- how far along the lane the projectile or hero is this frame (the path moves only on a sample)
   local live = not rec.shot and rec.pos
@@ -368,8 +369,8 @@ end
 
 -- Unit Collision: a shot that stops on the first unit in its way (`blocked_by`: Grapple Arm on a
 -- hero, your troopers or a neutral creep) ends at the first one ahead of it on its lane. Behind
--- that unit you are safe from it. Returns the lane up to there, a stand-in that reads the rest
--- from `rec`; nil when nothing is in the way.
+-- that unit you are safe from it. Returns the cut endpoint Vector, or nil when nothing is in the
+-- way.
 local function blocked_lane(rec, owner, spell, w)
   local path = rec.path
   local a, b = path[1], path[#path]
@@ -414,15 +415,13 @@ local function blocked_lane(rec, owner, spell, w)
       best * math.sqrt(len2) / CFG.UNITS_PER_M)
   end
 
-  local cut = setmetatable({}, { __index = rec })
-  cut.path = { a, Vector(a.x + ex * best, a.y + ey * best, a.z + ez * best) }
-  return cut
+  return Vector(a.x + ex * best, a.y + ey * best, a.z + ez * best)
 end
 
--- Where a lane's area lands (`land`) and its centre (`at`): a lane can end in an area (a dash that
--- slashes where it lands), `land_offset` past its end. Not at the end of a wind-up's guess along
--- his aim, which put a burst round you that the shot never went near.
-local function lane_end(rec, spell, cut)
+-- Where a lane's area lands (`land`): a lane can end in an area (a burst where the shot stops).
+-- Not at the end of a wind-up's guess along his aim, which put a burst round you that the shot
+-- never went near.
+local function lane_end(rec, spell, cut_end)
   if not (rec.land and spell.radius_prop and not rec.charging) then
     return nil
   end
@@ -432,14 +431,7 @@ local function lane_end(rec, spell, cut)
   end
 
   -- a shot stopped by a hero in its way (Barrage's missile) bursts on him
-  local land = cut and cut.path[2] or rec.land
-  local at = U.ahead(land, rec.path, spell.land_offset)
-  -- a hero's lane runs BODY_Z above his feet; the area is on the floor under it
-  if rec.mod then
-    at = Vector(at.x, at.y, at.z - CFG.BODY_Z)
-  end
-
-  return land, at
+  return cut_end or rec.land
 end
 
 -- when the shot or hero reaches `land`, the end of the lane: its whole way, up and down too
@@ -477,22 +469,22 @@ local function draw_line(rec, owner, spell, color)
   end
 
   local collide = spell.blocked_by and ui.sp_collide and ui.sp_collide:Get()
-  local cut = not o and rec.path and collide and blocked_lane(rec, owner, spell, w)
-  local land, at = lane_end(rec, spell, cut)
+  local cut_end = not o and rec.path and collide and blocked_lane(rec, owner, spell, w)
+  local land = lane_end(rec, spell, cut_end)
   -- one that hurts all round it (`around`): drawn flat on the floor from its ring to a ring's width
   -- past where it stops, with no ring there; its area (a capsule) still reaches as far
-  local flat = spell.around and rec.pos and rec.path and not o and at
+  local flat = spell.around and rec.pos and rec.path and not o and land
 
   if o then
     local from = Vector(o.x, o.y, o.z + CFG.BODY_Z)
     draw_box({ path = { from, rec.land }, first = rec.first }, w, color, paths(), areas(), spell)
   elseif rec.path then
-    draw_box(cut or rec, w, color, paths() and not flat, areas() and not flat, spell)
+    draw_box(rec, w, color, paths() and not flat, areas() and not flat, spell, cut_end)
     if flat and paths() then
-      local dx, dy = at.x - rec.pos.x, at.y - rec.pos.y
+      local dx, dy = land.x - rec.pos.x, land.y - rec.pos.y
       local len = math.sqrt(dx * dx + dy * dy)
       if len > 1 then
-        floor_strip(rec.pos, dx / len, dy / len, 0, len + w, w, rec.pos.z, at.z, color)
+        floor_strip(rec.pos, dx / len, dy / len, 0, len + w, w, rec.pos.z, land.z, color)
       end
     end
   end
@@ -503,9 +495,9 @@ local function draw_line(rec, owner, spell, color)
     draw_marker(rec.pos, owner, spell, color)
   end
 
-  if at and not flat then
+  if land and not flat then
     local fires = lane_fires(rec, spell, land)
-    draw_marker(at, owner, spell, color, not spell.untimed and fires or nil, rec.first)
+    draw_marker(land, owner, spell, color, not spell.untimed and fires or nil, rec.first)
   end
 end
 

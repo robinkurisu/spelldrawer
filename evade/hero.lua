@@ -19,7 +19,11 @@ local stale_told = -math.huge -- when you were last told of a broken one
 
 -- the camera's yaw in degrees (the command's view angles when the camera doesn't read), and which
 local function camera_yaw(cmd)
-  local ok, cam = pcall(function() return utils.get_camera_angles() end)
+  local ok, cam = false, nil
+  if utils then
+    ok, cam = pcall(utils.get_camera_angles)
+  end
+
   local a = ok and cam or (cmd and U.field(cmd, "viewangles"))
   local yaw = a and tonumber(U.field(a, "yaw"))
   return yaw, ok and cam and "camera" or "viewangles"
@@ -116,19 +120,15 @@ local function airborne()
 end
 
 -- the escape items and spells that can go bad: Counterspell, the evade spells, the debuff removal
--- items
-local function watched_items()
-  local items = { { key = "upgrade_counterspell", name = U.COUNTERSPELL.name,
-    image = U.COUNTERSPELL.image } }
-  for _, sp in ipairs(U.EVADE_SPELLS) do
-    table.insert(items, sp)
-  end
-
-  for _, it in ipairs(U.DISPEL_ITEMS) do
-    table.insert(items, it)
-  end
-
-  return items
+-- items (built once at load time)
+local WATCHED_ITEMS = {
+  { key = "upgrade_counterspell", name = U.COUNTERSPELL.name, image = U.COUNTERSPELL.image },
+}
+for _, sp in ipairs(U.EVADE_SPELLS) do
+  WATCHED_ITEMS[#WATCHED_ITEMS + 1] = sp
+end
+for _, it in ipairs(U.DISPEL_ITEMS) do
+  WATCHED_ITEMS[#WATCHED_ITEMS + 1] = it
 end
 
 -- tells you an item has gone bad: a notification with its own icon and a warning badge, and a log
@@ -154,7 +154,7 @@ local function notify_stale()
   end
 
   stale_checked = S.now
-  for _, it in ipairs(watched_items()) do
+  for _, it in ipairs(WATCHED_ITEMS) do
     local ab = U.find_ability(S.me, it.key)
     if ab and not pcall(HERO_LIB.is_ability_ready, ab) and U.try(ab, "can_be_executed") == nil then
       if abs(S.now - stale_told) < NOTIFY_GAP then

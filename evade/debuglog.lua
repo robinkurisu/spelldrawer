@@ -3,7 +3,7 @@
 -- a dodge went against its first plan.
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local debugging = require("menu.controls").debugging
 
 local CFG = U.CFG
 local S = U.state
@@ -132,7 +132,7 @@ local function log_dash_check(d, o, okd, dashing)
   local dx, dy = o.x - d.x, o.y - d.y
   local moved, el = sqrt(dx * dx + dy * dy), S.rt - d.rt
   local way = atan(d.to.y - d.y, d.to.x - d.x)
-  local off = moved > 1 and math.deg(abs((atan(dy, dx) - way + pi) % (2 * pi) - pi))
+  local off = moved > 1 and deg(atan(dy, dx) - way)
   local m = CFG.UNITS_PER_M
   local walking = speed_stat("EMaxMoveSpeed", WALK_SPEED) / m
   local parry = S.parry and d.t - S.parry.from < S.parry.to - S.parry.from + 0.5
@@ -173,7 +173,7 @@ local function log_dodge_over(r, o, hp)
 end
 
 -- a plan against a spell cast at you
-local function log_block(p, cs, sp, why, t)
+local function log_block(cs, sp, why, t)
   local what = cs and "counterspell" or sp and (sp.name .. ", timed to the hit")
     or ("no escape (" .. why .. ")")
   local wind = frame.wind > 0 and (", %.2f s counted to let go of your wind-up"):format(frame.wind)

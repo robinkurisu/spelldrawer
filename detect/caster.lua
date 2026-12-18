@@ -27,8 +27,6 @@ local class_matches = {} -- class|vdata class -> matching entries, worked out on
 
 local CAST_PARTICLES = {} -- entries with a `cast_particle`
 local DASH_SPELLS = {} -- entries with a `dash_particle`
-local CHARGE_SPELLS = {} -- entries with a `charge_particle` or `charge_anim`
-local THROW_SPELLS = {} -- entries with a `throw_anim` or `lob_anim`
 local CAST_SOUNDS = {} -- sound name -> the entry with that `cast_sound`
 
 local hero_ids = {} -- hero -> his id, from whichever of his entries has `hero_id`
@@ -44,14 +42,6 @@ for _, s in ipairs(SPELLS) do
 
   if s.dash_particle then
     table.insert(DASH_SPELLS, s)
-  end
-
-  if s.charge_particle or s.charge_anim then
-    table.insert(CHARGE_SPELLS, s)
-  end
-
-  if s.throw_anim or s.lob_anim then
-    table.insert(THROW_SPELLS, s)
   end
 
   if s.cast_sound then
@@ -429,8 +419,6 @@ end
 
 return {
   DASH_SPELLS = DASH_SPELLS,
-  CHARGE_SPELLS = CHARGE_SPELLS,
-  THROW_SPELLS = THROW_SPELLS,
   CAST_SOUNDS = CAST_SOUNDS,
   active_spells = active_spells,
   match_text = match_text,

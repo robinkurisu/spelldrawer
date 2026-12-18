@@ -2,6 +2,7 @@
 -- hero, and keeps charges, which have no modifier, alive.
 
 local U = require("utils.all")
+local SPELLS = require("spells.all")
 local P = require("detect.predict")
 
 local S = U.state
@@ -15,6 +16,20 @@ local modifier_group = require("detect.groups").modifier_group
 
 local mod_on = {} -- hero handle -> spell id -> whether its modifier was on at the last read
 local prev_on = {} -- the same, as read the last time: to tell a modifier just come on
+
+-- static load-time spell subsets: MOD_SPELLS have a modifier to poll on heroes; CAST_POLL_SPELLS
+-- also include `windup`/`aim` spells whose cast delay is checked on holders
+local MOD_SPELLS, CAST_POLL_SPELLS = {}, {}
+for _, s in ipairs(SPELLS) do
+  if s.modifier then
+    s.modifier_low = s.modifier:lower()
+    MOD_SPELLS[#MOD_SPELLS + 1] = s
+  end
+
+  if s.modifier or s.windup or s.aim then
+    CAST_POLL_SPELLS[#CAST_POLL_SPELLS + 1] = s
+  end
+end
 
 -- modifier names repeat every read: lower each spelling once, not once per read per hero
 local lower_cache = {}
@@ -46,16 +61,15 @@ local function wearable(s, id)
 end
 
 -- lowered modifier name -> the mod spells whose `modifier_low` it holds. Names are few and
--- fixed, so each is matched against the spell list once, and every read after is a hash look-up
--- (was: every spell's key searched in every name, spells x names, every read)
-local hit_cache, hit_for = {}, nil
+-- fixed, so each is matched against MOD_SPELLS once and kept for the session.
+local hit_cache = {}
 
 local function name_hits(low)
-  local hit = hit_for and hit_cache[low]
-  if hit == nil and hit_for then
+  local hit = hit_cache[low]
+  if hit == nil then
     hit = {}
-    for _, s in ipairs(hit_for) do
-      if s.modifier_low and low:find(s.modifier_low, 1, true) then
+    for _, s in ipairs(MOD_SPELLS) do
+      if low:find(s.modifier_low, 1, true) then
         hit[#hit + 1] = s
       end
     end
@@ -84,7 +98,7 @@ local function read_modifiers(e)
     prev_on[h] = prev
   end
 
-  for _, s in ipairs(S.mod_spells or {}) do
+  for _, s in ipairs(MOD_SPELLS) do
     prev[s.id] = on_e[s.id] == true
     on_e[s.id] = false
   end
@@ -95,7 +109,7 @@ local function read_modifiers(e)
     for _, m in ipairs(mods) do
       local low = lower_of(try(m, "get_name"))
       if low then
-        for _, s in ipairs(name_hits(low) or {}) do
+        for _, s in ipairs(name_hits(low)) do
           if wearable(s, id) then
             if not prev[s.id] then
               started = true
@@ -125,20 +139,6 @@ local function modifier_started()
   return started
 end
 
--- the active spells the modifier poll looks for: those with a `modifier` or a `windup`
-local function modifier_spells(spells)
-  local list = {}
-  for _, s in ipairs(spells) do
-    if s.modifier or s.windup then
-      s.modifier_low = s.modifier and (s.modifier_low or s.modifier:lower())
-      table.insert(list, s)
-    end
-  end
-
-  hit_cache, hit_for = {}, list
-  return list
-end
-
 -- The enemies the per-frame modifier poll reads: those a modifier spell can be on, by hero id or
 -- by holding its ability. Yours and allies' are never drawn, and reading everyone was costly.
 local function modifier_pawns()
@@ -146,7 +146,7 @@ local function modifier_pawns()
   local holds = {}
   local any_hero = false
 
-  for _, s in ipairs(S.mod_spells) do
+  for _, s in ipairs(MOD_SPELLS) do
     if s.hero_id then
       ids[s.hero_id] = true
     else
@@ -158,9 +158,11 @@ local function modifier_pawns()
     end
 
     -- `carried` (Air Drop): worn by whoever its caster dropped, so anyone while an enemy plays her
-    for _, p in ipairs(s.carried and S.pawns or {}) do
-      if pawn_id(p) == s.hero_id and HERO_LIB.is_same_team(S.me, p) ~= true then
-        any_hero = true
+    if s.carried then
+      for _, p in ipairs(S.pawns) do
+        if pawn_id(p) == s.hero_id and HERO_LIB.is_same_team(S.me, p) ~= true then
+          any_hero = true
+        end
       end
     end
   end
@@ -177,20 +179,10 @@ local function modifier_pawns()
   return list
 end
 
--- whether this frame's modifier poll already read these same heroes and spells
-local function same_poll(old_pawns, old_spells)
-  if not (old_pawns and old_spells) then
+-- whether this frame's modifier poll already read these same heroes
+local function same_poll(old_pawns)
+  if not old_pawns or #old_pawns ~= #S.mod_pawns then
     return false
-  end
-
-  if #old_pawns ~= #S.mod_pawns or #old_spells ~= #S.mod_spells then
-    return false
-  end
-
-  for i = 1, #old_spells do
-    if old_spells[i] ~= S.mod_spells[i] then
-      return false
-    end
   end
 
   for i = 1, #old_pawns do
@@ -257,17 +249,17 @@ local function track_modifiers()
     end
   end
 
-  for _, s in ipairs(S.mod_spells or {}) do
+  for _, s in ipairs(CAST_POLL_SPELLS) do
     poll_holders(s)
   end
 end
 
 return {
+  CAST_POLL_SPELLS = CAST_POLL_SPELLS,
   track_modifiers = track_modifiers,
   is_on = is_on,
   wearable = wearable,
   modifier_started = modifier_started,
-  modifier_spells = modifier_spells,
   modifier_pawns = modifier_pawns,
   same_poll = same_poll,
 }

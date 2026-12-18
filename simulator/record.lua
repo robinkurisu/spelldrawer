@@ -2,7 +2,7 @@
 -- chooser, and the null sentinel the simulator's records use for missing figures.
 
 local M = {}
-M.null = setmetatable({}, { __tostring = function() return "null" end })
+M.null = {}
 
 local SEED_CAP = 999999
 
@@ -96,12 +96,7 @@ local function enc(v)
   table.sort(keys)
   local parts = {}
   for i, k in ipairs(keys) do
-    local val = v[k]
-    if val == nil then
-      val = v[tonumber(k)]
-    end
-
-    parts[i] = quote(k) .. ":" .. enc(val)
+    parts[i] = quote(k) .. ":" .. enc(v[k])
   end
 
   return "{" .. table.concat(parts, ",") .. "}"

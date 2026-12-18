@@ -21,8 +21,6 @@ local is_enemy = require("detect.common").is_enemy
 local mod_key = require("detect.common").mod_key
 local sound_name = require("detect.common").sound_name
 
-local CHARGE_SPELLS = require("detect.caster").CHARGE_SPELLS -- entries with a `charge_particle` or `charge_anim`
-local THROW_SPELLS = require("detect.caster").THROW_SPELLS -- entries with a `throw_anim` or `lob_anim`
 local CAST_SOUNDS = require("detect.caster").CAST_SOUNDS -- sound name -> the entry with that `cast_sound`
 local lacks_ability = require("detect.caster").lacks_ability
 local start_charge = require("detect.casts").start_charge
@@ -39,13 +37,74 @@ local GUARD_HIT = { -- s from a guardian's melee sound to its hit. shortcut: Tie
   ["Melee.Slam"] = 0.52,
 }
 
+-- Load-time clip dispatch tables: every enemy clip checks exact hash lookups instead of scanning
+-- all spells (only `release_anim`, 4 spells, uses Lua pattern matching).
+local THROW_BY_CLIP, WALL_BY_CLIP, CHARGE_BY_CLIP, AIM_BY_CLIP = {}, {}, {}, {}
+local RELEASE_ANIM_SPELLS, DIVE_LAND_SPELLS = {}, {}
+
+local function add_clip(map, clip, val)
+  local list = map[clip]
+  if not list then
+    list = {}
+    map[clip] = list
+  end
+
+  list[#list + 1] = val
+end
+
+for _, s in ipairs(SPELLS) do
+  if not s.aim_anim then
+    if s.throw_anim then
+      add_clip(THROW_BY_CLIP, s.throw_anim, { s = s, lob = false })
+    end
+
+    if s.lob_anim then
+      for clip in pairs(s.lob_anim) do
+        add_clip(THROW_BY_CLIP, clip, { s = s, lob = true })
+      end
+    end
+  end
+
+  if s.wall_anim then
+    add_clip(WALL_BY_CLIP, s.wall_anim, s)
+  end
+
+  local cast = s.aim_anim and (s.cast_anim or s.throw_anim)
+  if cast then
+    add_clip(AIM_BY_CLIP, s.aim_anim, s)
+    if cast ~= s.aim_anim then
+      add_clip(AIM_BY_CLIP, cast, s)
+    end
+  end
+
+  if type(s.charge_anim) == "table" then
+    for clip, hit in pairs(s.charge_anim) do
+      add_clip(CHARGE_BY_CLIP, clip, { s = s, hit = hit })
+    end
+  elseif s.charge_anim then
+    add_clip(CHARGE_BY_CLIP, s.charge_anim, { s = s })
+  end
+
+  if s.release_anim then
+    RELEASE_ANIM_SPELLS[#RELEASE_ANIM_SPELLS + 1] = s
+  end
+
+  if s.dive_speed then
+    DIVE_LAND_SPELLS[#DIVE_LAND_SPELLS + 1] = s
+  end
+end
+
 -- `throw_anim` / `lob_anim` clips (an item's, with `aim_anim`, go by aim_cast_clip instead)
 local function throw_clips(ent, name)
-  for _, s in ipairs(THROW_SPELLS) do
-    local lob = s.lob_anim and s.lob_anim[name]
-    local thrown = lob or name == s.throw_anim
-    if thrown and not s.aim_anim and enabled(s) and not lacks_ability(ent, s) then
-      if lob then
+  local list = THROW_BY_CLIP[name]
+  if not list then
+    return
+  end
+
+  for _, e in ipairs(list) do
+    local s = e.s
+    if enabled(s) and not lacks_ability(ent, s) then
+      if e.lob then
         lob_shot(s, ent)
       else
         throw_shot(s, ent)
@@ -89,10 +148,9 @@ local function note_aim_clip(c, pv)
 end
 
 -- whether the aim and cast clips now make a cast of item `s`
-local function is_aimed_cast(s, c, pv)
+local function is_aimed_cast(s, c, pv, hi)
   local gap = c.aim and c.cast and c.cast - c.aim
-  local lo = (s.aim_gap or {})[1] or 0.03
-  local hi = (s.aim_gap or {})[2] or 2
+  local lo = s.aim_gap and s.aim_gap[1] or 0.03
   -- abs: curtime restarts on each map
   if not (gap and math.abs(S.now - c.cast) < 0.2 and gap >= lo and gap < hi) then
     return false
@@ -114,11 +172,7 @@ end
 -- 0.03-2). The clips are every item's, so the "_preview" particle his aim began with must be
 -- this item's (`aim_particle`), or there must be none (`no_preview`, an instant cast).
 local function aim_cast_clip(s, ent, h, name)
-  local cast = s.aim_anim and (s.cast_anim or s.throw_anim)
-  if not cast or (name ~= cast and name ~= s.aim_anim) then
-    return
-  end
-
+  local cast = s.cast_anim or s.throw_anim
   s.clips = s.clips or {}
   s.clips[h] = s.clips[h] or {}
   local c = s.clips[h]
@@ -130,8 +184,8 @@ local function aim_cast_clip(s, ent, h, name)
     c.cast = S.now
   end
 
-  local hi = (s.aim_gap or {})[2] or 2
-  if is_aimed_cast(s, c, pv) and enabled(s) then
+  local hi = s.aim_gap and s.aim_gap[2] or 2
+  if is_aimed_cast(s, c, pv, hi) and enabled(s) then
     -- one cast, one throw
     c.aim = nil
     c.cast = nil
@@ -146,7 +200,7 @@ end
 -- `release_anim`: the clip he lets go with ends the charge. The first one only: Apollo's in-air
 -- clip follows his ground one as the lunge lifts him.
 local function release_clip(s, ent, name)
-  local g = s.release_anim and name:find(s.release_anim) and S.groups[mod_key(s, ent)]
+  local g = name:find(s.release_anim) and S.groups[mod_key(s, ent)]
   if not (g and g.charge_until and not g.strike_at) then
     return
   end
@@ -160,21 +214,6 @@ local function release_clip(s, ent, name)
   g.charge_until = g.strike_at
 end
 
--- `charge_anim` starts a wind-up's charge (an enemy's cast delay doesn't reach the client)
-local function charge_clip(s, ent, name)
-  local hit = type(s.charge_anim) == "table" and s.charge_anim[name]
-  local starts = hit or s.charge_anim == name
-  if starts and enabled(s) and not lacks_ability(ent, s) then
-    start_charge(s, ent, hit or nil)
-  end
-
-  release_clip(s, ent, name)
-
-  if name == "landing_impact" and debugging() then
-    debug_log.dive_landing(s, ent)
-  end
-end
-
 -- an enemy's clip: the cast probe, and the wall casts, melee and item aims it may start
 local function enemy_clip(ent, name)
   local h = handle(ent)
@@ -182,16 +221,22 @@ local function enemy_clip(ent, name)
     debug_log.open_probe(ent, name)
   end
 
-  for _, s in ipairs(SPELLS) do
-    if s.wall_anim == name and enabled(s) and not lacks_ability(ent, s) then
-      aim_wall(s, ent)
+  local walls = WALL_BY_CLIP[name]
+  if walls then
+    for _, s in ipairs(walls) do
+      if enabled(s) and not lacks_ability(ent, s) then
+        aim_wall(s, ent)
+      end
     end
   end
 
   track_melee(ent, h, name)
 
-  for _, s in ipairs(SPELLS) do
-    aim_cast_clip(s, ent, h, name)
+  local aimed = AIM_BY_CLIP[name]
+  if aimed then
+    for _, s in ipairs(aimed) do
+      aim_cast_clip(s, ent, h, name)
+    end
   end
 end
 
@@ -212,8 +257,23 @@ local function track_animation(ent, clip)
   throw_clips(ent, name)
   enemy_clip(ent, name)
 
-  for _, s in ipairs(CHARGE_SPELLS) do
-    charge_clip(s, ent, name)
+  local charges = CHARGE_BY_CLIP[name]
+  if charges then
+    for _, c in ipairs(charges) do
+      if enabled(c.s) and not lacks_ability(ent, c.s) then
+        start_charge(c.s, ent, c.hit)
+      end
+    end
+  end
+
+  for _, s in ipairs(RELEASE_ANIM_SPELLS) do
+    release_clip(s, ent, name)
+  end
+
+  if name == "landing_impact" and debugging() then
+    for _, s in ipairs(DIVE_LAND_SPELLS) do
+      debug_log.dive_landing(s, ent)
+    end
   end
 
   if debugging() then
@@ -268,18 +328,12 @@ end
 
 -- A sound started: an enemy's cast sound, the cast probe, a guardian's swing.
 local function track_sound(ev)
-  if not S.me then
-    return
-  end
-
   local src = field(ev, "source")
   if valid(src) and is_hero(src) and is_enemy(src) then
     cast_by_sound(ev, src)
   end
 
-  if debugging() and debug_log.probing() and valid(debug_log.probe_ent) then
-    debug_log.probe_sound(ev, src)
-  end
+  debug_log.probe_sound(ev, src)
 
   local guardian = valid(src) and try(src, "get_class_name") == GUARDIAN
   if guardian and not U.same_team(src) then

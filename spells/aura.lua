@@ -196,7 +196,6 @@ return {
     danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     cc = true, -- its blast tosses you up: Unstoppable answers it
     hero = "Graves",
-    hero_id = 76,                                 -- hero_necro.m_HeroID: names her, the particle sits on the skeleton
     image = "panorama/images/hud/abilities/necro/necro_gravestone_psd.vtex_c",
     ability = "ability_necro_gravestone",
     -- Her ultimate's skeletons (CNPC_NecroSkele) run at you and blow up ExplodeDelay 0.23 s after

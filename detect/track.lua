@@ -63,8 +63,8 @@ local function aim_throw(g)
   end
 
   local from = raise(o, BODY_Z)
-  local ok, land, path = pcall(P.predict_line, from, v, ent, from, U.line_range(ent, s))
-  if not (ok and land) then
+  local land, path = P.predict_line(from, v, ent, from, U.line_range(ent, s))
+  if not land then
     return false
   end
 
@@ -220,10 +220,9 @@ local function line_shot(g, spell, s, p)
     v = Vector(v.x, v.y, 0)
   end
 
-  local ok, land, path = pcall(P.predict_line, from, v, g.landing_ent, start, range, nil, nil,
-    spell.body)
+  local land, path = P.predict_line(from, v, g.landing_ent, start, range, nil, nil, spell.body)
   -- kept once it stops (a hit)
-  if ok and land then
+  if land then
     s.land, s.path = land, path
     s.speed = len(v)
   end
@@ -237,8 +236,8 @@ local function dash_start(g, spell, s)
   local v = P.flat_aim(g.landing_ent, spell.pitch)
   if v then
     local range = U.line_range(g.owner, spell)
-    local ok, land, path = pcall(P.predict_line, s.start, v, g.landing_ent, s.start, range, s.start)
-    if ok and land then
+    local land, path = P.predict_line(s.start, v, g.landing_ent, s.start, range)
+    if land then
       s.land, s.path = land, path
     end
   end
@@ -258,13 +257,13 @@ local function dash_stalled(g, spell, s, p)
   local charging = g.charge_until and S.now < g.charge_until
   local aim = charging and P.flat_aim(g.landing_ent, spell.pitch)
   if not aim then
-    return false
+    return nil
   end
 
   local range = U.line_range(g.owner, spell)
-  local ok, land, path = pcall(P.predict_line, p, aim, g.landing_ent, p, range, p, not spell.pitch)
-  s.charging = ok and land ~= nil
-  return ok, land, path
+  local land, path = P.predict_line(p, aim, g.landing_ent, p, range, nil, not spell.pitch)
+  s.charging = land ~= nil
+  return land, path
 end
 
 -- a dash under way: the measured lane, timed. It can steer, so it runs on from where he is now,
@@ -276,17 +275,17 @@ local function dash_moving(g, spell, s, p, v, prev, speed)
   s.speed = speed
 
   local range = U.line_range(g.owner, spell)
-  local ok, land, path = pcall(P.predict_line, p, v, g.landing_ent, s.dash_from, range, p)
+  local land, path = P.predict_line(p, v, g.landing_ent, s.dash_from, range, p)
 
   if g.mod and debugging() and S.rt - (s.dash_log or -1) > 0.5 then
     s.dash_log = S.rt
     local moved = dist(p, s.dash_from)
-    local lane = ok and land and dist(land, p, true) or 0
-    log("%s dash: %.0f u/s, %.1f of %.1f m used, lane %.1f m ahead%s", spell.name, speed,
-      moved / M, range / M, lane / M, ok and "" or (" (error: " .. tostring(land) .. ")"))
+    local lane = land and dist(land, p, true) or 0
+    log("%s dash: %.0f u/s, %.1f of %.1f m used, lane %.1f m ahead", spell.name, speed,
+      moved / M, range / M, lane / M)
   end
 
-  return ok, land, path
+  return land, path
 end
 
 -- A dash under way: its lane at the velocity `v` he moved at since `prev`.
@@ -299,15 +298,15 @@ local function dash_lane(g, spell, s, p, v, prev)
   local struck = g.strike_at and S.now < g.strike_at + 0.5
   local slow = speed < (spell.min_speed or 0) * M
 
-  local ok, land, path
+  local land, path
   if spell.min_speed and (held or struck or slow) then
-    ok, land, path = dash_stalled(g, spell, s, p)
+    land, path = dash_stalled(g, spell, s, p)
   else
-    ok, land, path = dash_moving(g, spell, s, p, v, prev, speed)
+    land, path = dash_moving(g, spell, s, p, v, prev, speed)
   end
 
   -- a dash out of range has arrived: keep the landing instead of blanking it
-  if ok and land then
+  if land then
     s.land, s.path = land, path
   end
 end
@@ -344,13 +343,13 @@ local function arc_flight(g, spell, s, p, v)
     s.lands_at = nil
   end
 
-  local ok, land, path = pcall(P.predict_arc, p, v, spell, g.landing_ent)
+  local land, path = P.predict_arc(p, v, spell, g.landing_ent)
   if spell.dive_min_speed and debugging() then
     debug_log.flight(spell, s, v)
   end
 
   local still = v.x * v.x + v.y * v.y + v.z * v.z < 100 * 100
-  if ok and land then
+  if land then
     arc_landing(g, spell, s, v, land, path)
   elseif (spell.arm or spell.untimed) and not g.mod and still then
     -- a bomb (`arm`) or trap (`untimed`, Spirit Snare) has stopped where it landed: its area is
@@ -393,11 +392,7 @@ local function windup_lane(g, spell, s, p)
 
   local range = U.line_range(g.owner, spell)
   local v = Vector(f.x * 1000, f.y * 1000, f.z * 1000)
-  local ok, land, path = pcall(P.predict_line, p, v, g.landing_ent, s.start, range, p,
-    not spell.windup)
-  if ok then
-    s.land, s.path = land, path
-  end
+  s.land, s.path = P.predict_line(p, v, g.landing_ent, s.start, range, p, not spell.windup)
 
   if not s.logged and debugging() then
     s.logged = true
@@ -479,9 +474,9 @@ local function lay_echo(e)
     return
   end
 
-  local path = P.line_path(raise(a, BODY_Z), raise(b, BODY_Z))
+  local path = { raise(a, BODY_Z), raise(b, BODY_Z) }
   local leaves = e.t + s.echo
-  local g = add_shot(s, e.pawn, path[#path], path, leaves + length / s.speed, nil,
+  local g = add_shot(s, e.pawn, path[2], path, leaves + length / s.speed, nil,
     S.rt + (leaves - S.now))
   g.fires_at = leaves
 
