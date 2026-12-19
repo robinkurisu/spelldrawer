@@ -19,8 +19,8 @@ local log = U.log
 local M = CFG.UNITS_PER_M
 local dist = P.dist
 
-local log_throttled, is_hero, who = C.log_throttled, C.is_hero, C.who
-local DASH_SPELLS, match_text, match_particle = C.DASH_SPELLS, C.match_text, C.match_particle
+local log_throttled, is_hero, is_enemy, who = C.log_throttled, C.is_hero, C.is_enemy, C.who
+local match_text, match_particle = C.match_text, C.match_particle
 local resolve_owner, lacks_ability, known_caster, note_cast_particle =
   C.resolve_owner, C.lacks_ability, C.known_caster, C.note_cast_particle
 local mod_key, modifier_group, add_shot = G.mod_key, G.modifier_group, G.add_shot
@@ -29,72 +29,35 @@ local cast_at_me, start_charge, note_preview = E.cast_at_me, E.start_charge, E.n
 local quiet = require("detect.scan").quiet
 
 -- small load-time subsets so hot particle and modifier callbacks don't scan all SPELLS
-local TARGET_PARTICLES, RELEASE_PARTICLES, CHARGE_PARTICLES, MARK_SPELLS = {}, {}, {}, {}
+local DASH_SPELLS, TARGET_PARTICLES, RELEASE_PARTICLES, CHARGE_PARTICLES, MARK_SPELLS = {}, {}, {}, {}, {}
 for _, s in ipairs(SPELLS) do
-  if s.target_particles then
-    TARGET_PARTICLES[#TARGET_PARTICLES + 1] = s
-  end
-
-  if s.release_particle then
-    RELEASE_PARTICLES[#RELEASE_PARTICLES + 1] = s
-  end
-
-  if s.charge_particle then
-    CHARGE_PARTICLES[#CHARGE_PARTICLES + 1] = s
-  end
-
-  if s.mark_modifier and not s.modifier then
-    MARK_SPELLS[#MARK_SPELLS + 1] = s
-  end
+  if s.dash_particle then DASH_SPELLS[#DASH_SPELLS + 1] = s end
+  if s.target_particles then TARGET_PARTICLES[#TARGET_PARTICLES + 1] = s end
+  if s.release_particle then RELEASE_PARTICLES[#RELEASE_PARTICLES + 1] = s end
+  if s.charge_particle then CHARGE_PARTICLES[#CHARGE_PARTICLES + 1] = s end
+  if s.mark_modifier and not s.modifier then MARK_SPELLS[#MARK_SPELLS + 1] = s end
 end
 
 local spare = 0 -- negative keys for tells still playing past a released particle index
 
--- the entry whose `dash_particle` this is
-local function dash_spell(low)
-  for _, s in ipairs(DASH_SPELLS) do
-    if low:find(s.dash_particle, 1, true) then
-      return s
-    end
+local function find_spell(list, field_name, low)
+  for _, s in ipairs(list) do
+    if low:find(s[field_name], 1, true) then return s end
   end
-
-  return nil
 end
 
 -- `dash_particle`: starts a dash's track the instant it begins, which a scan can step over; the
 -- modifier poll then carries it. True when the particle was a dash's.
 local function start_dash(low, owner)
-  local s = dash_spell(low)
-  if not s then
-    return false
-  end
-
-  if not (valid(owner) and is_hero(owner)) or lacks_ability(owner, s) then
-    return true
-  end
-
-  if s.echo and not note_echo(s, owner) then
-    return true
-  end
+  local s = find_spell(DASH_SPELLS, "dash_particle", low)
+  if not s then return false end
+  if not (valid(owner) and is_hero(owner)) or lacks_ability(owner, s) then return true end
+  if s.echo and not note_echo(s, owner) then return true end
 
   modifier_group(S.groups, s, owner, S.now)
-  -- read his abilities and start sampling now
   S.next_scan = 0
-  if debugging() then
-    log("%s started by its dash particle on %s", s.name, who(owner))
-  end
-
+  if debugging() then log("%s started by its dash particle on %s", s.name, who(owner)) end
   return true
-end
-
--- `target_particles`: a tell made on its target (Soul Exchange's screen effect) means you are
--- the target, now
-local function check_target_tells(name)
-  for _, s in ipairs(TARGET_PARTICLES) do
-    if match_text(name, s.target_particles) then
-      cast_at_me(s, U.short_name(name))
-    end
-  end
 end
 
 -- `release_particle`: the burst a wind-up ends in ends its charge, whatever clip played
@@ -104,30 +67,16 @@ local function end_charges(low, owner)
       local pawn = valid(owner) and owner or known_caster(s)
       local g = valid(pawn) and S.groups[mod_key(s, pawn)]
       if g and g.charge_until then
-        g.strike_at = nil
-        g.charge_until = nil
+        g.strike_at, g.charge_until = nil, nil
       end
     end
   end
 end
 
--- the entry whose `charge_particle` this is
-local function charge_spell(low)
-  for _, s in ipairs(CHARGE_PARTICLES) do
-    if low:find(s.charge_particle, 1, true) then
-      return s
-    end
-  end
-
-  return nil
-end
-
 -- `charge_particle`: a held dash's charge. True when the particle was one.
 local function start_held_charge(low, owner)
-  local s = charge_spell(low)
-  if not s then
-    return false
-  end
+  local s = find_spell(CHARGE_PARTICLES, "charge_particle", low)
+  if not s then return false end
 
   local pawn = owner or known_caster(s)
   if valid(pawn) and is_hero(pawn) and not lacks_ability(pawn, s) then
@@ -218,7 +167,7 @@ local function track_particle(d)
 
   local ent = d.entity or d.entity_for_modifiers
   local owner = resolve_owner(ent)
-  local low = d.name:lower()
+  local low = U.lower(d.name)
 
   if d.name:find("_preview", 1, true) and valid(owner) then
     note_preview(owner, low)
@@ -229,19 +178,19 @@ local function track_particle(d)
   end
 
   note_cast_particle(low, owner)
-  if start_dash(low, owner) then
-    return
-  end
+  if start_dash(low, owner) then return end
 
   -- one made on a body is seen by everyone: on another hero, it is his
   if not valid(owner) or handle(owner) == handle(S.me) then
-    check_target_tells(d.name)
+    for _, s in ipairs(TARGET_PARTICLES) do
+      if match_text(d.name, s.target_particles) then
+        cast_at_me(s, U.short_name(d.name))
+      end
+    end
   end
 
   end_charges(low, owner)
-  if start_held_charge(low, owner) then
-    return
-  end
+  if start_held_charge(low, owner) then return end
 
   open_event(d, ent, owner, low)
 end
@@ -250,16 +199,11 @@ end
 -- as soon as both are known, its front leaving now at `speed`: it hits too soon for a scan.
 local function lay_path_cps(r)
   local pc = r.spell.path_cps
-  local a = pc and r.cps[pc[1]]
-  local b = pc and r.cps[pc[2]]
-  if not (a and b) or r.pathed then
-    return
-  end
+  local a, b = pc and r.cps[pc[1]], pc and r.cps[pc[2]]
+  if not (a and b) or r.pathed then return end
 
   local owner = r.owner or known_caster(r.spell)
-  if not owner or who(owner) ~= "an enemy" then
-    return
-  end
+  if not owner or not is_enemy(owner) then return end
 
   r.pathed = true
   local length = dist(a.origin, b.origin)

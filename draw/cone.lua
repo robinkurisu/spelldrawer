@@ -39,29 +39,10 @@ local function cone_timing(rec, spell)
   return since, hit, charged
 end
 
--- Debug Mode: what aims the cone and how far it reaches ("default": the caster's ability didn't
--- read, so no upgrade is in the reach); once a second at most
-local function log_cone(spell, owner, src, r)
-  cone_logged_at = S.now
-  U.log("%s cone aimed by %s, %.1f m (%s)", spell.name, src, r / CFG.UNITS_PER_M,
-    U.ability_number(owner, spell, spell.range_prop) and "read" or "default")
-end
-
 -- the fan: filled, its two sides, and a wave rolling out to its reach, at its end as it hits when
 -- that is known (it leaves him `sweep_from` s in); a timed fan fills up behind its wave
 local function draw_cone_fan(o, feet, r, back, yaw, half, since, hit, spell)
-  D.ground_fan(o, r, yaw - half, yaw + half, CONE_STEPS, WHITE, 30, back)
-
-  -- its two sides, in pieces, so they show with the caster off screen too
-  for _, a in ipairs({ yaw - half, yaw + half }) do
-    local side = {}
-    local n = D.bands(r - back)
-    for k = 0, n do
-      side[k + 1] = D.ground_point(o, back + (r - back) * k / n, a) or false
-    end
-
-    D.stroke(side, D.rgba(WHITE, 220), 2)
-  end
+  D.ground_fan(o, r, yaw - half, yaw + half, CONE_STEPS, WHITE, 30, back, true)
 
   local p = (S.rt / C.PULSE_PERIOD) % 1
   local lead = spell.sweep_from or 0
@@ -109,7 +90,9 @@ local function draw_cone(rec, owner, spell)
   local r = U.ability_value(owner, spell, spell.range_prop, spell.range or CFG.CONE_RANGE)
   -- abs: curtime restarts on each map
   if debugging() and math.abs(S.now - cone_logged_at) > 1 then
-    log_cone(spell, owner, src, r)
+    cone_logged_at = S.now
+    U.log("%s cone aimed by %s, %.1f m (%s)", spell.name, src, r / CFG.UNITS_PER_M,
+      U.ability_number(owner, spell, spell.range_prop) and "read" or "default")
   end
 
   o = Vector(o.x, o.y, o.z + 4) -- just above the floor, so it doesn't flicker into it
@@ -120,7 +103,7 @@ local function draw_cone(rec, owner, spell)
   -- him, cut off at him
   local back = spell.base and spell.base * CFG.UNITS_PER_M / math.tan(half) or 0
   local feet = o
-  o = Vector(o.x - math.cos(yaw) * back, o.y - math.sin(yaw) * back, o.z)
+  if back > 0 then o = Vector(o.x - math.cos(yaw) * back, o.y - math.sin(yaw) * back, o.z) end
   r = r + back
   C.zone({
     kind = "cone",

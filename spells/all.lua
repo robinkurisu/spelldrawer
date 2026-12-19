@@ -64,7 +64,9 @@ for _, group in ipairs({
 }) do
   local motion = group[1]
   for _, s in ipairs(group[2]) do
-    s.motion = s.motion or motion
+    s.motion = motion
+    local p = s.projectile or s.warning or s.cone_particle
+    if not s.particles and p then s.particles = { p } end
     SPELLS[#SPELLS + 1] = s
   end
 end

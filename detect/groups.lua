@@ -144,30 +144,14 @@ local function control_point(cps, n)
   return found
 end
 
--- where a tell's area lies: its first control point (or `warning_cp`), on the floor
-local function note_warning(g, cps, spell)
-  local cp
-  if spell.warning_cp then
-    -- the area is on another control point (Captivating Read's CP1)
-    cp = control_point(cps, spell.warning_cp)
-  else
-    cp = cps and cps[1]
-  end
-
-  if cp then
-    g.warning = ground_below(cp.origin, g.owner)
-  end
-end
-
 -- takes in one of a group's particles: the entity it follows, its warning spot, its size
 local function note_particle(g, e, name, cps, spell)
   add_particle(g, name, cps)
-  local low = (name or ""):lower()
+  local low = U.lower(name) or ""
 
   -- a `carried` ring (Sticky Bomb) follows whoever its particle is on
   if spell.carried and valid(e) then
-    g.caster = e
-    g.mod_at = S.now
+    g.caster, g.mod_at = e, S.now
   end
 
   local is_proj = spell.projectile and low:find(spell.projectile, 1, true)
@@ -176,7 +160,8 @@ local function note_particle(g, e, name, cps, spell)
   end
 
   if spell.warning and low:find(spell.warning, 1, true) and not g.warning then
-    note_warning(g, cps, spell)
+    local cp = spell.warning_cp and control_point(cps, spell.warning_cp) or cps and cps[1]
+    if cp then g.warning = ground_below(cp.origin, g.owner) end
   end
 
   -- `radius_cp`: the tell sizes its area by that point's x, if it is a sane 50-2000 u

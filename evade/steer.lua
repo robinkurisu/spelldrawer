@@ -29,6 +29,7 @@ local buttons, key_names, axes = K.buttons, K.key_names, K.axes
 local ARRIVE = 20 -- units from a path point that count as having reached it
 local PARRY_ROOT = 0.42 -- no dash goes before this far into a parry (from its tap): it fails until then
 local GUARD_LOOK = 0.15 -- seconds of walking ahead the guard checks: about how far you take to stop
+local ZERO = { x = 0, y = 0 }
 
 local held = nil -- the direction keys the last command held for the dodge
 local steer_logged_at = -math.huge -- when Debug Mode last logged the walk
@@ -61,7 +62,7 @@ local function guard(cmd)
 
   yaw = math.rad(yaw)
   -- your run carries you on GUARD_LOOK whatever keys you let go, and runs past EMaxMoveSpeed
-  local run = frame.motion or { x = 0, y = 0 }
+  local run = frame.motion or ZERO
   local ahead = math.max(H.speed_stat("EMaxMoveSpeed", WALK_SPEED),
     sqrt(run.x * run.x + run.y * run.y)) * GUARD_LOOK
   if not walks_into(o, yaw, run, ahead, down) then
@@ -109,10 +110,11 @@ local function sample_crawl(cmd)
   end
 end
 
--- The keys that walk you to the plan's next path point, whatever way you are looking: forward along
--- the camera, left across it (+y is left of +x), snapped to the 8 key directions. Returns the keys,
--- the analog values as a keyboard sends them, and the camera yaw (degrees) with its source; nil
--- when there, or with no camera.
+local function snap_axis(v, t)
+  return v > t and 1 or v < -t and -1 or 0
+end
+
+-- The keys that walk you to the plan's next path point, snapped to the 8 key directions.
 local function path_keys(cmd, p, o)
   local path = p.path
   while p.k < #path and (path[p.k].x - o.x) ^ 2 + (path[p.k].y - o.y) ^ 2 < ARRIVE * ARRIVE do
@@ -122,128 +124,81 @@ local function path_keys(cmd, p, o)
   local n = path[p.k]
   local dx, dy = n.x - o.x, n.y - o.y
   local yaw, yaw_src = H.camera_yaw(cmd)
-  if dx * dx + dy * dy < 1 or not yaw then
-    return nil
-  end
+  if dx * dx + dy * dy < 1 or not yaw then return nil end
 
   local r = math.rad(yaw)
   local f = dx * math.cos(r) + dy * math.sin(r)
   local l = dy * math.cos(r) - dx * math.sin(r)
-  local m = math.max(abs(f), abs(l))
-  -- a key is held when its axis is within 22.5 deg of the way to go
-  local function key(v)
-    return v > 0.414 * m and 1 or v < -0.414 * m and -1 or 0
-  end
-
-  f, l = key(f), key(l)
+  local t = 0.414 * math.max(abs(f), abs(l)) -- within 22.5 deg of the way to go
+  f, l = snap_axis(f, t), snap_axis(l, t)
   local keys = (f > 0 and IN.IN_FORWARD or f < 0 and IN.IN_BACK or 0)
     | (l > 0 and IN.IN_MOVELEFT or l < 0 and IN.IN_MOVERIGHT or 0)
   return keys, f, l, yaw, yaw_src
 end
 
--- A dash plan's dash, tapped once along with the direction keys, which went down a command before
--- so it goes the way they point; the plan is kept until it is done. Not while a parry roots you,
--- nor into your cast (`casting`, or the game reading you busy within 2 s of your own spell key),
--- nor while you are rooted.
-local function try_dash(cmd, p, o, keys, was_held, charging, acting)
-  if was_held ~= keys then
-    return
+-- logs once per plan when your own cast holds a dash or escape spell back; returns true if held
+local function held_by_cast(p, what, busy)
+  if not busy then return false end
+  if debugging() and not p.cast_told then
+    U.log("dodge: %s, you are casting (%s)", what, busy)
   end
 
-  -- a heavy melee's parry sets no S.parry: timed from its tap the same. abs: curtime restarts on
-  -- each map
+  p.cast_told = true
+  return true
+end
+
+-- A dash plan's dash, tapped once along with the direction keys.
+local function try_dash(cmd, p, o, keys, was_held, charging, acting, pin)
+  if was_held ~= keys or pin then return end
+
   local rooted = S.parry and S.now - S.parry.from < PARRY_ROOT
     and S.now < S.parry.to + tuning.parry_lag
-  if rooted or abs(S.now - frame.melee_tap) < PARRY_ROOT then
-    return
-  end
-
-  local busy = charging or Cast.casting(cmd, p.dire) or acting
-  if busy then
-    if debugging() and not p.cast_told then
-      U.log("dodge: dash not tapped, you are casting (%s)", busy)
-    end
-
-    p.cast_told = true
-    return
-  end
-
-  if H.pinned(frame.mods) then
+  if rooted or abs(S.now - frame.melee_tap) < PARRY_ROOT then return end
+  if held_by_cast(p, "dash not tapped", charging or Cast.casting(cmd, p.dire) or acting) then
     return
   end
 
   cmd:tap(DASH_KEY)
   p.dashed, p.dashed_at, p.dash_until = true, S.now, S.now + p.dash.dur + tuning.react
   frame.last_dash = { x = o.x, y = o.y, to = p.dash, rt = S.rt, t = S.now }
-  if debugging() then
-    U.log("dodge: dash tapped, holding %s", key_names(keys))
-  end
+  if debugging() then U.log("dodge: dash tapped, holding %s", key_names(keys)) end
 end
 
--- Stunned, nothing you press goes out: no parry, dash or spell is spent on it, and each is tried
--- once it lets go if still in time. True while stunned.
-local function stunned()
-  if H.pinned(frame.mods) ~= "stunned" then
-    stun_told = false
-    return false
-  end
-
-  held = nil
-  if debugging() and not stun_told and (S.dodge or next(S.melee or {})) then
-    U.log("dodge: you are stunned, knocked down or dragged: nothing pressed until it lets go")
-  end
-
-  stun_told = true
-  return true
-end
-
--- an escape spell plan: nothing is walked, your keys stay yours. Not pressed into your cast, as a
--- parry isn't; once pressed it is its own
+-- an escape spell plan: nothing is walked, your keys stay yours.
 local function steer_spell(cmd, p, charging)
-  local busy = not p.cast_at and (charging or Cast.casting(cmd, p.dire))
-  if busy and debugging() and not p.cast_told then
-    U.log("dodge: %s not pressed, you are casting (%s)", p.spell.name, busy)
+  if not p.cast_at and held_by_cast(p, p.spell.name .. " not pressed",
+    charging or Cast.casting(cmd, p.dire)) then
+    return
   end
 
-  p.cast_told = p.cast_told or busy
-  if not busy then
-    Escape.cast(cmd, p)
-  end
+  Escape.cast(cmd, p)
 end
 
 -- walks the path, one cell centre after another, and taps a dash plan's dash
-local function steer_walk(cmd, p, was_held, charging, acting)
+local function steer_walk(cmd, p, was_held, charging, acting, pin)
   local o = U.try(S.me, "get_origin")
-  if not o then
-    return
-  end
+  if not o then return end
 
   local keys, f, l, yaw, yaw_src = path_keys(cmd, p, o)
-  if not keys then
-    return
-  end
+  if not keys then return end
 
   local yours = buttons(cmd) & MOVE_KEYS & ~keys
-  if yours ~= 0 then
-    cmd:release(yours)
-  end
+  if yours ~= 0 then cmd:release(yours) end
 
   cmd:press(keys)
   cmd.forwardmove, cmd.leftmove = f, l
   if p.mode == "dash" and not p.dashed then
-    try_dash(cmd, p, o, keys, was_held, charging, acting)
+    try_dash(cmd, p, o, keys, was_held, charging, acting, pin)
   end
 
   held = keys
 
-  -- Debug Mode, twice a second: what went out, and whether you are actually moving
   if debugging() and abs(S.now - steer_logged_at) > 0.5 then
     steer_logged_at = S.now
     local v = U.try(S.me, "get_velocity")
     U.log("dodge move: hold %s%s, fwd %d left %d, yaw %.0f from %s, speed %.0f u/s",
-      key_names(keys),
-      yours ~= 0 and (", let go of " .. key_names(yours)) or "", f, l, yaw, yaw_src,
-      v and sqrt(v.x * v.x + v.y * v.y) or -1)
+      key_names(keys), yours ~= 0 and (", let go of " .. key_names(yours)) or "", f, l, yaw,
+      yaw_src, v and sqrt(v.x * v.x + v.y * v.y) or -1)
   end
 end
 
@@ -254,50 +209,41 @@ local function steer(cmd)
   K.log_presses(cmd)
   Cast.read_wind()
 
-  -- a charge being let go for this dodge: the dash or escape spell waits until it is over
   local charging = Cast.own_spells(cmd, S.dodge)
   charging = charging and charging .. ", being let go"
-  -- busy after a spell key of yours (the dash waits on it)
   local st = EModifierState
   local acting = abs(S.now - frame.spell_key_at) < 2 and st
     and U.try(S.me, "has_modifier_state", st.MODIFIER_STATE_BUSY_WITH_ACTION) == true
     and "busy after your spell key"
-  if acting or Cast.winding() or Cast.channeling() then
-    sample_crawl(cmd)
-  end
+  if acting or Cast.winding() or Cast.channeling() then sample_crawl(cmd) end
 
-  if stunned() then
+  local pin = H.pinned(frame.mods)
+  if pin == "stunned" then
+    held = nil
+    if debugging() and not stun_told and (S.dodge or next(S.melee or {})) then
+      U.log("dodge: you are stunned, knocked down or dragged: nothing pressed until it lets go")
+    end
+
+    stun_told = true
     return
   end
 
+  stun_told = false
   Parry.parry_melee(cmd)
 
   local was_held = held
-  held = nil -- the direction keys this command holds for the dodge, if it gets to hold any
+  held = nil
   local p = S.dodge
-  -- also while a spell cast at you waits for its parry
-  if not p or p.targeted then
-    guard(cmd)
-  end
-
-  if not p then
-    return
-  end
+  if not p or p.targeted then guard(cmd) end
+  if not p then return end
 
   if p.mode == "counterspell" then
     Parry.parry(cmd, p)
-    if p.parried or not p.path then
-      return -- else walk away until it is tapped (`lingers`)
-    end
+    if p.parried or not p.path then return end
   end
 
-  if p.mode == "spell" then
-    return steer_spell(cmd, p, charging)
-  end
-
-  if p.path and p.mode ~= "none" then
-    steer_walk(cmd, p, was_held, charging, acting)
-  end
+  if p.mode == "spell" then return steer_spell(cmd, p, charging) end
+  if p.path and p.mode ~= "none" then steer_walk(cmd, p, was_held, charging, acting, pin) end
 end
 
 return {

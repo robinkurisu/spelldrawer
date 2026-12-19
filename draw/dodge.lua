@@ -5,69 +5,39 @@ local U = require("utils.all")
 local C = require("draw.common")
 local D = require("draw.shapes")
 
-local S = U.state
-local fmt = U.fmt
+local S, fmt = U.state, U.fmt
 
 local SAFE = Color(90, 230, 130) -- the dodge's safe spot and path
 local BLOCKED = Color(160, 160, 160, 110) -- a cell you can't stand on or step to
 local DASH = Color(90, 190, 255) -- a dash, where walking is too slow
 local COUNTER = Color(190, 120, 255) -- a Counterspell parry, where no move gets you out
-local HOT = Color(255, 85, 85) -- a cell in danger, and no escape: red, as white reads as the grey of BLOCKED
+local HOT = Color(255, 85, 85) -- a cell in danger, and no escape
+local HOT_CELL, SAFE_CELL = D.rgba(HOT, 120), D.rgba(SAFE, 120)
+local MODE_COLOR = { dash = DASH, spell = DASH, counterspell = COUNTER, none = HOT }
 
--- every cell the search looked at: red in danger, grey where you can't stand or step, green safe;
--- expanded cells bigger
+-- every cell the search looked at: red in danger, grey blocked, green safe; expanded cells bigger
 local function draw_cells(plan)
   for _, c in pairs(plan.cells) do
     local p = D.project(Vector(c.x, c.y, c.z + 4))
     if p then
-      local color = c.blocked and BLOCKED or D.rgba(c.hot and HOT or SAFE, 120)
-      Render.FilledCircle(p, c.done and 3 or 2, color)
+      Render.FilledCircle(p, c.done and 3 or 2, c.blocked and BLOCKED or c.hot and HOT_CELL or SAFE_CELL)
     end
   end
 end
 
--- the color of what the dodge decided: green to walk, blue to dash, purple to parry with
--- Counterspell, red when nothing works and nothing is sent
-local function plan_color(plan)
-  if plan.mode == "dash" or plan.mode == "spell" then
-    return DASH
-  end
-
-  if plan.mode == "counterspell" then
-    return COUNTER
-  end
-
-  if plan.mode == "none" then
-    return HOT
-  end
-
-  return SAFE
-end
-
--- seconds as "0.00 s", or "?" when not known
 local function secs(t)
   return t and fmt("%.2f s", t) or "?"
 end
 
 -- what the dodge decided, and when the spell hits
 local function plan_label(plan)
-  if plan.mode == "dash" then
-    return fmt("dash, hits in %s", secs(plan.t))
-  end
-
-  if plan.mode == "spell" then
-    return fmt("%s, hits in %s", plan.spell.name, secs(plan.t))
-  end
-
-  if plan.mode == "counterspell" then
-    return fmt("%s, hits in %s", plan.parried and "parried" or "Counterspell", secs(plan.t))
-  end
-
-  if plan.mode == "none" then
-    return fmt("no escape, hits in %s: %s", secs(plan.t), plan.why or "?")
-  end
-
-  return fmt("walk %s, hits in %s", secs(plan.walk), secs(plan.t))
+  local m = plan.mode
+  local head = m == "dash" and "dash"
+    or m == "spell" and plan.spell.name
+    or m == "counterspell" and (plan.parried and "parried" or "Counterspell")
+    or m == "none" and "no escape"
+    or "walk " .. secs(plan.walk)
+  return fmt("%s, hits in %s%s", head, secs(plan.t), m == "none" and ": " .. (plan.why or "?") or "")
 end
 
 -- the path, the point it walks to now, and the safe spot, pulsing
@@ -93,13 +63,9 @@ end
 -- Evade Path: the dodge's plan, drawn
 local function draw_dodge(plan)
   draw_cells(plan)
-  local col = plan_color(plan)
-  local goal = plan.goal
-  if goal then
-    draw_goal(plan, goal, col)
-  end
-
-  local spot = goal or plan.from
+  local col = MODE_COLOR[plan.mode] or SAFE
+  if plan.goal then draw_goal(plan, plan.goal, col) end
+  local spot = plan.goal or plan.from
   if spot then
     D.world_label(Vector(spot.x, spot.y, spot.z + 4), plan_label(plan), col, 8, -8, true)
   end

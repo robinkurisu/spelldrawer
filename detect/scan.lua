@@ -4,24 +4,18 @@
 
 local U = require("utils.all")
 local SPELLS = require("spells.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local menu = require("menu.controls")
 local P = require("detect.predict")
 local C = require("detect.caster")
 local G = require("detect.groups")
 
-local CFG = U.CFG
-local S = U.state
-local try = U.try
-local valid = U.valid
-local handle = U.handle
-local log = U.log
-local M = CFG.UNITS_PER_M
-local dist2 = P.dist2
+local CFG, S, try, valid, handle, log = U.CFG, U.state, U.try, U.valid, U.handle, U.log
+local ui, debugging = menu.ui, menu.debugging
+local M, dist2 = CFG.UNITS_PER_M, P.dist2
 
-local PAWN = C.PAWN
-local is_hero, who = C.is_hero, C.who
-local match_particle, match_class = C.match_particle, C.match_class
-local class_named, casting_spell, in_cast = C.class_named, C.casting_spell, C.in_cast
+local PAWN, is_hero, who = C.PAWN, C.is_hero, C.who
+local match_particle, match_class, casting_spell, in_cast =
+  C.match_particle, C.match_class, C.casting_spell, C.in_cast
 local resolve_owner, pawn_id, lacks_ability = C.resolve_owner, C.pawn_id, C.lacks_ability
 local note_holders, known_caster, cast_of = C.note_holders, C.known_caster, C.cast_of
 local group_for, modifier_group, proj_key = G.group_for, G.modifier_group, G.proj_key
@@ -30,15 +24,15 @@ local samples = require("detect.track").samples
 
 local carriers = {} -- handle -> a non-hero entity the walk found carrying a spell
 local quiet = {} -- class -> walk looks in a row that found nothing; false: never skipped
-local walk = { i = 1, n = 0, per = 0, round = 0, seen = {} } -- the walk over every entity, a share per frame (see walk_step)
+local walk = { i = 1, n = 0, per = 0, round = 0, seen = {} } -- the walk over every entity, a share per frame
 local scan_ctx -- the last scan's range, for the walk; nil until a scan ran
 local pawns_by -- how heroes were last found, logged when it changes
 local mod_pawns = nil -- enemy heroes that can wear a tracked modifier, refreshed every scan
 local near_pawns = {} -- hero handle -> in range on last scan, for the per-frame modifier poll
 
--- Per-frame modifier poll state: static load-time spell subsets, cached modifier matches
-local mod_on = {} -- hero handle -> spell id -> whether its modifier was on at the last read
-local prev_on = {} -- the same, as read the last time: to tell a modifier just come on
+-- Per-frame modifier poll state: per-hero generation counters avoid per-frame MOD_SPELLS resets
+local mod_on = {} -- hero handle -> { _gen, _seq, [spell_id] = gen }
+local poll_seq = 0 -- incremented each frame in scan() so newly-discovered heroes are polled once
 local hit_cache = {} -- lowered modifier name -> matching MOD_SPELLS
 local MOD_SPELLS, CAST_POLL_SPELLS = {}, {}
 for _, s in ipairs(SPELLS) do
@@ -54,7 +48,7 @@ end
 
 local function is_on(h, s)
   local on = mod_on[h or 0]
-  return on and on[s.id]
+  return on and on[s.id] == on._gen
 end
 
 local function wearable(s, id)
@@ -66,9 +60,7 @@ local function name_hits(low)
   if hit == nil then
     hit = {}
     for _, s in ipairs(MOD_SPELLS) do
-      if low:find(s.modifier_low, 1, true) then
-        hit[#hit + 1] = s
-      end
+      if low:find(s.modifier_low, 1, true) then hit[#hit + 1] = s end
     end
 
     hit_cache[low] = hit
@@ -81,23 +73,14 @@ local function read_modifiers(e)
   local h = handle(e) or 0
   local on_e = mod_on[h]
   if not on_e then
-    on_e = {}
+    on_e = { _gen = 0 }
     mod_on[h] = on_e
   end
 
-  local id = pawn_id(e)
-  local prev = prev_on[h]
-  if not prev then
-    prev = {}
-    prev_on[h] = prev
-  end
+  local g = on_e._gen + 1
+  on_e._gen, on_e._seq = g, poll_seq
 
-  for _, s in ipairs(MOD_SPELLS) do
-    prev[s.id] = on_e[s.id] == true
-    on_e[s.id] = false
-  end
-
-  local started = false
+  local id, started = pawn_id(e), false
   local mods = valid(e) and try(e, "get_modifiers")
   if type(mods) == "table" then
     for _, m in ipairs(mods) do
@@ -105,11 +88,9 @@ local function read_modifiers(e)
       if low then
         for _, s in ipairs(name_hits(low)) do
           if wearable(s, id) then
-            if not prev[s.id] then
-              started = true
-            end
-
-            on_e[s.id] = true
+            local prev = on_e[s.id]
+            if prev ~= g - 1 and prev ~= g then started = true end
+            on_e[s.id] = g
           end
         end
       end
@@ -122,9 +103,7 @@ end
 local function modifier_started()
   local started = false
   for _, e in ipairs(mod_pawns or S.pawns or {}) do
-    if read_modifiers(e) then
-      started = true
-    end
+    if read_modifiers(e) then started = true end
   end
 
   return started
@@ -133,16 +112,8 @@ end
 local function modifier_pawns()
   local ids, holds, any_hero = {}, {}, false
   for _, s in ipairs(MOD_SPELLS) do
-    if s.hero_id then
-      ids[s.hero_id] = true
-    else
-      any_hero = true
-    end
-
-    for _, e in ipairs(S.holders[s] or {}) do
-      holds[e] = true
-    end
-
+    if s.hero_id then ids[s.hero_id] = true else any_hero = true end
+    for _, e in ipairs(S.holders[s] or {}) do holds[e] = true end
     if s.carried then
       for _, p in ipairs(S.pawns) do
         if pawn_id(p) == s.hero_id and HERO_LIB.is_same_team(S.me, p) ~= true then
@@ -155,27 +126,12 @@ local function modifier_pawns()
   local list = {}
   for _, p in ipairs(S.pawns) do
     local id = pawn_id(p)
-    local can_wear = any_hero or id <= 0 or ids[id] or holds[p]
-    if can_wear and HERO_LIB.is_same_team(S.me, p) ~= true then
-      table.insert(list, p)
+    if (any_hero or id <= 0 or ids[id] or holds[p]) and HERO_LIB.is_same_team(S.me, p) ~= true then
+      list[#list + 1] = p
     end
   end
 
   return list
-end
-
-local function same_poll(old_pawns)
-  if not old_pawns or #old_pawns ~= #mod_pawns then
-    return false
-  end
-
-  for i = 1, #old_pawns do
-    if handle(old_pawns[i]) ~= handle(mod_pawns[i]) then
-      return false
-    end
-  end
-
-  return true
 end
 
 local function own_shot_seen(g)
@@ -205,18 +161,6 @@ local function hold_charge(g)
   end
 end
 
-local function poll_holders(s)
-  for _, e in ipairs(S.holders[s] or {}) do
-    local h = valid(e) and handle(e)
-    if h and near_pawns[h] then
-      local casting = (s.aim or s.windup) and in_cast(e, s)
-      if is_on(h, s) or casting then
-        modifier_group(S.groups, s, e, S.now, casting)
-      end
-    end
-  end
-end
-
 -- Every frame, after scan: keeps charges alive, and catches modifiers on the heroes the scan
 -- listed. A dash can start and end between two scans (Leaping Slash's takes 0.15 s).
 local function track_modifiers()
@@ -227,7 +171,13 @@ local function track_modifiers()
   end
 
   for _, s in ipairs(CAST_POLL_SPELLS) do
-    poll_holders(s)
+    for _, e in ipairs(S.holders[s] or {}) do
+      local h = valid(e) and handle(e)
+      if h and near_pawns[h] then
+        local casting = (s.aim or s.windup) and in_cast(e, s)
+        if is_on(h, s) or casting then modifier_group(S.groups, s, e, S.now, casting) end
+      end
+    end
   end
 end
 
@@ -314,13 +264,19 @@ local function entity_spell(e, cls)
   return spell, matched, particles and #particles or 0
 end
 
+-- Profile: adds the time since `t0` under `name`; returns the clock now (nil with Profile off)
+local function lap(name, t0)
+  if not t0 then return nil end
+  local t = U.clock()
+  S.prof_add(name, t - t0)
+  return t
+end
+
 -- lists every entity for a new walk round; false when the list doesn't read
 local function start_walk_round()
   local t0 = S.prof_add and U.clock()
   local ok, all = pcall(entity_list.get_all)
-  if t0 then
-    S.prof_add("scan: walk list", U.clock() - t0)
-  end
+  lap("scan: walk list", t0)
 
   if not ok or type(all) ~= "table" then
     walk.all = nil
@@ -340,13 +296,11 @@ end
 local function walk_look(e, me_o)
   -- the list is a round old: the entity may be gone
   local cls = valid(e) and try(e, "get_class_name")
-  if not cls or cls == PAWN then
-    return false
-  end
+  if not cls or cls == PAWN then return false end
 
   local q = quiet[cls]
   if q == nil then
-    q = not class_named(cls) and 0
+    q = not match_class(nil, cls) and 0
     quiet[cls] = q
   end
 
@@ -410,17 +364,6 @@ local function walk_step()
   end
 
   return found
-end
-
--- Profile: adds the time since `t0` under `name`; returns the clock now (nil with Profile off)
-local function lap(name, t0)
-  if not t0 then
-    return nil
-  end
-
-  local t = U.clock()
-  S.prof_add(name, t - t0)
-  return t
 end
 
 -- an instant melee cone has only its swing particle to go by
@@ -559,10 +502,14 @@ local function event_owner(idx, ev)
   return owner
 end
 
+local function cmp_cp(a, b) return a.cp < b.cp end
+
 -- puts particle event `ev` into its group; tells and wall hands get an instance of their own
-local function group_event(groups, idx, ev, owner, cps)
-  local spell = ev.spell
-  local low = ev.low or ev.name:lower()
+local function group_event(groups, idx, ev, owner)
+  local spell, low = ev.spell, ev.low
+  local cps = {}
+  for _, cp in pairs(ev.cps) do cps[#cps + 1] = cp end
+  table.sort(cps, cmp_cp) -- CP0 first
 
   -- a ground tell and a wall's hand are instances of their own: grouped by entity, every cast
   -- shared the first one's start time
@@ -616,19 +563,8 @@ end
 
 -- one particle event, into its caster's group; not an on-hit effect, nor one with no owner
 local function read_event(groups, idx, ev)
-  local cps = {}
-  for _, cp in pairs(ev.cps) do
-    table.insert(cps, cp)
-  end
-
-  table.sort(cps, function(a, b) return a.cp < b.cp end) -- CP0 first
-
   local owner = event_owner(idx, ev)
-
-  -- an on-hit effect on a victim, or a carried ring of yours or an ally's: not drawn
-  if ev.cast_by == false then
-    return
-  end
+  if ev.cast_by == false then return end
 
   local spell = ev.spell
   if valid(ev.ent) and is_hero(ev.ent) and not spell.carried and lacks_ability(ev.ent, spell) then
@@ -644,7 +580,7 @@ local function read_event(groups, idx, ev)
     return
   end
 
-  group_event(groups, idx, ev, owner, cps)
+  group_event(groups, idx, ev, owner)
 end
 
 -- S.pawns: every hero on the map, and which spells each holds
@@ -704,28 +640,18 @@ end
 -- scans it only takes the walk's next step.
 local function scan()
   local t = S.prof_add and U.clock()
+  poll_seq = poll_seq + 1
   local started = modifier_started()
   t = lap("scan: modifier read", t)
 
   if S.now < S.next_scan and not started then
-    if walk_step() then
-      S.next_scan = 0 -- a new carrier: read and drawn next frame
-    end
-
+    if walk_step() then S.next_scan = 0 end
     lap("scan: walk", t)
     return
   end
 
   S.next_scan = S.now + CFG.SCAN_EVERY
-
-  -- what modifier_started just read
-  local old_pawns = mod_pawns
-
-  S.pawn_ids = {}
-  S.holders = {}
-  S.pawns = {}
-  mod_pawns = nil
-  near_pawns = {}
+  S.pawn_ids, S.holders, S.pawns, mod_pawns, near_pawns = {}, {}, {}, nil, {}
 
   local groups = {}
   local md = ui.sp_dist:Get() or 0
@@ -734,8 +660,9 @@ local function scan()
   -- heroes first: known_caster reads them, and an ownerless carrier can come before them
   scan_heroes()
   mod_pawns = modifier_pawns()
-  if not same_poll(old_pawns) then
-    modifier_started()
+  for _, e in ipairs(mod_pawns) do
+    local on_e = mod_on[handle(e) or 0]
+    if not on_e or on_e._seq ~= poll_seq then read_modifiers(e) end
   end
 
   t = lap("scan: heroes", t)

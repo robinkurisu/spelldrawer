@@ -231,7 +231,6 @@ return {
     -- spirit steal within ExplodeRadius 3.5 m. Its way out is dodged, the hit timed late for the wait.
     -- shortcut: steered to where her aim meets the world, its lane as wide as the burst, since it can
     -- end anywhere along her aim
-    particles = { "baba_bubbling_brew_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off _explode
     projectile = "baba_bubbling_brew_projectile.vpcf",
     classes = { "bubblingbrew_projectile" },      -- CCitadel_Projectile_BubblingBrew, found by it (2026-11-13)
     -- Timed by its flight alone it read "hits in 0.00 s" as it was found, and no dash was tried. In game
@@ -256,7 +255,6 @@ return {
     ability = "citadel_ability_hook",
     -- The hook flies as a bullet (m_mapWeaponInfos.primary), not an entity, so there are no `classes`:
     -- on_bullet_create matches it by `ability`, and its tracer particle is followed like Malice's.
-    particles = { "bebop_hook_bullet.vpcf" },     -- m_szBulletTravelTracerParticle
     projectile = "bebop_hook_bullet.vpcf",        -- the .vpcf keeps it off bebop_hook_bullet_chain.vpcf
     skip = {
       "bebop_hook_bullet_chain",                -- m_szBulletLinkParticle: the chain rope
@@ -328,7 +326,6 @@ return {
     -- citadel_projectile, so the particle is what identifies it and `classes` names the
     -- ability class instead (server.dll registers citadel_ability_nano_clustergrenade).
     classes = { "citadel_ability_nano_clustergrenade" },
-    particles = { "nano_cluster_grenade.vpcf" },   -- m_mapProjectileInfos.primary.m_particle
     projectile = "nano_cluster_grenade.vpcf",      -- the .vpcf suffix keeps it off its variants
     skip = {
       "nano_cluster_grenade_explosion",          -- m_ExplodeParticle and its child parts
@@ -368,7 +365,6 @@ return {
     -- The orb flies as a bullet (m_mapWeaponInfos.primary, m_flBulletSpeed 2000) and homes, so there
     -- are no `classes`: on_bullet_create matches it by `ability` and its tracer is followed like
     -- Malice's knife or the hook.
-    particles = { "unicorn_ball_projectile.vpcf" }, -- m_szBulletTravelTracerParticle
     projectile = "unicorn_ball_projectile.vpcf",    -- the .vpcf keeps it off the _core and _trail children
     skip = {
       "unicorn_ball_charge",                      -- m_ChargeParticle: on Celeste while charging
@@ -413,7 +409,6 @@ return {
     -- stuck where it hits (PBF_StickToWorld). It blows ProjectileFuse 3 s after the throw
     -- (PBF_DetonateOnLifetimeExpire), or as soon as he shoots it: in the replay (2026-11-09 18-08,
     -- a sandbox Doorman bot) every bell blew 0.58-0.68 s after the cast, for 55 (ExplosionDamage)
-    particles = { "doorman_bell_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off its children
     projectile = "doorman_bell_projectile.vpcf",
     -- shortcut: the drag curve read as a per-tick speed factor stops it ~47 m out, in the air if it
     -- hits nothing first; unmeasured, Debug Mode logs how far it flew when it blows
@@ -439,7 +434,6 @@ return {
     -- A cart entity (m_mapProjectileInfos.primary, _class projectile_doorman_cart_projectile) rolled
     -- along the ground (m_flDistanceAboveGround 15 u, pitch held to 25 deg) at m_flSpeed 1000 u/s;
     -- it scoops up the first enemy hero it touches and carries him on
-    particles = { "doorman_cart_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off _allied and _cast
     projectile = "doorman_cart_projectile.vpcf",
     range_prop = "AbilityCastRange",              -- 20 m in vdata, +25 m with the second upgrade
     range = 20,
@@ -466,7 +460,6 @@ return {
     ability = "drifter_shadow_mark",
     -- Flies as a bullet (m_mapWeaponInfos.primary, m_flBulletGravityScale 0), so there are no
     -- `classes`: on_bullet_create matches it by `ability` and its tracer is followed like Malice's
-    particles = { "drifter_stalkers_mark_projectile.vpcf" }, -- m_szBulletTravelTracerParticle
     projectile = "drifter_stalkers_mark_projectile.vpcf",    -- the .vpcf keeps it off _impact/_debuff/_teleport
     -- No cast range (AbilityCastRange 0) or lifetime of its own: weapon_info_base's m_flRange 7000 u
     -- (2 s m_flBulletLifetime at its speed is further). The lane stops at the first wall anyway
@@ -489,7 +482,6 @@ return {
     -- A wave rolled along the ground (TARGETING_SHAPE_LINE; m_mapProjectileInfos.primary, _class
     -- projectile_stomp_projectile, DistanceAboveGround 1 m) at m_flSpeed 1600 u/s, after
     -- AbilityCastDelay 0.42 s; it tosses up every enemy it passes (modifier_citadel_tossup)
-    particles = { "dynamo_gravity_wave.vpcf" },   -- m_particle
     projectile = "dynamo_gravity_wave.vpcf",
     -- An enemy's cast delay doesn't reach the client, but his stomp clip does: in game (2026-11-10)
     -- it started 0.06 s after the cast, and the toss landed 0.66 s after it from 13.9 m. The lane
@@ -539,7 +531,6 @@ return {
     image = "panorama/images/hud/abilities/spectre/geist_dagger_psd.vtex_c",
     ability = "ability_blood_shards",
     classes = { "blood_shard_dagger" },
-    particles = { "ghost_blood_shard_dagger.vpcf" },
     projectile = "ghost_blood_shard_dagger.vpcf",
     skip = {
       "ghost_blood_shard_dagger_impact",
@@ -622,7 +613,6 @@ return {
     -- shot it as it went by 6 m off him. So it has no hit time: anywhere within 6 m of the keg, or
     -- of the way it rolls, can blow any moment. Its lane is that 6 m each side, timed by the keg's
     -- own speed, its ring is on it wherever it is (`around`), and once it stops that ring is its area
-    particles = { "astro_barrel_rope_burn.vpcf" }, -- m_particle (the burning fuse); the .vpcf keeps it off _explode
     projectile = "astro_barrel_rope_burn.vpcf",
     around = true,
     untimed = true,                               -- the ring at the lane's end too: shot, not timed
@@ -663,7 +653,6 @@ return {
     -- Flies as a bullet (m_mapWeaponInfos.primary; "bullet from mirage_fire_beetles" in game,
     -- 2026-11-11), so there are no `classes`: on_bullet_create matches it by `ability` and its
     -- tracer is followed like Stalker's Mark's. AbilityCharges 2, 1 s apart: each is its own bullet
-    particles = { "mirage_flying_beetle_projectile.vpcf" }, -- m_szBulletTravelTracerParticle
     projectile = "mirage_flying_beetle_projectile.vpcf",
     -- No cast range (AbilityCastRange 0) or lifetime of its own: weapon_info_base's 2 s
     -- m_flBulletLifetime at its speed, 6000 u. The lane stops at the first wall anyway.
@@ -697,9 +686,7 @@ return {
     -- (DragonUpwardSpeed 400) and its lane, along its own flight, went up into the air: you stood
     -- under it 2.5 m off its middle and burned, 8 casts of 8. The fire is on the ground: `flat`
     flat = true,
-    particles = { "bookworm_dragonfire.vpcf" },   -- m_particle; the .vpcf keeps it off _projectile (the
-                                                  -- book), _cast, _spawn, _aura, _debuff and _impact
-    projectile = "bookworm_dragonfire.vpcf",
+    projectile = "bookworm_dragonfire.vpcf",      -- m_particle; .vpcf keeps it off _projectile/_cast/_spawn/_aura/_debuff/_impact
     bullet = "!",                                 -- no weapon reads this: the book is a bullet named for
                                                   -- the ability, and would be drawn as the dragon's lane
     range_prop = "DragonTravelRange",             -- 20 m in vdata, scales with spirit range
@@ -737,9 +724,7 @@ return {
     charge_width = 4.5,                           -- five abreast: 4 * KnightPositionSpread 1.8 m, and half
                                                   -- a knight each end
     min_speed = 20,                               -- she doesn't dash: the lane on her is the wind-up's alone
-    particles = { "bookworm_ultimate.vpcf" },     -- m_particle; the .vpcf keeps it off _cast and
-                                                  -- _channel_cast
-    projectile = "bookworm_ultimate.vpcf",
+    projectile = "bookworm_ultimate.vpcf",        -- m_particle; .vpcf keeps it off _cast and _channel_cast
     range_prop = "AbilityCastRange",              -- 600 m in vdata: the whole map
     range = 600,
     width = 0.85,                                 -- KnightChargeWidth 1.7 m, halved
@@ -803,7 +788,6 @@ return {
     -- slows to m_flHitSpeed 2 m/s while on a hero (m_flNonHeroHitSpeed 3.5 m/s on a trooper).
     -- shortcut: the lane runs on at full speed past a hero it slows on, so a hit behind him is timed
     -- early; time it to the slowdown if Evade dodges a ball that never reached you
-    particles = { "gigawatt_lightning_ball.vpcf" }, -- m_particle; the .vpcf keeps it off _zap/_explode
     projectile = "gigawatt_lightning_ball.vpcf",
     -- The ball reaches the client late: in game (2026-11-11, every cast of a replay from ~15-20 m) it was
     -- first seen within 0.26 s of its zap coming on you, before or after, too late for anything but
@@ -977,7 +961,6 @@ return {
     -- event: the walk finds it 0.4-0.6 s after his cast, ~10 m out
     -- shortcut: no lane before the walk finds it; the bolt shows on Sinclair 0.03-0.12 s after his key,
     -- which could start one along his aim, as Lightning Ball's clip does
-    particles = { "magician_bolt.vpcf" },         -- m_particle; the .vpcf keeps it off _beam/_core/_explosion
     projectile = "magician_bolt.vpcf",
     redirect = true,
     range = 81,                                   -- 4 s at InitialProjectileVelocity 800 u/s; no `speed`: 1500 once turned
@@ -1165,7 +1148,6 @@ return {
     -- shortcut: steered toward where her aim meets a wall, so a lane bends with her as she turns; the
     -- spring that swings it there (m_flSpringStrength 120) is not modelled, so a hard turn draws the
     -- new lane before the stroke really comes round
-    particles = { "artist_homingbrush_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off _head/_trail
     projectile = "artist_homingbrush_projectile.vpcf",
     steer = true,
     range = 105,                                  -- 3 s guided at 1380 u/s; the first wall ends it sooner
@@ -1189,7 +1171,6 @@ return {
     -- ExplosionCone 90 deg along her camera) and the trail it leaves are not drawn; its lifetime isn't
     -- in vdata, so `range` is MaxDamageTime 2 s of rolling. Unseen from an enemy's side: Debug Mode's
     -- "recent" lines name its particles if no lane shows
-    particles = { "artist_slide_brush.vpcf" },    -- m_particle; the .vpcf keeps it off _fan/_helper
     projectile = "artist_slide_brush.vpcf",
     -- The brush reaches the client late: in the replay (2026-11-21 11-28-58, ~16-30 m off) it was found
     -- 0.52-0.77 s after the cast and 0.12 s before it hit, the brush on screen 0.25 s before its lane.
@@ -1258,7 +1239,6 @@ return {
     -- 0.15 m, so 11 m wide at its end. Silences for AbilityDuration 3 s, Damage 75.
     -- In game (2026-11-11, replay 21-06-58) the scan found its C_CitadelProjectile 0.47-0.66 s after
     -- the cast: in time from 35 m (parried, 3 of 3), after the hit from 14 m (10 of 10 hit you)
-    particles = { "silence_wave_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off _rings/_swirl/_tube
     projectile = "silence_wave_projectile.vpcf",
     -- So it is thrown from its caster's clips, as Decay is cast from them: cast_start and aim_item came
     -- in the same frame (CITADEL_ABILITY_ACTIVATION_INSTANT_CAST: no aim is held), 0.26 s before it

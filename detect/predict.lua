@@ -3,16 +3,13 @@
 
 local U = require("utils.all")
 
-local CFG = U.CFG
-local try = U.try
-local field = U.field
-local valid = U.valid
-local trace_line = U.trace_line
+local CFG, try, field, valid, trace_frac = U.CFG, U.try, U.field, U.valid, U.trace_fraction
 local sqrt = math.sqrt
 local M = CFG.UNITS_PER_M
 
 local DIVE_DOWN = math.sin(math.rad(20)) -- a dive heads 20+ deg down (vdata 30, less margin)
-local DIVE_MIN_PITCH = 30 -- deg down a hero must aim to dive (m_flMinAimAngle)
+local DIVE_MIN_SIN = math.sin(math.rad(30)) -- 30 deg down a hero must aim to dive (m_flMinAimAngle)
+local DIVE_MIN_COS = math.cos(math.rad(30))
 local DIVE_FROM = 52 -- units above the feet a dive is aimed from (measured)
 local ARC_STRIDE = 5 -- arc points per wall trace: one per point was too slow
 
@@ -61,17 +58,6 @@ end
 -- `p` moved `k` times `dir`
 local function along(p, dir, k)
   return Vector(p.x + dir.x * k, p.y + dir.y * k, p.z + dir.z * k)
-end
-
--- how much of `from`->`to` a trace clears (1: nothing hit; nil: the trace failed), and the trace
-local function trace_frac(from, to, ignore, walls_only)
-  local ok, tr = pcall(trace_line, from, to, ignore, walls_only)
-  local frac = ok and tr and field(tr, "fraction")
-  if type(frac) ~= "number" then
-    return nil, ok and tr or nil
-  end
-
-  return frac, tr
 end
 
 -- the server's gravity, or CFG.GRAVITY_FALLBACK when it doesn't read
@@ -190,13 +176,10 @@ local function bounce_on(path, v, left, spell, ignore)
   -- the blast lies between two points, by time
   local at = math.max(0, math.min(#path - 1, left / dt))
   local i = math.floor(at) + 1
-  local cut = {}
-  for k = 1, i do
-    cut[k] = path[k]
-  end
-
-  cut[i + 1] = lerp(path[i], path[math.min(#path, i + 1)], at % 1)
-  return cut[i + 1], cut
+  local hit = lerp(path[i], path[math.min(#path, i + 1)], at % 1)
+  for k = #path, i + 2, -1 do path[k] = nil end
+  path[i + 1] = hit
+  return hit, path
 end
 
 -- "line" motion: on from `o` at `v` for what `range` leaves since `start`, stopped by walls
@@ -247,16 +230,15 @@ local function aim_spot(hero, spell, dive)
     return nil
   end
 
-  local down = math.sin(math.rad(DIVE_MIN_PITCH))
-  if dive and f.z > -down then
+  if dive and f.z > -DIVE_MIN_SIN then
     local flat = sqrt(f.x * f.x + f.y * f.y)
     -- his body's facing has no pitch, so how steeply he aims isn't known
     if dive ~= "clamp" or flat < 0.01 or src:find("body", 1, true) then
       return nil
     end
 
-    local c = math.cos(math.rad(DIVE_MIN_PITCH)) / flat
-    f = Vector(f.x * c, f.y * c, -down)
+    local c = DIVE_MIN_COS / flat
+    f = Vector(f.x * c, f.y * c, -DIVE_MIN_SIN)
   end
 
   local eye = raise(o, dive == "clamp" and DIVE_FROM or CFG.HEAD)
@@ -346,7 +328,6 @@ return {
   lerp = lerp,
   raise = raise,
   along = along,
-  trace_frac = trace_frac,
   ground_below = ground_below,
   gravity_of = gravity_of,
   diving = diving,

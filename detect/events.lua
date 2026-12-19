@@ -9,24 +9,12 @@ local C = require("detect.caster")
 local G = require("detect.groups")
 local debug_log = require("detect.debuglog")
 
-local CFG = U.CFG
-local S = U.state
-local try = U.try
-local field = U.field
-local valid = U.valid
-local handle = U.handle
-local log = U.log
-local sqrt = math.sqrt
-local M = CFG.UNITS_PER_M
-local dist = P.dist
-local lerp = P.lerp
-local raise = P.raise
-local along = P.along
-local trace_frac = P.trace_frac
+local CFG, S, try, field, valid, handle, log = U.CFG, U.state, U.try, U.field, U.valid, U.handle, U.log
+local sqrt, M = math.sqrt, CFG.UNITS_PER_M
+local dist, lerp, raise, along = P.dist, P.lerp, P.raise, P.along
 
 local is_hero, is_enemy, who = C.is_hero, C.is_enemy, C.who
 local resolve_owner, lacks_ability, known_caster = C.resolve_owner, C.lacks_ability, C.known_caster
-local CAST_SOUNDS = C.CAST_SOUNDS
 local mod_key, group_for, modifier_group = G.mod_key, G.group_for, G.modifier_group
 local add_group, add_shot = G.add_group, G.add_shot
 local aim_throw = require("detect.track").aim_throw
@@ -47,16 +35,6 @@ local bullet_matches = {} -- weapon name -> the entries its bullets can be, work
 -- records a hero's last "_preview" particle (called from detect/particles.lua)
 local function note_preview(owner, low)
   previews[handle(owner)] = { name = low, t = S.now }
-end
-
--- a sound event's name, nil when it doesn't read
-local function sound_name(ev)
-  if not sound then
-    return nil
-  end
-
-  local ok, name = pcall(sound.name, field(ev, "soundevent_hash"))
-  return ok and type(name) == "string" and name or nil
 end
 
 -- === Cast starters (targeted marks, charges, throws, lobs, walls) ===
@@ -188,11 +166,11 @@ local function cast_shot(s, ent, why)
   end
 end
 
--- whether `ent` lobbed `s` within LOB_AGAIN: one throw, one arc
-local function lobbed_lately(s, ent)
+-- whether `ent` already has a `flag` group of `s` within `window` seconds
+local function recent_group(s, ent, flag, window)
   local h = handle(ent)
   for _, g in pairs(S.groups) do
-    if g.lob and g.spell == s and handle(g.owner) == h and S.now - g.first < LOB_AGAIN then
+    if g[flag] and g.spell == s and handle(g.owner) == h and S.now - g.first < window then
       return true
     end
   end
@@ -204,7 +182,7 @@ end
 -- from his chest along his aim at `lob_speed`, `lob_up` more up, until the grenade itself takes
 -- over.
 local function lob_shot(s, ent)
-  if lobbed_lately(s, ent) then
+  if recent_group(s, ent, "lob", LOB_AGAIN) then
     return
   end
 
@@ -259,7 +237,7 @@ local function aim_wall(s, ent)
   local range = U.ability_value(ent, s, s.range_prop, s.range)
   local eye = raise(o, CFG.HEAD)
   local to = along(eye, f, range)
-  local frac = trace_frac(eye, to, ent)
+  local frac = U.trace_fraction(eye, to, ent)
   local c
   if frac and frac < 1 then
     c = lerp(eye, to, frac)
@@ -338,17 +316,6 @@ local function fire_lob(d, spell, owner, shot)
   end
 end
 
-local function volley_laid(spell, owner)
-  local h = handle(owner)
-  for _, g in pairs(S.groups) do
-    if g.shot and g.spell == spell and S.now - g.first < 0.1 and handle(g.owner) == h then
-      return true
-    end
-  end
-
-  return false
-end
-
 local function fire_lane(d, spell, owner, range, yaw)
   local o, dir = d.start_pos, d.direction
   local c, s = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
@@ -393,7 +360,7 @@ local function track_bullet(d)
   local range = U.line_range(owner, spell)
   local yaws = SINGLE_YAW
   if spell.scatter then
-    if volley_laid(spell, owner) then
+    if recent_group(spell, owner, "shot", 0.1) then
       return
     end
 
@@ -415,87 +382,11 @@ end
 
 -- === Animation clip & sound callbacks ===
 
--- Load-time clip dispatch tables: exact hash lookups instead of scanning all SPELLS per clip.
-local THROW_BY_CLIP, WALL_BY_CLIP, CHARGE_BY_CLIP, AIM_BY_CLIP = {}, {}, {}, {}
-local RELEASE_ANIM_SPELLS, DIVE_LAND_SPELLS = {}, {}
-
-local function add_clip(map, clip, val)
-  local list = map[clip]
-  if not list then
-    list = {}
-    map[clip] = list
-  end
-
-  list[#list + 1] = val
-end
-
-for _, s in ipairs(SPELLS) do
-  if not s.aim_anim then
-    if s.throw_anim then
-      add_clip(THROW_BY_CLIP, s.throw_anim, { s = s, lob = false })
-    end
-
-    if s.lob_anim then
-      for clip in pairs(s.lob_anim) do
-        add_clip(THROW_BY_CLIP, clip, { s = s, lob = true })
-      end
-    end
-  end
-
-  if s.wall_anim then
-    add_clip(WALL_BY_CLIP, s.wall_anim, s)
-  end
-
-  local cast = s.aim_anim and (s.cast_anim or s.throw_anim)
-  if cast then
-    add_clip(AIM_BY_CLIP, s.aim_anim, s)
-    if cast ~= s.aim_anim then
-      add_clip(AIM_BY_CLIP, cast, s)
-    end
-  end
-
-  if type(s.charge_anim) == "table" then
-    for clip, hit in pairs(s.charge_anim) do
-      add_clip(CHARGE_BY_CLIP, clip, { s = s, hit = hit })
-    end
-  elseif s.charge_anim then
-    add_clip(CHARGE_BY_CLIP, s.charge_anim, { s = s })
-  end
-
-  if s.release_anim then
-    RELEASE_ANIM_SPELLS[#RELEASE_ANIM_SPELLS + 1] = s
-  end
-
-  if s.dive_speed then
-    DIVE_LAND_SPELLS[#DIVE_LAND_SPELLS + 1] = s
-  end
-end
-
-local function throw_clips(ent, name)
-  local list = THROW_BY_CLIP[name]
-  if not list then
-    return
-  end
-
-  for _, e in ipairs(list) do
-    local s = e.s
-    if not lacks_ability(ent, s) then
-      if e.lob then
-        lob_shot(s, ent)
-      else
-        throw_shot(s, ent)
-      end
-    end
-  end
-end
-
 local function track_melee(ent, h, name)
-  if not name:find("melee", 1, true) then
-    return
-  end
+  if not name:find("melee", 1, true) then return end
 
   S.melee = S.melee or {}
-  if name:find("quick", 1, true) then
+  if name:find("quick", 1, true) or name:find("hit$") then
     S.melee[h] = nil
   elseif name:find("start$") then
     S.melee[h] = { ent = ent, dash_at = S.now + 0.45 }
@@ -503,8 +394,6 @@ local function track_melee(ent, h, name)
     local m = S.melee[h] or { ent = ent }
     m.dash_at = S.now
     S.melee[h] = m
-  elseif name:find("hit$") then
-    S.melee[h] = nil
   end
 end
 
@@ -521,18 +410,9 @@ end
 local function is_aimed_cast(s, c, pv, hi)
   local gap = c.aim and c.cast and c.cast - c.aim
   local lo = s.aim_gap and s.aim_gap[1] or 0.03
-  if not (gap and math.abs(S.now - c.cast) < 0.2 and gap >= lo and gap < hi) then
-    return false
-  end
-
-  if s.aim_particle and not (c.pv and c.pv:find(s.aim_particle, 1, true)) then
-    return false
-  end
-
-  if s.no_preview and pv and math.abs(S.now - pv.t) < 0.3 then
-    return false
-  end
-
+  if not (gap and math.abs(S.now - c.cast) < 0.2 and gap >= lo and gap < hi) then return false end
+  if s.aim_particle and not (c.pv and c.pv:find(s.aim_particle, 1, true)) then return false end
+  if s.no_preview and pv and math.abs(S.now - pv.t) < 0.3 then return false end
   return true
 end
 
@@ -540,8 +420,7 @@ local function aim_cast_clip(s, ent, h, name)
   local cast = s.cast_anim or s.throw_anim
   s.clips = s.clips or {}
   s.clips[h] = s.clips[h] or {}
-  local c = s.clips[h]
-  local pv = previews[h]
+  local c, pv = s.clips[h], previews[h]
 
   if name == s.aim_anim then
     note_aim_clip(c, pv)
@@ -551,86 +430,85 @@ local function aim_cast_clip(s, ent, h, name)
 
   local hi = s.aim_gap and s.aim_gap[2] or 2
   if is_aimed_cast(s, c, pv, hi) then
-    c.aim = nil
-    c.cast = nil
+    c.aim, c.cast = nil, nil
     cast_shot(s, ent, cast .. " clip")
   elseif name == s.aim_anim or c.aim and math.abs(S.now - c.aim) < hi then
     c.cast = nil
   end
 end
 
-local function release_clip(s, ent, name)
-  local g = name:find(s.release_anim) and S.groups[mod_key(s, ent)]
-  if not (g and g.charge_until and not g.strike_at) then
-    return
-  end
+-- Unified load-time clip and cast-sound dispatch tables
+local CLIPS, RELEASE_ANIM_SPELLS, CAST_SOUNDS = {}, {}, {}
 
-  if debugging() then
-    debug_log.release(s, ent, g)
-  end
-
-  g.strike_at = s.strike and S.now + s.strike
-  g.charge_until = g.strike_at
+local function on_clip(clip, fn)
+  local list = CLIPS[clip]
+  if not list then list = {}; CLIPS[clip] = list end
+  list[#list + 1] = fn
 end
 
-local function enemy_clip(ent, name)
-  local h = handle(ent)
-  if name == "cast_start" or name == "aim_item" then
-    debug_log.open_probe(ent, name)
-  end
+on_clip("cast_start", function(ent, _, name) debug_log.open_probe(ent, name) end)
+on_clip("aim_item", function(ent, _, name) debug_log.open_probe(ent, name) end)
 
-  local walls = WALL_BY_CLIP[name]
-  if walls then
-    for _, s in ipairs(walls) do
-      if not lacks_ability(ent, s) then
-        aim_wall(s, ent)
+for _, s in ipairs(SPELLS) do
+  if not s.aim_anim then
+    if s.throw_anim then
+      on_clip(s.throw_anim, function(ent) if not lacks_ability(ent, s) then throw_shot(s, ent) end end)
+    end
+
+    if s.lob_anim then
+      for clip in pairs(s.lob_anim) do
+        on_clip(clip, function(ent) if not lacks_ability(ent, s) then lob_shot(s, ent) end end)
       end
     end
   end
 
-  track_melee(ent, h, name)
-
-  local aimed = AIM_BY_CLIP[name]
-  if aimed then
-    for _, s in ipairs(aimed) do
-      aim_cast_clip(s, ent, h, name)
-    end
+  if s.wall_anim then
+    on_clip(s.wall_anim, function(ent) if not lacks_ability(ent, s) then aim_wall(s, ent) end end)
   end
+
+  local cast = s.aim_anim and (s.cast_anim or s.throw_anim)
+  if cast then
+    local fn = function(ent, h, name) aim_cast_clip(s, ent, h, name) end
+    on_clip(s.aim_anim, fn)
+    if cast ~= s.aim_anim then on_clip(cast, fn) end
+  end
+
+  if type(s.charge_anim) == "table" then
+    for clip, hit in pairs(s.charge_anim) do
+      on_clip(clip, function(ent) if not lacks_ability(ent, s) then start_charge(s, ent, hit) end end)
+    end
+  elseif s.charge_anim then
+    on_clip(s.charge_anim, function(ent) if not lacks_ability(ent, s) then start_charge(s, ent) end end)
+  end
+
+  if s.release_anim then RELEASE_ANIM_SPELLS[#RELEASE_ANIM_SPELLS + 1] = s end
+  if s.cast_sound then CAST_SOUNDS[s.cast_sound] = s end
 end
 
 local function track_animation(ent, clip)
-  if not valid(ent) or not is_hero(ent) or not is_enemy(ent) then
-    return
-  end
+  if not valid(ent) or not is_hero(ent) or not is_enemy(ent) then return end
 
   local name = field(clip, "name")
-  if not name then
-    return
+  if not name then return end
+
+  local h = handle(ent)
+  local list = CLIPS[name]
+  if list then
+    for _, fn in ipairs(list) do fn(ent, h, name) end
   end
 
-  throw_clips(ent, name)
-  enemy_clip(ent, name)
-
-  local charges = CHARGE_BY_CLIP[name]
-  if charges then
-    for _, c in ipairs(charges) do
-      if not lacks_ability(ent, c.s) then
-        start_charge(c.s, ent, c.hit)
-      end
-    end
-  end
-
+  track_melee(ent, h, name)
   for _, s in ipairs(RELEASE_ANIM_SPELLS) do
-    release_clip(s, ent, name)
-  end
-
-  if name == "landing_impact" and debugging() then
-    for _, s in ipairs(DIVE_LAND_SPELLS) do
-      debug_log.dive_landing(s, ent)
+    local g = name:find(s.release_anim) and S.groups[mod_key(s, ent)]
+    if g and g.charge_until and not g.strike_at then
+      if debugging() then debug_log.release(s, ent, g) end
+      g.strike_at = s.strike and S.now + s.strike
+      g.charge_until = g.strike_at
     end
   end
 
   if debugging() then
+    if name == "landing_impact" then debug_log.dive_landing(ent) end
     debug_log.clip(ent, clip, name)
   end
 end
@@ -677,7 +555,8 @@ end
 
 local function track_sound(ev)
   local src = field(ev, "source")
-  local sname = sound_name(ev)
+  local ok, raw = sound and pcall(sound.name, field(ev, "soundevent_hash"))
+  local sname = ok and type(raw) == "string" and raw or nil
   if valid(src) and is_hero(src) and is_enemy(src) then
     cast_by_sound(sname, src)
   end

@@ -57,9 +57,6 @@ local particle_matches = {} -- particle name -> first matching spell or false, w
 local class_matches = {} -- class|vdata class -> first matching spell or false, worked out once
 
 local CAST_PARTICLES = {} -- entries with a `cast_particle`
-local DASH_SPELLS = {} -- entries with a `dash_particle`
-local CAST_SOUNDS = {} -- sound name -> the entry with that `cast_sound`
-
 local hero_ids = {} -- hero -> his id, from whichever of his entries has `hero_id`
 
 for _, s in ipairs(SPELLS) do
@@ -67,33 +64,17 @@ for _, s in ipairs(SPELLS) do
 end
 
 for _, s in ipairs(SPELLS) do
-  if s.cast_particle then
-    table.insert(CAST_PARTICLES, s)
-  end
-
-  if s.dash_particle then
-    table.insert(DASH_SPELLS, s)
-  end
-
-  if s.cast_sound then
-    CAST_SOUNDS[s.cast_sound] = s
-  end
-
+  if s.cast_particle then CAST_PARTICLES[#CAST_PARTICLES + 1] = s end
   s.hero_id = hero_ids[s.hero] -- `hero_id` is written on one entry per hero
 end
 
--- whether `str` contains any of `keys`, ignoring case; nil if not. No table built per call: it
--- runs per matched particle every scan
+-- whether `str` contains any of `keys`, ignoring case; nil if not
 local function match_text(str, keys)
-  if not str or str == "" or not keys then
-    return nil
-  end
+  local low = U.lower(str)
+  if not low or low == "" or not keys then return nil end
 
-  local low = str:lower()
   for i = 1, #keys do
-    if low:find(keys[i], 1, true) then
-      return true
-    end
+    if low:find(keys[i], 1, true) then return true end
   end
 
   return nil
@@ -142,17 +123,6 @@ local function match_class(e, cls)
   return hit or nil
 end
 
--- whether a class is named by some entry's `classes`
-local function class_named(cls)
-  for _, s in ipairs(SPELLS) do
-    if match_text(cls, s.classes) then
-      return true
-    end
-  end
-
-  return false
-end
-
 -- Whether ability `ab` is in its cast delay or, unless `delay_only`, channeling. Protected: a
 -- slot can hold something HERO_LIB can't read, which used to abort the whole scan.
 local function ab_casting(ab, s, delay_only)
@@ -170,25 +140,17 @@ local function ab_casting(ab, s, delay_only)
   return ok and on == true
 end
 
--- the first spell ability `ab` is and is casting
-local function ability_cast(ab)
-  local name = try(ab, "get_name") or ""
-  for _, s in ipairs(SPELLS) do
-    if s.ability and name:find(s.ability, 1, true) and ab_casting(ab, s) then
-      return s
-    end
-  end
-
-  return nil
-end
-
 -- the first spell hero `e` is casting
 local function casting_spell(e)
   for _, slot in ipairs(U.SLOTS) do
     local ab = try(e, "get_ability_by_slot", slot)
-    local s = ab and ability_cast(ab)
-    if s then
-      return s
+    local name = ab and (try(ab, "get_name") or "")
+    if name then
+      for _, s in ipairs(SPELLS) do
+        if s.ability and name:find(s.ability, 1, true) and ab_casting(ab, s) then
+          return s
+        end
+      end
     end
   end
 
@@ -279,23 +241,18 @@ local function lacks_ability(pawn, spell)
   return false
 end
 
--- notes hero `e` as a holder of each spell whose ability is `ability_name`
-local function add_holder(e, ability_name)
-  for _, s in ipairs(SPELLS) do
-    if s.ability and ability_name:find(s.ability, 1, true) then
-      S.holders[s] = S.holders[s] or {}
-      table.insert(S.holders[s], e)
-    end
-  end
-end
-
 -- S.holders[spell]: the heroes whose readable slots hold it
 local function note_holders(e)
   for _, slot in ipairs(U.SLOTS) do
     local ab = try(e, "get_ability_by_slot", slot)
     local name = ab and try(ab, "get_name")
     if name then
-      add_holder(e, name)
+      for _, s in ipairs(SPELLS) do
+        if s.ability and name:find(s.ability, 1, true) then
+          S.holders[s] = S.holders[s] or {}
+          S.holders[s][#S.holders[s] + 1] = e
+        end
+      end
     end
   end
 end
@@ -322,16 +279,6 @@ local function nearest_enemy_with(spell)
   return best
 end
 
--- every hero's id, for the log when none is the spell's
-local function hero_ids_text()
-  local ids = {}
-  for _, p in ipairs(S.pawns or {}) do
-    table.insert(ids, tostring(pawn_id(p)))
-  end
-
-  return table.concat(ids, " ")
-end
-
 -- Who cast `spell` when its particle or entity doesn't say: the hero playing its hero (a match
 -- has each hero once), else whoever holds its ability. Anyone beats you, so a sandbox bot
 -- playing your hero gets its own tells.
@@ -344,28 +291,23 @@ local function known_caster(spell)
   local mine
   for _, p in ipairs(S.pawns or {}) do
     if pawn_id(p) == spell.hero_id and valid(p) then
-      if handle(p) ~= handle(S.me) then
-        return p
-      end
-
+      if handle(p) ~= handle(S.me) then return p end
       mine = p
     end
   end
 
-  if mine then
-    return mine
-  end
+  if mine then return mine end
 
   local holder
   for _, p in ipairs(S.holders[spell] or {}) do
-    if not holder or handle(holder) == handle(S.me) then
-      holder = p
-    end
+    if not holder or handle(holder) == handle(S.me) then holder = p end
   end
 
   if debugging() then
+    local ids = {}
+    for _, p in ipairs(S.pawns or {}) do ids[#ids + 1] = tostring(pawn_id(p)) end
     log_throttled("%s: no hero has id %s (ids: %s), %s", spell.name, tostring(spell.hero_id),
-      hero_ids_text(), holder and ("holder " .. who(holder)) or "no holder either")
+      table.concat(ids, " "), holder and ("holder " .. who(holder)) or "no holder either")
   end
 
   return valid(holder) and holder or nil
@@ -409,12 +351,9 @@ return {
   is_hero = is_hero,
   is_enemy = is_enemy,
   who = who,
-  DASH_SPELLS = DASH_SPELLS,
-  CAST_SOUNDS = CAST_SOUNDS,
   match_text = match_text,
   match_particle = match_particle,
   match_class = match_class,
-  class_named = class_named,
   casting_spell = casting_spell,
   in_cast = in_cast,
   resolve_owner = resolve_owner,

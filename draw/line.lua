@@ -2,16 +2,12 @@
 -- unit in its way (Unit Collision), and the area it may end in.
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local menu = require("menu.controls")
 local C = require("draw.common")
 local D = require("draw.shapes")
-local M = require("draw.marker")
 
-local CFG = U.CFG
-local S = U.state
-local try = U.try
-local valid = U.valid
-local sin = math.sin
+local CFG, S, try, sin = U.CFG, U.state, U.try, math.sin
+local ui, debugging = menu.ui, menu.debugging
 local WHITE = D.WHITE
 
 local BOX_STEPS = 16 -- segments per box edge, so edges still draw when one end is off screen
@@ -19,24 +15,6 @@ local BOX_DRAW_MAX = 80 -- meters: a lane's rails are drawn this far from its st
 local HERO_BOX_BELOW = 0.5 -- meters: a hero's lane reaches this far under his feet, like his hitbox
 local HERO_BOX_HEIGHT = 2.5 -- meters above his feet, for spells without a `height`
 local SCAN_SPEED = 0.7 -- box scan slice, box lengths per second, for spells without a `speed`
-local UNIT_R = CFG.HERO_R -- a unit's half-width
-
--- where the shot is now on the lane from `a` (`dx`, `dy`, `dz` to its end, `len3` long): a bullet
--- by its speed since firing, else where it was seen (`live`), else the lane's start
-local function shot_pos(rec, spell, a, dx, dy, dz, len3, live)
-  local p = live or a
-  if rec.rt0 and spell.speed then
-    local u = math.min(1, (S.rt - rec.rt0) * spell.speed / len3)
-    -- a shot with `fires_at` (Slice and Dice's echo) waits at `a` until it leaves, then advances
-    if rec.fires_at then
-      u = math.max(0, u)
-    end
-
-    p = Vector(a.x + dx * u, a.y + dy * u, a.z + dz * u)
-  end
-
-  return p
-end
 
 -- how far the box reaches under and over its path, in units: its height doesn't grow with its
 -- width, so a wide lane doesn't sink underground; a hero's dash from just under his feet (his path
@@ -53,35 +31,33 @@ end
 -- The lane's danger area, for the dodge, from `a` to `b`, `w` each side.
 local function lane_zone(rec, spell, w, a, b, live, len3)
   local dx, dy, dz = b.x - a.x, b.y - a.y, b.z - a.z
-  local p = shot_pos(rec, spell, a, dx, dy, dz, len3, live)
+  local u
+  if rec.rt0 and spell.speed then
+    u = math.min(1, (S.rt - rec.rt0) * spell.speed / len3)
+    if rec.fires_at then u = math.max(0, u) end -- Slice and Dice's echo waits at `a` until it leaves
+  end
 
   -- a shot still winding up leaves `delay` from now, from the caster
   local delay = rec.fires_at and math.max(0, rec.fires_at - S.now)
-  -- one that hurts a while after it is seen (`hit_after`: Threadsap's thread, on its way back)
   if spell.hit_after then
     delay = math.max(delay or 0, rec.first + spell.hit_after - S.now)
   end
 
-  -- a dash still being charged (`charge_max`) leaves at its `release` into the charge, never
-  -- sooner than now; without one it has no hit time
   if rec.charging and spell.release then
     local left = (rec.charge_at or rec.first) + spell.release - S.now
     delay = math.max(0, left)
-    -- let go already, its shot not seen yet: it is that far along by now, not still on him
-    if left < 0 and spell.speed then
-      local u = math.min(1, -left * spell.speed / len3)
-      p = Vector(a.x + dx * u, a.y + dy * u, a.z + dz * u)
-    end
+    if left < 0 and spell.speed then u = math.min(1, -left * spell.speed / len3) end
   end
+
+  local p = u and Vector(a.x + dx * u, a.y + dy * u, a.z + dz * u) or live or a
 
   -- `hit_modifier` on you: it already has you (Abrams' drag), nothing left to dodge this cast
-  local v = C.view(rec)
-  if spell.hit_modifier and not v.had_you and C.on_me(spell.hit_modifier) then
-    v.had_you = true
-  end
-
-  if v.had_you then
-    return
+  if spell.hit_modifier then
+    local v = C.view(rec)
+    if v.had_you or C.on_me(spell.hit_modifier) then
+      v.had_you = true
+      return
+    end
   end
 
   -- `urgent` from `release_from` into a charge, when he can let go any moment; once he has let go
@@ -106,14 +82,6 @@ local function lane_zone(rec, spell, w, a, b, live, len3)
   }, spell)
 end
 
--- the corners of the box's cross-section, as offsets from its path: bottom left, bottom right,
--- top right, top left
-local function box_corners(rec, spell, w, dx, dy, len)
-  local px, py = -dy / len * w, dx / len * w -- horizontal, square to the flight
-  local lo, hi = box_span(rec, spell, w)
-  return { { px, py, lo }, { -px, -py, lo }, { -px, -py, hi }, { px, py, hi } }
-end
-
 -- the box's cross-section `t` of the way from `a` along (dx, dy, dz), on screen, closed
 local function box_slice(corners, a, dx, dy, dz, t)
   local pts = {}
@@ -126,42 +94,22 @@ local function box_slice(corners, a, dx, dy, dz, t)
 end
 
 -- The box's four rails, filled between, fading in over the first quarter so a box starting at your
--- own camera doesn't fill the screen. Drawn up to BOX_DRAW_MAX from its start: a 600 m lane in 16
--- steps had every step behind the camera.
+-- own camera doesn't fill the screen. Drawn up to BOX_DRAW_MAX from its start.
 local function draw_rails(slice, len3, col)
-  local rails = { {}, {}, {}, {} } -- rails[k][i]: corner k at step i
   local span = math.min(1, BOX_DRAW_MAX * CFG.UNITS_PER_M / len3)
-  for i = 0, BOX_STEPS do
-    local s = slice(i / BOX_STEPS * span)
+  local prev = slice(0)
+  for i = 1, BOX_STEPS do
+    local cur = slice(i / BOX_STEPS * span)
+    local ramp = math.min(1, i / BOX_STEPS * 4)
+    local fill_c, rail_c = col(18 * ramp), col(200 * ramp)
     for k = 1, 4 do
-      rails[k][i + 1] = s[k]
+      local kn = k % 4 + 1
+      D.quad(prev[k], cur[k], cur[kn], prev[kn], fill_c)
+      D.line(prev[k], cur[k], rail_c, 1.5)
     end
-  end
 
-  for i = 2, BOX_STEPS + 1 do
-    local ramp = math.min(1, (i - 1) / BOX_STEPS * 4)
-    for k = 1, 4 do
-      local r1, r2 = rails[k], rails[k % 4 + 1]
-      D.quad(r1[i - 1], r1[i], r2[i], r2[i - 1], col(18 * ramp))
-      if r1[i - 1] and r1[i] then
-        Render.Line(r1[i - 1], r1[i], col(200 * ramp), 1.5 * D.weight())
-      end
-    end
+    prev = cur
   end
-end
-
--- where on the lane (0-1) the slice riding with the shot is: for a bullet by its speed since
--- firing, else where it was seen; a hero's dash, whose lane starts on him, loops it
-local function ride_t(rec, spell, along, len3)
-  if rec.rt0 and spell.speed then
-    return (S.rt - rec.rt0) * spell.speed / len3
-  end
-
-  if along and not rec.mod then
-    return along
-  end
-
-  return (S.rt * (spell.speed and spell.speed / len3 or SCAN_SPEED)) % 1
 end
 
 -- The flight lane as a 3D box with half-size `w` round its straight path, and its danger area.
@@ -211,32 +159,28 @@ local function draw_box(rec, w, body, cap, spell, cut_end)
     return -- hidden, but Evade still dodges it
   end
 
-  local corners = box_corners(rec, spell, w, dx, dy, len)
-  local rt = body and ride_t(rec, spell, along, len3) or nil
+  local px, py = -dy / len * w, dx / len * w -- horizontal, square to the flight
+  local lo, hi = box_span(rec, spell, w)
+  local corners = { { px, py, lo }, { -px, -py, lo }, { -px, -py, hi }, { px, py, hi } }
+  local rt = body and (rec.rt0 and spell.speed and (S.rt - rec.rt0) * spell.speed / len3
+    or along and not rec.mod and along
+    or (S.rt * (spell.speed and spell.speed / len3 or SCAN_SPEED)) % 1) or nil
   C.queue(spell, function()
-    local function col(alpha)
-      return D.rgba(WHITE, alpha * fade)
-    end
-
-    local function slice(t)
-      return box_slice(corners, a, dx, dy, dz, t)
-    end
+    local function col(alpha) return D.rgba(WHITE, alpha * fade) end
+    local function slice(t) return box_slice(corners, a, dx, dy, dz, t) end
 
     if body then
       draw_rails(slice, len3, col)
       -- a thrown shot still in his hand has no slice riding with it
-      if rt >= 0 and rt <= 1 then
-        D.stroke(slice(rt), col(230), 2)
-      end
+      if rt >= 0 and rt <= 1 then D.stroke(slice(rt), col(230), 2) end
     end
 
     local e = slice(1)
     if cap then
       D.quad(e[1], e[2], e[3], e[4], col(60 + 40 * sin(S.rt * 6)))
       D.stroke(e, col(45), 7)
-      if ui.sp_labels:Get() and e[1] then
-        D.text(Vec2(e[1].x + 8, e[1].y - 8), spell.name .. " hit", col(255))
-      end
+      local c = corners[1]
+      D.world_label(Vector(b.x + c[1], b.y + c[2], b.z + c[3]), spell.name .. " hit", col(255))
     end
 
     D.stroke(e, col(240), 2)
@@ -260,7 +204,7 @@ local function blocker_t(u, a, ex, ey, ez, len2, t0, w, so, pass2)
 
   local px, py = a.x + ex * t - q.x, a.y + ey * t - q.y
   local dz = a.z + ez * t - q.z
-  if px * px + py * py <= (w + UNIT_R) ^ 2 and dz >= -w and dz <= CFG.HEAD + w then
+  if px * px + py * py <= (w + CFG.HERO_R) ^ 2 and dz >= -w and dz <= CFG.HEAD + w then
     return t
   end
 
@@ -294,14 +238,13 @@ local function blocked_lane(rec, owner, spell, w)
     v.stopped = v.stopped or v.cut_t
   end
 
-  local so = spell.ally_pass and try(owner, "get_origin")
-  local pass2 = so and (spell.ally_pass * CFG.UNITS_PER_M) ^ 2
   local best, by = v.stopped, nil
-  local units = v.stopped and {} or U.blockers(owner, spell.blocked_by, debugging())
-  for _, u in ipairs(units) do
-    local t = blocker_t(u, a, ex, ey, ez, len2, t0, w, so, pass2)
-    if t and (not best or t < best) then
-      best, by = t, u
+  if not v.stopped then
+    local so = spell.ally_pass and try(owner, "get_origin")
+    local pass2 = so and (spell.ally_pass * CFG.UNITS_PER_M) ^ 2
+    for _, u in ipairs(U.blockers(owner, spell.blocked_by, debugging())) do
+      local t = blocker_t(u, a, ex, ey, ez, len2, t0, w, so, pass2)
+      if t and (not best or t < best) then best, by = t, u end
     end
   end
 
@@ -319,61 +262,32 @@ local function blocked_lane(rec, owner, spell, w)
   return Vector(a.x + ex * best, a.y + ey * best, a.z + ez * best)
 end
 
--- Where a lane's area lands (`land`): a lane can end in an area (a burst where the shot stops).
--- Not at the end of a wind-up's guess along his aim, which put a burst round you that the shot
--- never went near.
-local function lane_end(rec, spell, cut_end)
-  if not (rec.land and spell.radius_prop and not rec.charging) then
-    return nil
-  end
-
-  if spell.around and rec.pos and not rec.path then
-    return nil
-  end
-
-  -- a shot stopped by a hero in its way (Barrage's missile) bursts on him
-  return cut_end or rec.land
-end
-
 -- when the shot or hero reaches `land`, the end of the lane: its whole way, up and down too
 local function lane_fires(rec, spell, land)
   local from = rec.pos or (rec.path and rec.path[1])
   local speed = spell.speed or rec.speed
-  if not (from and speed) then
-    return nil
-  end
+  if not (from and speed) then return nil end
 
   local way = math.sqrt((land.x - from.x) ^ 2 + (land.y - from.y) ^ 2 + (land.z - from.z) ^ 2)
   local fires = S.now + way / speed
-  -- a bullet's lane starts where it was fired, not where it is: less the time it has flown
-  if rec.shot and rec.rt0 then
-    fires = fires - (S.rt - rec.rt0)
-  end
-
-  if spell.hit_after then
-    fires = math.max(fires, rec.first + spell.hit_after)
-  end
-
+  if rec.shot and rec.rt0 then fires = fires - (S.rt - rec.rt0) end
+  if spell.hit_after then fires = math.max(fires, rec.first + spell.hit_after) end
   return fires
 end
 
 -- "line" spells: the lane as a box, cut short by a unit in its way, and the area it may end in.
 local function draw_line(rec, owner, spell)
-  -- `hit_after` (Threadsap): it comes back along its whole line, so its lane runs from its caster
-  -- to where it ends, a thread already past you included, and on while it sits there stopped
-  local o = spell.hit_after and rec.land and valid(rec.owner)
-    and try(rec.owner, "get_origin")
+  -- `hit_after` (Threadsap): comes back along its whole line from caster to where it ends
+  local o = spell.hit_after and rec.land and try(owner, "get_origin")
   local w = (spell.width or CFG.LANE_WIDTH) * CFG.UNITS_PER_M
-  -- a wind-up for more than one shot (Rallying Charge's knights abreast): as wide as all of them
   if not o and spell.charge_width and rec.charge_until and S.now < rec.charge_until then
     w = spell.charge_width * CFG.UNITS_PER_M
   end
 
   local collide = spell.blocked_by and ui.sp_collide and ui.sp_collide:Get()
   local cut_end = not o and rec.path and collide and blocked_lane(rec, owner, spell, w)
-  local land = lane_end(rec, spell, cut_end)
-  -- one that hurts all round it (`around`): drawn flat on the floor from its ring to a ring's width
-  -- past where it stops, with no ring there; its area (a capsule) still reaches as far
+  local land = rec.land and spell.radius_prop and not rec.charging
+    and not (spell.around and rec.pos and not rec.path) and (cut_end or rec.land) or nil
   local flat = spell.around and rec.pos and rec.path and not o and land
 
   if o then
@@ -394,15 +308,14 @@ local function draw_line(rec, owner, spell)
     end
   end
 
-  -- a shot that zaps all round it as it goes (`around`): its ring on it wherever it is, untimed, so
-  -- Evade walks out of it rather than parrying a hit already on you; stuck, that is its area
+  -- `around`: ring on it wherever it is, untimed; stuck, that is its area
   if spell.around and rec.pos then
-    M.draw_marker(rec.pos, owner, spell)
+    C.draw_marker(rec.pos, owner, spell)
   end
 
   if land and not flat then
-    local fires = lane_fires(rec, spell, land)
-    M.draw_marker(land, owner, spell, not spell.untimed and fires or nil, rec.first)
+    C.draw_marker(land, owner, spell, not spell.untimed and lane_fires(rec, spell, land) or nil,
+      rec.first)
   end
 end
 

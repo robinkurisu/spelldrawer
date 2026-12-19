@@ -94,8 +94,8 @@ end
 
 -- utils.subclass_id token of an exact ability or item name, nil when there is none (no utils)
 local function token(name)
-  if not tokens[name] then
-    local ok, t = pcall(function() return utils.subclass_id(name) end)
+  if not tokens[name] and utils then
+    local ok, t = pcall(utils.subclass_id, name)
     if ok and type(t) == "number" then
       tokens[name] = t
     end
@@ -114,12 +114,12 @@ function U.ability_number(owner, spell, prop)
 
   local ab = U.find_ability(owner, spell.ability)
   local v, src = ab and tonumber(U.try(ab, "get_scaled_property", prop)), "his ability"
-  if not (v and v > 0) and owner then
+  if not (v and v > 0) and owner and utils then
     local t = token(spell.ability) -- `ability` is a substring for some spells: no token, no read
-    local ok, r = pcall(function()
-      return t and utils.get_scaled_ability_property(owner, t, prop)
-    end)
-    v, src = ok and tonumber(r) or nil, "the game's scaled value for him"
+    if t then
+      local ok, r = pcall(utils.get_scaled_ability_property, owner, t, prop)
+      v, src = ok and tonumber(r) or nil, "the game's scaled value for him"
+    end
   end
 
   if v and v <= 0 then
@@ -132,15 +132,14 @@ end
 -- An Expansion `owner` holds: its range factor and name; 1 and nil for none. An enemy's items
 -- aren't in his ability list, so his inventory is asked with has_item_by_id, which works for other
 -- players.
-function U.expansion(owner)
+local function expansion(owner)
   if not owner then
     return 1, nil
   end
 
   for _, it in ipairs(EXPANSIONS) do
     local t = token(it[1])
-    local ok, has = pcall(function() return t and owner:has_item_by_id(t) end)
-    if ok and has or U.find_ability(owner, it[1]) then
+    if t and U.try(owner, "has_item_by_id", t) or U.find_ability(owner, it[1]) then
       return it[2], it[3]
     end
   end
@@ -174,15 +173,12 @@ function U.ability_value(owner, spell, prop, default_m)
 
   local k, item = 1, nil
   if not v then
-    k, item = U.expansion(owner)
+    k, item = expansion(owner)
   end
 
   local out = v or default_m * U.CFG.UNITS_PER_M * k
-  local menu = package.loaded["menu.controls"]
-  local h = owner and U.handle(owner)
-  local debug = h and menu and menu.debugging()
-  if debug and not (U.state.me and HERO_LIB
-    and HERO_LIB.is_same_team(U.state.me, owner) == true) then
+  local h = U.state.debug and owner and U.handle(owner)
+  if h and not U.same_team(owner, true) then
     local what = v and ("read from " .. src) or item and ("%g m default +%d%% %s"):format(default_m,
       math.floor((k - 1) * 100 + 0.5), item) or "default"
     log_value(owner, spell, prop, h, out, what)
@@ -216,11 +212,11 @@ function U.ability_cd(ab, check_ready)
   local states = Enum and Enum.AbilityExecuteState
   local down = okc and in_cd == true or state ~= nil and states ~= nil and state == states.COOLDOWN
     or okr and ready == false
-  local detail = check_ready
-    and ("in_cd %s, can_be_executed %s, ready %s, get_cooldown %s"):format(
-      okc and tostring(in_cd) or "?", tostring(state), okr and tostring(ready) or "?",
-      tostring(U.try(ab, "get_cooldown")))
-    or ("in_cd %s, can_be_executed %s, get_cooldown %s"):format(
-      okc and tostring(in_cd) or "?", tostring(state), tostring(U.try(ab, "get_cooldown")))
+  local detail = ""
+  if U.state.debug then
+    local ready_s = check_ready and (", ready " .. (okr and tostring(ready) or "?")) or ""
+    detail = ("in_cd %s, can_be_executed %s%s, get_cooldown %s"):format(
+      okc and tostring(in_cd) or "?", tostring(state), ready_s, tostring(U.try(ab, "get_cooldown")))
+  end
   return down, detail, okc, okr, state
 end

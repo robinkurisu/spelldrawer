@@ -32,11 +32,6 @@ local function mark()
   end
 end
 
--- whether plan `p` gave fake spell `sp`'s area up
-local function gave_up(p, sp)
-  return p.gave ~= nil and given_up(sp, p.gave)
-end
-
 -- Where plan `p` went against the shortest way out, the spot it would take with every Evade Weight
 -- at 0: a walk's nearest way out (`first`), the dash out soonest and an escape spell's plain spot
 -- (each its `over`, kept by the dodge only when it took another). Returns nil for a plan with no
@@ -120,7 +115,7 @@ local function note(sp, o, within)
       sp.whys = p.whys
     end
 
-    sp.gave = sp.gave or gave_up(p, sp)
+    sp.gave = sp.gave or p.gave ~= nil and given_up(sp, p.gave)
     if p.mode ~= "none" or not sp.mode or sp.mode == "none" then
       sp.mode, sp.walk, sp.hit_in = p.mode, p.walk, p.t
       sp.goal_d = p.goal and sqrt((p.goal.x - o.x) ^ 2 + (p.goal.y - o.y) ^ 2) or nil
@@ -140,8 +135,7 @@ local function no_plan_why(sp)
     return "a plan from before it showed was kept (" .. sp.older .. ")"
   end
 
-  local ok, only = pcall(function() return ui.sp_danger_only:IsDown() end)
-  if ok and only == true and sp.zone and level(sp.zone) < DANGEROUS then
+  if U.try(ui.sp_danger_only, "IsDown") == true and sp.zone and level(sp.zone) < DANGEROUS then
     return "Dodge Only Dangerous was held"
   end
 

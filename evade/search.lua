@@ -4,23 +4,17 @@
 
 local U = require("utils.all")
 
-local S = U.state
-local abs = math.abs
-local sqrt = math.sqrt
+local S, abs, sqrt = U.state, math.abs, math.sqrt
+local C = require("evade.common")
+local Z = require("evade.zones")
+local Hz = require("evade.hazards")
 
-local CELL = require("evade.common").CELL
-local REACH = require("evade.common").REACH
-local MAX_REACH = require("evade.common").MAX_REACH
-local KNEE = require("evade.common").KNEE
-local HULL = require("evade.common").HULL
-local tuning = require("evade.common").tuning
-local frame = require("evade.common").frame
-local fraction = require("evade.common").fraction
-local inside = require("evade.zones").inside
-local danger = require("evade.zones").danger
-local around = require("evade.hazards").around
-local hazard = require("evade.hazards").hazard
-local spot_score = require("evade.hazards").spot_score
+local CELL, REACH, KNEE, HULL, tuning, frame, fraction =
+  C.CELL, C.REACH, C.KNEE, C.HULL, C.tuning, C.frame, C.fraction
+local inside, danger = Z.inside, Z.danger
+local around, hazard, spot_score = Hz.around, Hz.hazard, Hz.spot_score
+
+local MAX_REACH = 32 -- cells searched each way at most, for a wide ring with time to walk out
 
 local STEP_UP = 30 -- tallest step walked up; taller is a wall
 local DROP = 120 -- deepest step walked down; deeper is a ledge the search won't take
@@ -138,19 +132,14 @@ end
 -- stand in (a wide ring) and look a little past its edge.
 local function reach_for(o)
   local reach = REACH
-  if o then
-    for _, zn in ipairs(frame.zones) do
-      if zn.kind == "circle" and inside(zn, o.x, o.y, o.z) then
-        local out = zn.r + tuning.margin
-          - sqrt((o.x - zn.x) ^ 2 + (o.y - zn.y) ^ 2)
-        if out > 0 then
-          reach = math.max(reach, math.ceil(out / CELL) + 2)
-        end
-      end
+  for _, zn in ipairs(frame.zones) do
+    if zn.kind == "circle" and inside(zn, o.x, o.y, o.z) then
+      local out = zn.r + tuning.margin - sqrt((o.x - zn.x) ^ 2 + (o.y - zn.y) ^ 2)
+      if out > 0 then reach = math.max(reach, math.ceil(out / CELL) + 2) end
     end
   end
 
-  return math.max(REACH, math.min(MAX_REACH, reach))
+  return math.min(MAX_REACH, reach)
 end
 
 -- How far past the nearest way out the search goes on: DETOUR for one clear of hazards; a quarter

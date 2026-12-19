@@ -2,15 +2,12 @@
 -- landing marker where it comes down, timed by its fuse or its flight.
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local menu = require("menu.controls")
 local C = require("draw.common")
 local D = require("draw.shapes")
-local M = require("draw.marker")
 
-local CFG = U.CFG
-local S = U.state
-local try = U.try
-local valid = U.valid
+local CFG, S, try, valid = U.CFG, U.state, U.try, U.valid
+local ui, debugging = menu.ui, menu.debugging
 local WHITE = D.WHITE
 
 local FLOW_SPEED = 0.8 -- arc dots, path lengths per second
@@ -26,12 +23,8 @@ local ARC_TOP = 110 -- 2.79 m
 
 -- a glowing flight path that strengthens toward its end, with dots flowing along it
 local function draw_path(path, i0, i1)
-  i0 = i0 or 1
-  i1 = i1 or #path
   local n = i1 - i0 + 1
-  if n < 2 then
-    return
-  end
+  if n < 2 then return end
 
   local pts = {}
   for i = 1, n do
@@ -39,12 +32,9 @@ local function draw_path(path, i0, i1)
   end
 
   for i = 2, n do
-    local a, b = pts[i - 1], pts[i]
-    if a and b then
-      local k = i / n
-      Render.Line(a, b, D.rgba(WHITE, 50 * k), 7 * D.weight())
-      Render.Line(a, b, D.rgba(WHITE, 90 + 140 * k), 2 * D.weight())
-    end
+    local k = i / n
+    D.line(pts[i - 1], pts[i], D.rgba(WHITE, 50 * k), 7)
+    D.line(pts[i - 1], pts[i], D.rgba(WHITE, 90 + 140 * k), 2)
   end
 
   for j = 0, FLOW_DOTS - 1 do
@@ -108,47 +98,23 @@ local function arc_cut(rec, owner, spell, k)
   return nil
 end
 
--- `land_window`: whether it is too early to draw a dive's own landing: more than `land_window` of
--- flight left (a path point is ARC_DT of flight), or a dive timed from its start (`dive_delay`),
--- which keeps its aimed spot to the end
-local function too_early(rec, spell)
-  if not rec.path then
-    return true
-  end
-
-  return (#rec.path - 1) * CFG.ARC_DT > spell.land_window or rec.aim_spot and spell.dive_delay
-end
-
 -- What is still to fly of the arc, cut where it bursts on a hero in its way (`blocked_by`): its
 -- path and index slice (i0..i1), where it lands and when, whether it bursts on a hero, and
 -- whether that hero is you.
 local function still_to_fly(rec, owner, spell)
   local path, land, lands_at = rec.path, rec.land or rec.warning, rec.lands_at
+  if not path then return nil, 1, 0, land, lands_at end
 
-  -- a lob fired as a bullet keeps its whole arc: only what is still to fly, a point every ARC_DT
-  if rec.shot and path then
-    local k = math.min(#path, math.floor((S.now - rec.first) / CFG.ARC_DT) + 1)
-    local i, at, hit_me
-    if spell.blocked_by then
-      i, at, hit_me = arc_cut(rec, owner, spell, k)
-    end
-
+  local i0 = rec.shot and math.min(#path, math.floor((S.now - rec.first) / CFG.ARC_DT) + 1) or 1
+  local i1, burst, hit_me = #path, nil, nil
+  if spell.blocked_by and (rec.shot or not rec.mod) then
+    local i, at, me = arc_cut(rec, owner, spell, i0)
     if i then
-      land, lands_at = at, rec.first + (i - 1) * CFG.ARC_DT
-    end
-
-    return path, k, i or #path, land, lands_at, i ~= nil, hit_me
-  end
-
-  -- a grenade followed in flight (Consecrating Grenade), its path from now
-  if path and spell.blocked_by and not rec.mod then
-    local i, at, hit_me = arc_cut(rec, owner, spell, 1)
-    if i then
-      return path, 1, i, at, S.now + (i - 1) * CFG.ARC_DT, true, hit_me
+      i1, land, lands_at, burst, hit_me = i, at, (rec.shot and rec.first or S.now) + (i - 1) * CFG.ARC_DT, true, me
     end
   end
 
-  return path, 1, path and #path or 0, land, lands_at, nil, nil
+  return path, i0, i1, land, lands_at, burst, hit_me
 end
 
 -- an area the ability places `ahead` in front of him, not where he comes down: flat along his aim
@@ -192,61 +158,55 @@ local function arc_fires(rec, owner, spell, dur, lands_at, burst)
   return fires
 end
 
+-- A shockwave rolling out from where it landed (`wave_radius`), kept up after the tell is gone.
+local function draw_wave(rec, owner, spell)
+  local w = rec.view and rec.view.wave
+  if not w or S.now > w.at + CFG.TAIL_GRACE then return end
+
+  local r = U.ability_value(owner, spell, spell.wave_radius_prop, spell.wave_radius)
+  C.zone({ kind = "circle", x = w.x, y = w.y, z = w.z, r = r, at = w.at, grow = r / spell.wave_time }, spell)
+  if C.areas() then
+    C.queue(spell, function() D.world_ring(w, r, D.rgba(WHITE, 200), 2, 64) end)
+  end
+end
+
 -- "arc" spells: the lob's or leap's path, and the landing marker where it comes down.
 local function draw_arc(rec, owner, spell)
-  -- a flight drawn only as he dives: nothing without the dive's path
-  if spell.dive_min_speed and not rec.path then
-    return
-  end
+  if spell.dive_min_speed and not rec.path then return end
 
-  if spell.land_window and too_early(rec, spell) then
-    -- held back, as the flight's own guess misses this early; but it comes down where the caster
-    -- aims at the ground (`aim_land`), so that spot is marked meanwhile, timed if known
+  if spell.land_window and (not rec.path or (#rec.path - 1) * CFG.ARC_DT > spell.land_window
+    or rec.aim_spot and spell.dive_delay) then
     if rec.aim_spot then
-      M.draw_marker(rec.aim_spot, owner, spell, rec.aim_at, rec.first, nil,
+      C.draw_marker(rec.aim_spot, owner, spell, rec.aim_at, rec.first, nil,
         spell.aim_pad and spell.aim_pad * CFG.UNITS_PER_M)
     end
 
     return
   end
 
-  -- a delayed blast whose tell outlives it: only until it goes off, plus the usual grace
   local dur = C.duration(owner, spell)
   if dur and S.now - rec.first > dur + CFG.TAIL_GRACE then
-    return M.draw_wave(rec, owner, spell)
+    return draw_wave(rec, owner, spell)
   end
 
   local path, i0, i1, land, lands_at, burst, hit_me = still_to_fly(rec, owner, spell)
   if C.paths() and path then
-    C.queue(spell, function()
-      draw_path(path, i0, i1)
-    end)
-  end
-
-  if land then
-    land = ahead_of_aim(rec, owner, spell, land)
+    C.queue(spell, function() draw_path(path, i0, i1) end)
   end
 
   local fires = arc_fires(rec, owner, spell, dur, lands_at, burst)
-  -- once it has gone off it is no area, though its group is kept a while (CLEAR_DELAY)
-  if rec.shot and fires and S.now > fires + CFG.TAIL_GRACE then
-    return
-  end
+  if not land or rec.shot and fires and S.now > fires + CFG.TAIL_GRACE then return end
 
-  if not land then
-    return
-  end
-
-  -- on you, a grenade that blows only on what it touches (`contact`) is dodged by stepping off its
-  -- way: it flies on past you. An area its tell sizes (`radius_cp`) takes that size
+  land = ahead_of_aim(rec, owner, spell, land)
   local r = burst and hit_me and spell.contact and spell.contact * CFG.UNITS_PER_M or rec.cp_radius
-  M.draw_marker(land, owner, spell, fires, rec.first, r)
+  C.draw_marker(land, owner, spell, fires, rec.first, r)
   if fires and (spell.wave_radius_prop or spell.wave_radius) then
     C.view(rec).wave = { x = land.x, y = land.y, z = land.z, at = fires + spell.wave_time }
-    M.draw_wave(rec, owner, spell)
+    draw_wave(rec, owner, spell)
   end
 end
 
 return {
   draw_arc = draw_arc,
+  draw_wave = draw_wave,
 }

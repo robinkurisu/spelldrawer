@@ -19,17 +19,14 @@ end
 -- JSON numbers: integers without a decimal point, other finite numbers with four decimals and a
 -- dot (string.format can follow a comma locale; JSON always wants a dot). Nan/inf become null.
 local function number(v)
-  if v ~= v or v == math.huge or v == -math.huge then
+  if v ~= v or math.abs(v) == math.huge then
     return "null"
   end
 
   local i = math.tointeger(v)
-  if i then
-    return ("%d"):format(i)
-  end
+  if i then return tostring(i) end
 
-  local s = ("%.4f"):format(v)
-  return (s:gsub(",", "."))
+  return (("%.4f"):format(v):gsub(",", "."))
 end
 
 local function is_array(t)
@@ -90,8 +87,6 @@ local function enc(v)
   return "{" .. table.concat(parts, ",") .. "}"
 end
 
-function M.encode(value)
-  return enc(value)
-end
+M.encode = enc
 
 return M

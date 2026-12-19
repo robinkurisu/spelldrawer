@@ -1,19 +1,14 @@
 -- "wall" spells: a line laid on the ground (Grasping Hands), drawn where its hands are: its ground
 -- particles' own spots, joined neighbour to neighbour, `width` each side, so it follows the wall as
--- it lies. What isn't a wall is not drawn: a wrong line would keep you from walking where you may.
--- No hit time: a danger for as long as it is up, and the guard keeps your keys from walking you
--- over it.
+-- it lies. No hit time: a danger for as long as it is up.
 
 local U = require("utils.all")
 local debugging = require("menu.controls").debugging
 local C = require("draw.common")
 local D = require("draw.shapes")
 
-local CFG = U.CFG
-local S = U.state
-local handle = U.handle
-local M = CFG.UNITS_PER_M
-local WHITE = D.WHITE
+local CFG, S, handle = U.CFG, U.state, U.handle
+local M, WHITE = CFG.UNITS_PER_M, D.WHITE
 
 local WALL_MIN = 3 -- spots before a wall is drawn
 local WALL_GAP = 3 -- meters between neighbouring spots that are still one wall (hands are 1 m apart)
@@ -25,65 +20,30 @@ local function wall_axis(pts)
   for i = 1, #pts do
     for j = i + 1, #pts do
       local d = (pts[i].x - pts[j].x) ^ 2 + (pts[i].y - pts[j].y) ^ 2
-      if d > span then
-        a, b, span = pts[i], pts[j], d
-      end
+      if d > span then a, b, span = pts[i], pts[j], d end
     end
   end
 
   return a, b, math.sqrt(span)
 end
 
--- Debug Mode: a wall's spots, length, and how far they stray from a straight line
-local function log_wall(v, pts, spell, span, ok, a, ux, uy)
-  v.wall_log = S.now
-  local off = 0
-  for _, p in ipairs(pts) do
-    off = math.max(off, math.abs((p.x - a.x) * uy - (p.y - a.y) * ux))
-  end
-
-  local why = ""
-  if not ok then
-    why = #pts < WALL_MIN and ", too few to draw" or ", too long to be one: not drawn"
-  end
-
-  U.log("%s wall: %d spots, %.1f m end to end, up to %.1f m off a straight line%s", spell.name,
-    #pts, span / M, off / M, why)
-end
-
--- neighbouring spots close enough to be one wall, as segments, each a danger lane for the dodge
-local function wall_segments(pts, w, spell)
-  local segs = {}
-  for i = 2, #pts do
-    local p, q = pts[i - 1], pts[i]
-    if (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 <= (WALL_GAP * M) ^ 2 then
-      table.insert(segs, { p, q })
-      C.zone({ kind = "lane", x = p.x, y = p.y, z = p.z, bx = q.x, by = q.y, bz = q.z, r = w,
-        wall = true }, spell)
-    end
-  end
-
-  return segs
-end
-
 -- each segment as a strip on the floor, `w` each side of the wall's axis (ux, uy)
 local function draw_segments(segs, ux, uy, w)
   local nx, ny = -uy * w, ux * w
+  local fill_col, edge_col = D.rgba(WHITE, 40), D.rgba(WHITE, 220)
   for _, sg in ipairs(segs) do
     local p, q = sg[1], sg[2]
     local l1 = D.project(Vector(p.x + nx, p.y + ny, p.z + 4))
     local l2 = D.project(Vector(q.x + nx, q.y + ny, q.z + 4))
     local r1 = D.project(Vector(p.x - nx, p.y - ny, p.z + 4))
     local r2 = D.project(Vector(q.x - nx, q.y - ny, q.z + 4))
-    D.quad(l1, l2, r2, r1, D.rgba(WHITE, 40))
-    D.stroke({ l1 or false, l2 or false }, D.rgba(WHITE, 220), 2)
-    D.stroke({ r1 or false, r2 or false }, D.rgba(WHITE, 220), 2)
+    D.quad(l1, l2, r2, r1, fill_col)
+    D.line(l1, l2, edge_col, 2)
+    D.line(r1, r2, edge_col, 2)
   end
 end
 
--- One wall's spots `pts`, in order along its axis; `rec` holds its Debug Mode log timer. Not a wall
--- with fewer than WALL_MIN spots, or longer than `wall_max` m, or her own wall's length if that is
--- longer: it grows with her upgrades, and hands lie up to 1.08 times it.
+-- One wall's spots `pts`, in order along its axis; `rec` holds its Debug Mode log timer.
 local function draw_hands(pts, rec, spell, owner)
   local a, b, span = wall_axis(pts)
   local len = owner and spell.wall_length
@@ -97,20 +57,34 @@ local function draw_hands(pts, rec, spell, owner)
     end)
   end
 
-  local v = C.view(rec)
-  if debugging() and S.now - (v.wall_log or -math.huge) > 1 then
-    log_wall(v, pts, spell, span, ok, a, ux, uy)
+  if debugging() then
+    local v = C.view(rec)
+    if S.now - (v.wall_log or -math.huge) > 1 then
+      v.wall_log = S.now
+      local off = 0
+      for _, p in ipairs(pts) do
+        off = math.max(off, math.abs((p.x - a.x) * uy - (p.y - a.y) * ux))
+      end
+
+      local why = ok and "" or (#pts < WALL_MIN and ", too few to draw" or ", too long to be one: not drawn")
+      U.log("%s wall: %d spots, %.1f m end to end, up to %.1f m off a straight line%s", spell.name,
+        #pts, span / M, off / M, why)
+    end
   end
 
-  if not ok then
-    return
+  if not ok then return end
+
+  local w, segs, max_gap2 = (spell.width or CFG.LANE_WIDTH) * M, {}, (WALL_GAP * M) ^ 2
+  for i = 2, #pts do
+    local p, q = pts[i - 1], pts[i]
+    if (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 <= max_gap2 then
+      segs[#segs + 1] = { p, q }
+      C.zone({ kind = "lane", x = p.x, y = p.y, z = p.z, bx = q.x, by = q.y, bz = q.z, r = w,
+        wall = true }, spell)
+    end
   end
 
-  local w = (spell.width or CFG.LANE_WIDTH) * M
-  local segs = wall_segments(pts, w, spell)
-  if not C.areas() then
-    return -- hidden, but Evade still dodges it
-  end
+  if not C.areas() then return end
 
   local mid = pts[math.ceil(#pts / 2)]
   C.queue(spell, function()
@@ -119,81 +93,41 @@ local function draw_hands(pts, rec, spell, owner)
   end)
 end
 
--- The groups of `owner`'s walls of `spell`, or nil when they were handled already this pass: each
--- hand is a group of its own, and her walls are all built once a pass.
-local function wall_groups(owner, spell, seen)
-  local key = spell.id .. tostring(handle(owner))
-  if seen[key] then
-    return nil
-  end
-
-  seen[key] = true
-  local groups = {}
-  for _, g in pairs(S.groups) do
-    if g.spell == spell and handle(g.owner) == handle(owner) then
-      table.insert(groups, g)
-    end
-  end
-
-  return groups
-end
-
--- a group's hand spots, into wall `w`: its particles' control point 0 (the others are not places)
-local function add_hand_spots(w, g)
-  for _, p in ipairs(g.particles or {}) do
-    for _, cp in ipairs(p.control_points or {}) do
-      if (cp.cp or 0) == 0 then
-        table.insert(w.pts, cp.origin)
-      end
-    end
-  end
-end
-
--- The groups' hands sorted into walls, one a cast, timed from its first hand: hands within
--- WALL_APART of the last are the same cast's. A wall laid from her cast clip (`aimed`) is its own.
+-- The groups' hands sorted into walls, one a cast, timed from its first hand.
 local function sort_walls(groups)
-  table.sort(groups, function(p, q)
-    return (p.first or S.now) < (q.first or S.now)
-  end)
+  table.sort(groups, function(p, q) return (p.first or S.now) < (q.first or S.now) end)
 
   local walls, cur = {}, nil
   for _, g in ipairs(groups) do
-    local t = g.first or S.now
+    local t, w = g.first or S.now, cur
     if g.aimed or not (cur and t - cur.last <= WALL_APART) then
-      local w = { first = t, last = t, pts = {}, rec = g, aimed = g.aimed }
-      table.insert(walls, w)
-      if not g.aimed then
-        cur = w
-      end
+      w = { first = t, last = t, pts = {}, rec = g, aimed = g.aimed }
+      walls[#walls + 1] = w
+      if not g.aimed then cur = w end
     end
 
-    local w = g.aimed and walls[#walls] or cur
     w.last = t
-    add_hand_spots(w, g)
+    for _, p in ipairs(g.particles or {}) do
+      for _, cp in ipairs(p.control_points or {}) do
+        if (cp.cp or 0) == 0 then w.pts[#w.pts + 1] = cp.origin end
+      end
+    end
   end
 
   return walls
-end
-
--- Debug Mode: how long after her clip the real hands came, and how far from the clip's wall
-local function log_clip_wall(w, v, spell)
-  C.view(w.rec).compared = true
-  local mx, my = 0, 0
-  for _, p in ipairs(v.pts) do
-    mx, my = mx + p.x / #v.pts, my + p.y / #v.pts
-  end
-
-  local c = w.rec.wall_mid
-  U.log("%s: its hands came %.2f s after her clip, their middle %.1f m from the clip's wall's",
-    spell.name, v.first - w.first, c and math.sqrt((mx - c.x) ^ 2 + (my - c.y) ^ 2) / M or -1)
 end
 
 -- whether a wall laid from her clip (`aimed`) has given way to real hands seen after its clip
 local function clip_wall_replaced(w, walls, spell)
   for _, v in ipairs(walls) do
     if not v.aimed and v.first >= w.first and #v.pts >= WALL_MIN then
-      if debugging() and not C.view(w.rec).compared then
-        log_clip_wall(w, v, spell)
+      if debugging() and not (w.rec.view and w.rec.view.compared) then
+        C.view(w.rec).compared = true
+        local mx, my = 0, 0
+        for _, p in ipairs(v.pts) do mx, my = mx + p.x / #v.pts, my + p.y / #v.pts end
+        local c = w.rec.wall_mid
+        U.log("%s: its hands came %.2f s after her clip, their middle %.1f m from the clip's wall's",
+          spell.name, v.first - w.first, c and math.sqrt((mx - c.x) ^ 2 + (my - c.y) ^ 2) / M or -1)
       end
 
       return true
@@ -203,23 +137,23 @@ local function clip_wall_replaced(w, walls, spell)
   return false
 end
 
--- "wall" spells: each of the caster's walls while its hands are up (`duration_prop`, from its
--- first hand: its particles fade out after).
+-- "wall" spells: each of the caster's walls while its hands are up (`duration_prop`).
 local function draw_wall(_, owner, spell, seen)
-  local groups = wall_groups(owner, spell, seen)
-  if not groups then
-    return
+  local oh = handle(owner)
+  local key = spell.id .. tostring(oh)
+  if seen[key] then return end
+  seen[key] = true
+
+  local groups = {}
+  for _, g in pairs(S.groups) do
+    if g.spell == spell and handle(g.owner) == oh then groups[#groups + 1] = g end
   end
 
   local walls = sort_walls(groups)
   local dur = C.duration(owner, spell)
   for _, w in ipairs(walls) do
-    local up = not dur or S.now - w.first <= dur
-    if w.aimed and clip_wall_replaced(w, walls, spell) then
-      up = false
-    end
-
-    if up then
+    if (not dur or S.now - w.first <= dur)
+      and not (w.aimed and clip_wall_replaced(w, walls, spell)) then
       draw_hands(w.pts, w.rec, spell, owner)
     end
   end

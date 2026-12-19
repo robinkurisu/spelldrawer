@@ -6,21 +6,10 @@ local debugging = require("menu.controls").debugging
 local P = require("detect.predict")
 local debug_log = require("detect.debuglog")
 
-local CFG = U.CFG
-local S = U.state
-local try = U.try
-local valid = U.valid
-local handle = U.handle
-local log = U.log
-local sqrt = math.sqrt
-local M = CFG.UNITS_PER_M
-local len = P.len
-local dist = P.dist
-local dist2 = P.dist2
-local raise = P.raise
-
-local add_shot = require("detect.groups").add_shot
-local proj_key = require("detect.groups").proj_key
+local CFG, S, try, valid, handle, log = U.CFG, U.state, U.try, U.valid, U.handle, U.log
+local M, len, dist, dist2, raise = CFG.UNITS_PER_M, P.len, P.dist, P.dist2, P.raise
+local G = require("detect.groups")
+local add_shot, proj_key = G.add_shot, G.proj_key
 
 local BODY_Z = CFG.BODY_Z
 local REDIRECT_COS = math.cos(math.rad(20)) -- a `redirect` shot has turned past this angle
@@ -73,38 +62,24 @@ local function aim_throw(g)
   return true
 end
 
--- the cosine of the turn at `b` from the way `a`->`b` to the way `b`->`c`; nil when `a`->`b` is
--- under 20 u
-local function turn_cos(a, b, c)
-  local ax, ay, az = b.x - a.x, b.y - a.y, b.z - a.z
-  local na = sqrt(ax * ax + ay * ay + az * az)
-  if na < 20 then
-    return nil
-  end
-
-  local dx, dy, dz = c.x - b.x, c.y - b.y, c.z - b.z
-  return (ax * dx + ay * dy + az * dz) / (na * sqrt(dx * dx + dy * dy + dz * dz))
-end
-
 -- `redirect` (Vexing Bolt): once its last 20 u head 20 deg or more off its way, its lane
 -- restarts from where it turned, at the speed it has from there
 local function check_redirect(spell, s, p)
   local h = s.turn_at
-  if h and dist2(p, h) <= 400 then
-    return
-  end
+  if h and dist2(p, h) <= 400 then return end
 
   local turned_rt = s.turn_rt
-  s.turn_at = p
-  s.turn_rt = S.rt
-  if not h then
-    return
-  end
+  s.turn_at, s.turn_rt = p, S.rt
+  if not h then return end
 
-  local cos = turn_cos(s.start, h, p)
-  if cos and cos < REDIRECT_COS then
-    s.start = h
-    s.t0 = turned_rt
+  local a = s.start
+  local na = dist(a, h)
+  if na < 20 then return end
+
+  local cos = ((h.x - a.x) * (p.x - h.x) + (h.y - a.y) * (p.y - h.y) + (h.z - a.z) * (p.z - h.z))
+    / (na * dist(h, p))
+  if cos < REDIRECT_COS then
+    s.start, s.t0 = h, turned_rt
     if debugging() then
       log("%s turned %.0f deg, its lane laid again from there", spell.name,
         math.deg(math.acos(math.max(-1, cos))))
@@ -275,7 +250,7 @@ local function dash_moving(g, spell, s, p, v, prev, speed)
   local range = U.line_range(g.owner, spell)
   local land, path = P.predict_line(p, v, g.landing_ent, s.dash_from, range, p)
 
-  if g.mod and debugging() and S.rt - (s.dash_log or -1) > 0.5 then
+  if debugging() and S.rt - (s.dash_log or -1) > 0.5 then
     s.dash_log = S.rt
     local moved = dist(p, s.dash_from)
     local lane = land and dist(land, p, true) or 0
@@ -346,10 +321,9 @@ local function arc_flight(g, spell, s, p, v)
     debug_log.flight(spell, s, v)
   end
 
-  local still = v.x * v.x + v.y * v.y + v.z * v.z < 100 * 100
   if land then
     arc_landing(g, spell, s, v, land, path)
-  elseif (spell.arm or spell.untimed) and not g.mod and still then
+  elseif (spell.arm or spell.untimed) and not g.mod and len(v) < 100 then
     -- a bomb (`arm`) or trap (`untimed`, Spirit Snare) has stopped where it landed: its area is
     -- on it, its fuse running from when it got there
     s.rested = true

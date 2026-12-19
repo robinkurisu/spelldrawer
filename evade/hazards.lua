@@ -12,17 +12,12 @@
 --   Momentum: units gained along `lean`, the way you were going
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local menu = require("menu.controls")
+local C = require("evade.common")
 
-local CFG = U.CFG
-local S = U.state
-local abs = math.abs
-local sqrt = math.sqrt
-
-local frame = require("evade.common").frame
-local ticked = require("evade.common").ticked
-local tuned = require("evade.common").tuned
-local fraction = require("evade.common").fraction
+local CFG, S, sqrt = U.CFG, U.state, math.sqrt
+local ui, debugging = menu.ui, menu.debugging
+local frame, ticked, tuned, fraction = C.frame, C.ticked, C.tuned, C.fraction
 
 local TEAM_KEEP = 5 * CFG.UNITS_PER_M -- no nearer an ally hero than this: one blast doesn't take you both
 local TEAM_FAR = 20 * CFG.UNITS_PER_M -- an ally hero further than this adds nothing
@@ -138,22 +133,8 @@ end
 -- (x, y) as a unit vector, or 0, 0 when it is under a unit long
 local function unit(x, y)
   local len = sqrt(x * x + y * y)
-  if len < 1 then
-    return 0, 0
-  end
-
+  if len < 1 then return 0, 0 end
   return x / len, y / len
-end
-
--- whether Aggressive Dodge's key is held
-local function aggressive()
-  local ctl = ui.sp_aggro
-  if not ctl then
-    return false
-  end
-
-  local ok, down = pcall(ctl.IsDown, ctl)
-  return ok and down == true
 end
 
 -- the way you are going, for ties: your run, else toward the spot the last plan `prev` went for
@@ -262,7 +243,7 @@ local function pick_hazards(o)
   end
 
   local me = U.handle(S.me)
-  if aggressive() then
+  if U.try(ui.sp_aggro, "IsDown") == true then
     aim_aggressive(o, me)
     return
   end

@@ -50,7 +50,6 @@ U.CFG = {
     sp_block = 1,   -- Block Presses: a spell key pressed during a dodge is swallowed
     sp_melee_cast = true, -- Release Spells for Melee: a heavy melee's parry goes through your cast
     sp_release = 1, -- Release Spells: a held spell key is let go, and a parry, dash or escape spell goes through your cast
-    sp_dispel = { "Dispel Magic", "Divine Barrier" }, -- Debuff Removal: those pressed by themselves against the debuffs on you (dispel.lua)
     sp_guard = { "Lines", "Cones" }, -- Block Entering: area shapes your keys may not walk you into
     sp_fog = false,      -- Visible Only: no spell from a caster never in sight during it
     sp_fov = 360,       -- Dodge Arc: degrees around where you look a caster must be in (360: all)

@@ -14,19 +14,11 @@ local handle = U.handle
 local fmt = U.fmt
 local WHITE = D.WHITE
 
--- Debug Mode: how far and how fast an aura dash really goes, against its vdata speed
-local function log_dash(v, o, from, spell, speed)
-  v.dash_log = S.now
-  local moved = math.sqrt((o.x - from.x) ^ 2 + (o.y - from.y) ^ 2) / CFG.UNITS_PER_M
-  U.log("%s dash: %.1f m from where first seen, %.2f s on%s", spell.name, moved,
-    S.now - v.dash_t0,
-    speed and fmt(" (DashSpeed covers that in %.2f s)", moved * CFG.UNITS_PER_M / speed) or "")
-end
-
 -- An "aura" dash (`dash_range`): the rest of the dash on the floor, a lane as wide as the ring that
 -- rides on him, from just behind him to a ring's radius past where it ends. The range counts from
 -- where the dash began, so the far end stays put while he travels.
-local function draw_dash_lane(rec, v, o, range, spell, r)
+local function draw_dash_lane(rec, o, range, spell, r)
+  local v = C.view(rec)
   v.dash_from = v.dash_from or Vector(o.x, o.y, o.z)
   v.dash_t0 = v.dash_t0 or S.now
   local from = v.dash_from
@@ -68,7 +60,10 @@ local function draw_dash_lane(rec, v, o, range, spell, r)
   }, spell)
 
   if debugging() and S.now - (v.dash_log or -1) >= 0.1 then
-    log_dash(v, o, from, spell, speed)
+    v.dash_log = S.now
+    local moved = math.sqrt((o.x - from.x) ^ 2 + (o.y - from.y) ^ 2) / CFG.UNITS_PER_M
+    U.log("%s dash: %.1f m from where first seen, %.2f s on%s", spell.name, moved, S.now - v.dash_t0,
+      speed and fmt(" (DashSpeed covers that in %.2f s)", moved * CFG.UNITS_PER_M / speed) or "")
   end
 
   if not C.paths() then
@@ -144,10 +139,7 @@ local function draw_aura_rings(o, r, reach, fires, spell)
     D.world_ring(o, r + reach, D.rgba(WHITE, 110), 1.5, 64)
   end
 
-  local p = (S.rt / C.PULSE_PERIOD) % 1
-  if fires and fires > S.now then
-    p = ((fires - S.now) / C.PULSE_PERIOD) % 1
-  end
+  local p = ((fires and fires > S.now and fires - S.now or S.rt) / C.PULSE_PERIOD) % 1
 
   D.glow_stroke(D.ring_pts(o, r, 48), WHITE)
   D.world_ring(Vector(o.x, o.y, o.z + CFG.HEAD), r * 0.8, D.rgba(WHITE, 160), 1.5, 40)
@@ -178,20 +170,16 @@ local function draw_aura(rec, owner, spell)
     return
   end
 
-  -- `flat`: the ring stays on the floor her wind-up began on as she rises to stamp (Granny Long
-  -- Legs)
-  local v = C.view(rec)
+  -- `flat`: the ring stays on the floor her wind-up began on as she rises to stamp (Granny Long Legs)
   if spell.flat then
-    if v.flat_at ~= rec.charge_at then
-      v.flat_at, v.flat_z = rec.charge_at, o.z
-    end
-
+    local v = C.view(rec)
+    if v.flat_at ~= rec.charge_at then v.flat_at, v.flat_z = rec.charge_at, o.z end
     o = Vector(o.x, o.y, math.min(o.z, v.flat_z))
   end
 
   local r = U.ability_value(owner, spell, spell.radius_prop, spell.radius or CFG.AURA_RADIUS)
   if dash_range then
-    draw_dash_lane(rec, v, o, dash_range, spell, r)
+    draw_dash_lane(rec, o, dash_range, spell, r)
   end
 
   -- `drift`: she steers the ring after you until it goes off, so it reaches as far as she can still

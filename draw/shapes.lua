@@ -45,23 +45,19 @@ end
 
 -- Every filled triangle goes through here, turned clockwise on screen: the renderer softens a
 -- counter-clockwise one's edges inward, and each join showed as a line.
-local function tri(t, color)
-  local a, b, c = t[1], t[2], t[3]
+local function tri(a, b, c, color)
   if (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0 then
-    t = { a, c, b }
+    b, c = c, b
   end
 
-  Render.FilledTriangle(t, color)
+  Render.FilledTriangle({ a, b, c }, color)
 end
 
 -- a filled four-cornered piece, when all its corners are on screen
 local function quad(p1, p2, p3, p4, color)
-  if not (p1 and p2 and p3 and p4) then
-    return
-  end
-
-  tri({ p1, p2, p3 }, color)
-  tri({ p1, p3, p4 }, color)
+  if not (p1 and p2 and p3 and p4) then return end
+  tri(p1, p2, p3, color)
+  tri(p1, p3, p4, color)
 end
 
 -- the point `radius` out from `center` on the ground at angle `a`, on screen
@@ -89,18 +85,17 @@ local function set_spell(spell)
   line_weight = spell and (1 + (spell.danger or 1)) / 2 or 1
 end
 
-local function weight()
-  return line_weight
+-- a single line scaled by the active spell's danger weight
+local function line(a, b, color, thickness)
+  if a and b then Render.Line(a, b, color, thickness * line_weight) end
 end
 
 -- lines between consecutive screen points, skipping false ones
 local function stroke(pts, color, thickness)
-  thickness = thickness * weight()
+  thickness = thickness * line_weight
   for i = 2, #pts do
     local a, b = pts[i - 1], pts[i]
-    if a and b then
-      Render.Line(a, b, color, thickness)
-    end
+    if a and b then Render.Line(a, b, color, thickness) end
   end
 end
 
@@ -109,15 +104,15 @@ local function world_ring(center, radius, color, thickness, segments)
   stroke(ring_pts(center, radius, segments), color, thickness)
 end
 
+local CROSS_AXES = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
+
 -- a 3D cross at `p`, `size` each way
 local function world_cross(p, size, color, thickness)
-  local axes = { { size, 0, 0 }, { 0, size, 0 }, { 0, 0, size } }
-  for _, axis in ipairs(axes) do
-    local a = project(Vector(p.x - axis[1], p.y - axis[2], p.z - axis[3]))
-    local b = project(Vector(p.x + axis[1], p.y + axis[2], p.z + axis[3]))
-    if a and b then
-      Render.Line(a, b, color, thickness)
-    end
+  for _, axis in ipairs(CROSS_AXES) do
+    local dx, dy, dz = axis[1] * size, axis[2] * size, axis[3] * size
+    local a = project(Vector(p.x - dx, p.y - dy, p.z - dz))
+    local b = project(Vector(p.x + dx, p.y + dy, p.z + dz))
+    if a and b then Render.Line(a, b, color, thickness) end
   end
 end
 
@@ -169,22 +164,11 @@ end
 
 -- filled triangle fan from screen `center` to `edge` points
 local function fill_fan(center, edge, color, alpha)
-  if not center then
-    return
-  end
-
+  if not center then return end
   local col = rgba(color or WHITE, alpha)
   for i = 2, #edge do
-    if edge[i - 1] and edge[i] then
-      tri({ center, edge[i - 1], edge[i] }, col)
-    end
+    if edge[i - 1] and edge[i] then tri(center, edge[i - 1], edge[i], col) end
   end
-end
-
--- a filled fan from `center` to `edge` (no fill without `center`), with a glowing edge
-local function fan(center, edge, color, fill)
-  fill_fan(center, edge, color, fill)
-  glow_stroke(edge, color)
 end
 
 -- A lane flat on the floor, `r` each side of o + (dx, dy) * d for d from d0 to d1 ((dx, dy) a unit
@@ -206,15 +190,15 @@ local function floor_strip(o, dx, dy, d0, d1, r, z0, z1, color, steps, fill, cap
     quad(left[i - 1], left[i], right[i], right[i - 1], col)
   end
 
+  local edge_col = rgba(color, 230)
   if caps ~= false then
     glow_stroke(left, color)
     glow_stroke(right, color)
-    local n = steps + 1
-    stroke({ left[1], right[1] }, rgba(color, 230), 2)
-    stroke({ left[n], right[n] }, rgba(color, 230), 2)
+    line(left[1], right[1], edge_col, 2)
+    line(left[steps + 1], right[steps + 1], edge_col, 2)
   else
-    stroke(left, rgba(color, 230), 2)
-    stroke(right, rgba(color, 230), 2)
+    stroke(left, edge_col, 2)
+    stroke(right, edge_col, 2)
   end
 end
 
@@ -224,25 +208,18 @@ local function bands(radius)
   return math.max(BANDS, math.ceil(radius / (2 * CFG.UNITS_PER_M)))
 end
 
--- fills a ground sector in rings out from `r0`, each piece where it is on screen: fan() can't
+-- fills a ground sector in rings out from `r0`, each piece where it is on screen: fill_fan can't
 -- fill one whose centre (`c`, on screen) or part of whose `edge` is off screen
 local function fill_rings(center, c, radius, a0, a1, steps, edge, color, fill, r0)
   local n = bands(radius - r0)
-  local function ring_r(k)
-    return r0 + (radius - r0) * k / n
-  end
+  local function ring_r(k) return r0 + (radius - r0) * k / n end
 
   local col = rgba(color, fill)
   local inner = arc_pts(center, ring_r(r0 > 0 and 0 or 1), a0, a1, steps)
   if r0 > 0 then
     stroke(inner, rgba(color, 230), 2)
-  end
-
-  -- the innermost ring, from the centre
-  for i = 2, #inner do
-    if r0 == 0 and c and inner[i - 1] and inner[i] then
-      tri({ c, inner[i - 1], inner[i] }, col)
-    end
+  else
+    fill_fan(c, inner, color, fill)
   end
 
   for k = r0 > 0 and 1 or 2, n do
@@ -256,11 +233,9 @@ local function fill_rings(center, c, radius, a0, a1, steps, edge, color, fill, r
 end
 
 -- A filled ground sector round `center` (world), `radius` out, from angle a0 to a1 in `steps`,
--- drawn as fan() draws it; filled in rings instead when its centre or part of its edge is off
--- screen (a caster between you and the camera, a long fan aimed at you). `r0`: it starts that far
--- out (a fan cut off short of its point), its near edge drawn. Returns the centre and edge on
--- screen, false where off it.
-local function ground_fan(center, radius, a0, a1, steps, color, fill, r0)
+-- with a glowing outer edge; filled in rings when its centre or part of its edge is off screen.
+-- `r0`: starts that far out, its near edge drawn. `sides`: also stroke the two straight radial edges.
+local function ground_fan(center, radius, a0, a1, steps, color, fill, r0, sides)
   r0 = r0 or 0
   local c = project(center)
   local edge = arc_pts(center, radius, a0, a1, steps)
@@ -270,24 +245,32 @@ local function ground_fan(center, radius, a0, a1, steps, color, fill, r0)
     whole = whole and edge[i] ~= false
   end
 
-  if not whole then
+  if whole then
+    fill_fan(c, edge, color, fill)
+  else
     fill_rings(center, c, radius, a0, a1, steps, edge, color, fill, r0)
   end
 
-  fan(whole and c or nil, edge, color, fill)
+  glow_stroke(edge, color)
+  if sides then
+    local n, side_col = bands(radius - r0), rgba(color or WHITE, 220)
+    for _, a in ipairs({ a0, a1 }) do
+      local pts = {}
+      for k = 0, n do pts[k + 1] = ground_point(center, r0 + (radius - r0) * k / n, a) or false end
+      stroke(pts, side_col, 2)
+    end
+  end
 end
 
 return {
-  BANDS = BANDS,
   WHITE = WHITE,
   project = project,
   rgba = rgba,
   quad = quad,
-  ground_point = ground_point,
   ring_pts = ring_pts,
   arc_pts = arc_pts,
   set_spell = set_spell,
-  weight = weight,
+  line = line,
   stroke = stroke,
   glow_stroke = glow_stroke,
   fill_fan = fill_fan,
@@ -295,8 +278,6 @@ return {
   world_ring = world_ring,
   world_cross = world_cross,
   world_pin = world_pin,
-  text = text,
   world_label = world_label,
-  bands = bands,
   ground_fan = ground_fan,
 }

@@ -3,7 +3,7 @@
 -- drawn spell's is (draw/common's zone), and a drawing. When it goes off it is judged a hit or a
 -- dodge by where you stand, logged with the dodge's answer (simulator/answer.lua), and scored
 -- (simulator/score.lua). The log is the record, a line a spell and a summary of the run when the
--- switch goes off; on screen, the fake spells and a small scoreboard (simulator/board.lua).
+-- switch goes off; on screen, the fake spells and a small scoreboard (simulator/score.lua).
 
 local U = require("utils.all")
 local ui = require("menu.controls").ui
@@ -17,9 +17,8 @@ local sqrt = math.sqrt
 
 local zone = require("draw.common").zone
 local set_spell = require("draw.shapes").set_spell
-local tuned = require("evade.common").tuned
-local ticked = require("evade.common").ticked
-local tuning = require("evade.common").tuning
+local EC = require("evade.common")
+local tuned, ticked, tuning = EC.tuned, EC.ticked, EC.tuning
 local walk_speed = require("evade.hero").walk_speed
 local spells = require("simulator.spells")
 local answer = require("simulator.answer")
@@ -45,13 +44,7 @@ end
 
 -- whether switch `k` of the menu is on; off when it doesn't read
 local function switched(k)
-  local ctl = ui[k]
-  if not ctl then
-    return false
-  end
-
-  local ok, v = pcall(ctl.Get, ctl)
-  return ok and v == true
+  return U.try(ui[k], "Get") == true
 end
 
 local TICK_LISTS = { "ui_dodge", "ui_items", "ui_escape", "ui_danger", "ui_deadly" }
@@ -63,32 +56,19 @@ local function tick_snapshot()
   for _, key in ipairs(TICK_LISTS) do
     local on, off, unread = {}, {}, 0
     for _, s in ipairs(SPELLS) do
-      local ctl = s[key]
-      local ok, v = false, nil
-      if ctl then
-        ok, v = pcall(ctl.Get, ctl, s.name)
-      end
-
-      if ok and type(v) == "boolean" then
-        if v then
-          on[#on + 1] = s.name
-        else
-          off[#off + 1] = s.name
-        end
+      local v = U.try(s[key], "Get", s.name)
+      if type(v) == "boolean" then
+        local dst = v and on or off
+        dst[#dst + 1] = s.name
       else
         unread = unread + 1
       end
     end
 
-    local listed, names
-    if #on <= #off then
-      listed, names = "on", on
-    else
-      listed, names = "off", off
-    end
-
     out[key] = {
-      on = #on, total = #SPELLS, unread = unread, listed = listed, names = names,
+      on = #on, total = #SPELLS, unread = unread,
+      listed = #on <= #off and "on" or "off",
+      names = #on <= #off and on or off,
     }
   end
 
@@ -99,15 +79,7 @@ end
 local function use_snapshot()
   local out = {}
   local function add(name, sp)
-    local ctl = sp and sp.use_ui
-    if not ctl then
-      out[name] = "unread"
-      return
-    end
-
-    local ok, v = pcall(ctl.Get, ctl)
-    local i = ok and tonumber(v) or nil
-    out[name] = i or "unread"
+    out[name] = tonumber(sp and U.try(sp.use_ui, "Get")) or "unread"
   end
 
   add("Counterspell", U.COUNTERSPELL)
@@ -131,8 +103,7 @@ end
 
 -- a run's seed from the clock and game time
 local function run_seed(now, wall)
-  local s = (math.floor(tonumber(wall) or 0) * 37 + math.floor((tonumber(now) or 0) * 997)) % SEED_CAP
-  return math.floor(math.abs(s)) + 1
+  return (math.floor(tonumber(wall) or 0) * 37 + math.floor((tonumber(now) or 0) * 997)) % SEED_CAP + 1
 end
 
 -- drops the fake spells up now, unjudged: the switch off, the script off, or you dead
@@ -188,14 +159,8 @@ end
 
 -- A run's settings as one deterministic JSON line, so two runs can be told apart.
 local function log_run()
-  local guarded = ticked_items("sp_guard", CFG.GUARD_SHAPES)
-  local ticks = tick_snapshot()
-  local use_on = use_snapshot()
-  local turrets = ticked_items("sp_turrets", CFG.DEFAULTS.sp_turrets)
   local ok, speed = pcall(walk_speed)
   local speed_units = ok and tonumber(speed) or nil
-  local walk, dash = num("sp_walk"), num("sp_dash")
-  local block, release = num("sp_block"), num("sp_release")
 
   U.log("sim settings: %s", record.encode({
     run = run_number, seed = current_seed,
@@ -204,16 +169,18 @@ local function log_run()
     hit_buffer = num("sp_parry_lead"), dodge_interval = num("sp_dodge_gap"),
     path_refresh = num("sp_replan"), auto_reaction = switched("sp_react_auto"),
     escape_mode = num("sp_escape_mode"), escape_time = num("sp_escape_time"),
-    block_enter = guarded, block_presses = block, release_spells = release,
-    walking = walk, dashing = dash, max_distance = num("sp_dist"), dodge_arc = num("sp_fov"),
+    block_enter = ticked_items("sp_guard", CFG.GUARD_SHAPES),
+    block_presses = num("sp_block"), release_spells = num("sp_release"),
+    walking = num("sp_walk"), dashing = num("sp_dash"),
+    max_distance = num("sp_dist"), dodge_arc = num("sp_fov"),
     visible_only = switched("sp_fog"), unit_collision = switched("sp_collide"),
-    avoid_turrets = turrets,
+    avoid_turrets = ticked_items("sp_turrets", CFG.DEFAULTS.sp_turrets),
     weights = {
       momentum = num("sp_momentum"), retreat = num("sp_retreat"),
       team = num("sp_team"), cover = num("sp_cover"),
     },
     walk_speed = speed_units and speed_units / M or record.null,
-    ticks = ticks, use_on = use_on,
+    ticks = tick_snapshot(), use_on = use_snapshot(),
   }))
 end
 

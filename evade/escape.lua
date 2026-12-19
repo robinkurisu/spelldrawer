@@ -5,35 +5,19 @@
 local U = require("utils.all")
 local debugging = require("menu.controls").debugging
 
-local CFG = U.CFG
-local S = U.state
-local abs = math.abs
-local sqrt = math.sqrt
-local pi = math.pi
+local CFG, S, abs, sqrt, pi = U.CFG, U.state, math.abs, math.sqrt, math.pi
+local C = require("evade.common")
+local Z = require("evade.zones")
+local H = require("evade.hero")
+local Hz = require("evade.hazards")
 
-local CELL = require("evade.common").CELL
-local KNEE = require("evade.common").KNEE
-local HULL = require("evade.common").HULL
-local tuning = require("evade.common").tuning
-local frame = require("evade.common").frame
-local secs = require("evade.common").secs
-local fraction = require("evade.common").fraction
-local spell_lead = require("evade.common").spell_lead
-local inside = require("evade.zones").inside
-local reach_over = require("evade.zones").reach_over
-local danger = require("evade.zones").danger
-local answers = require("evade.zones").answers
-local use_floor = require("evade.common").use_floor
-local use_off = require("evade.common").use_off
-local time_left = require("evade.zones").time_left
-local camera_yaw = require("evade.hero").camera_yaw
-local stat = require("evade.hero").stat
-local speed_stat = require("evade.hero").speed_stat
-local pinned = require("evade.hero").pinned
-local airborne = require("evade.hero").airborne
-local hazard = require("evade.hazards").hazard
-local spot_score = require("evade.hazards").spot_score
-local around = require("evade.hazards").around
+local CELL, KNEE, HULL, tuning, frame, secs, fraction, spell_lead, use_floor, use_off =
+  C.CELL, C.KNEE, C.HULL, C.tuning, C.frame, C.secs, C.fraction, C.spell_lead, C.use_floor, C.use_off
+local inside, reach_over, danger, answers, time_left =
+  Z.inside, Z.reach_over, Z.danger, Z.answers, Z.time_left
+local camera_yaw, stat, speed_stat, pinned, airborne =
+  H.camera_yaw, H.stat, H.speed_stat, H.pinned, H.airborne
+local hazard, spot_score, around = Hz.hazard, Hz.spot_score, Hz.around
 local floor_at = require("evade.search").floor_at
 local may_release = require("evade.casting").may_release
 
@@ -154,8 +138,7 @@ local function dash_stats(air)
     or stat("EGroundDashDistanceInMeters", DASH_DIST)) * CFG.UNITS_PER_M
   local dur = air and stat("EAirDashDuration", AIR_DASH_TIME)
     or stat("EGroundDashDuration", DASH_TIME)
-  local v = stat("EDashSpeedInMeters", nil) and speed_stat("EDashSpeedInMeters", 0) or dist / dur
-  return dist, dur, v
+  return dist, dur, speed_stat("EDashSpeedInMeters") or dist / dur
 end
 
 -- how much of a dash along (ux, uy) is clear: three traces, your middle and HULL to each side, as
@@ -184,64 +167,46 @@ local function blink_radii(dist)
   return dist * 0.5 >= min_dist and { dist * 0.5, dist } or { dist }
 end
 
--- Weighs the dash at angle `a` into `c`, the candidates so far: one late (out after its hit), one
--- ending in a hazard, and those clear (the best by spot_score, and the one out soonest). A dash a
--- wall cuts short at all comes after every one that runs its length; one out with under DASH_SLACK
--- to spare isn't the weights' to pick, the soonest out first; of equals, the one ending nearest
--- `goal`. `delay`: an ability dash's cast delay.
+-- Candidate tracking shared by weigh_dash, weigh_blink and ally_spot.
+local function keep_risky(c, spot, h)
+  if not c.risky_h or h < c.risky_h then
+    spot.haz, c.risky, c.risky_h = h, spot, h
+  end
+end
+
+local function goal_tie(spot, goal, fallback)
+  return 0.001 * (goal and sqrt((spot.x - goal.x) ^ 2 + (spot.y - goal.y) ^ 2) or fallback)
+end
+
+-- Weighs the dash at angle `a` into `c`, the candidates so far.
 local function weigh_dash(c, o, a, goal, dist, dur, v, air, delay)
   local ux, uy = math.cos(a), math.sin(a)
   local f = dash_clear(o, ux, uy, dist)
   local len = f >= 1 and dist or math.max(0, f * dist - CELL / 2) -- stopped short of a wall
   local x, y = o.x + ux * len, o.y + uy * len
-  -- a dash a wall cuts under DASH_MIN of its length is one into the wall: not taken. In the air it
-  -- is level at your height (the air dash holds you up while it lasts)
   local z = len >= dist * DASH_MIN and (air and o.z or floor_at(x, y, o.z))
-  if not z or danger(x, y, z) then
-    return
-  end
+  if not z or danger(x, y, z) then return end
 
   local time, ok, slack = way_out(o, { o, { x = x, y = y, z = o.z } }, v, delay)
   local cut = f < 1 and CUT or 0
   local spot = { x = x, y = y, z = z, time = time, dur = dur, v = v, air = air }
   if not ok then
     if not c.late or time < c.late then
-      spot.late = true
-      c.late, c.late_best = time, spot
+      spot.late, c.late, c.late_best = true, time, spot
     end
 
     return
   end
 
   local h = hazard(x, y)
-  if h > 0 then
-    -- by a turret or enemy hero: only if no dash ends clear of them
-    if not c.risky_h or h < c.risky_h then
-      spot.haz = h
-      c.risky, c.risky_h = spot, h
-    end
+  if h > 0 then return keep_risky(c, spot, h) end
 
-    return
-  end
+  if not c.soon_t or time + cut < c.soon_t then c.soon, c.soon_t = spot, time + cut end
 
-  -- `soon`: the one out soonest, to set the one taken against (Debug Mode)
-  if not c.soon_t or time + cut < c.soon_t then
-    c.soon, c.soon_t = spot, time + cut
-  end
-
-  local tie = 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len)
-  local d
-  if slack < DASH_SLACK then
-    d = cut + TIGHT + time
-  else
-    -- cover is non-negative: skip its traces for any spot whose base score can't beat `c.best_d`
-    local bound = c.best_d and c.best_d - cut - tie or nil
-    d = cut + spot_score({ x = x, y = y, z = z }, bound) + tie
-  end
-
-  if not c.best_d or d < c.best_d then
-    c.best, c.best_d = spot, d
-  end
+  local tie = goal_tie(spot, goal, -len)
+  local d = slack < DASH_SLACK and (cut + TIGHT + time)
+    or (cut + spot_score(spot, c.best_d and c.best_d - cut - tie or nil) + tie)
+  if not c.best_d or d < c.best_d then c.best, c.best_d = spot, d end
 end
 
 -- A dash that gets you clear in time: of the 8 key directions round the camera, cut short at a
@@ -344,23 +309,16 @@ local function kept_for_worse(sp, o, targeted, t)
     sp.cc and "crowd control " or "")
 end
 
--- builds a planned escape spot carrying the spell's shared fields
+-- builds a planned escape spot inheriting the spell's shared fields via metatable
+local spot_mts = {}
+local function spot_mt(sp)
+  local mt = spot_mts[sp]
+  if not mt then mt = { __index = sp }; spot_mts[sp] = mt end
+  return mt
+end
+
 local function make_spot(sp, x, y, z, ent)
-  return {
-    x = x, y = y, z = z,
-    ent = ent,
-    key = sp.key,
-    name = sp.name,
-    cast = sp.cast,
-    dur = sp.dur,
-    block = sp.block,
-    up = sp.up,
-    cc = sp.cc,
-    shield = sp.shield,
-    self = sp.self,
-    click = sp.click,
-    solid = sp.solid,
-  }
+  return setmetatable({ x = x, y = y, z = z, ent = ent }, spot_mt(sp))
 end
 
 -- one that blocks (`block`) is cast where you stand, if the soonest hit `t` has a time and comes
@@ -406,25 +364,22 @@ local function flight_late(sp, o, targeted, hit)
   return nil
 end
 
--- The widest ring too big to walk out of (`big`) that (x, y) with feet at h is in, or nil: among
--- the areas to leave, or with Circles unguarded among the spells cast at you, which no spot is
--- otherwise checked against, or one you are outside of (`frame.aside`)
-local function in_big(x, y, h)
-  local widest
-  for _, list in ipairs({ frame.zones, frame.targets, frame.aside }) do
-    for _, zn in ipairs(list) do
-      if zn.big and inside(zn, x, y, h) and (not widest or zn.r > widest.r) then
-        widest = zn
-      end
-    end
+-- Widest big ring in `list` containing (x, y, h), improving on `widest`
+local function widest_big(list, x, y, h, widest)
+  for _, zn in ipairs(list) do
+    if zn.big and inside(zn, x, y, h) and (not widest or zn.r > widest.r) then widest = zn end
   end
 
   return widest
 end
 
--- Weighs the escape spell's spot at angle `a`, `dist` out, cut short at a wall, into `c`: the best
--- clear of hazards by spot_score (of equals, the one nearest `goal`), the one taken with every
--- weight at 0 (`plain`, Debug Mode), one ending in a hazard, and one ending in a big ring (`ring`).
+local function in_big(x, y, h)
+  local w = widest_big(frame.zones, x, y, h)
+  w = widest_big(frame.targets, x, y, h, w)
+  return widest_big(frame.aside, x, y, h, w)
+end
+
+-- Weighs the escape spell's spot at angle `a`, `dist` out, cut short at a wall, into `c`.
 local function weigh_blink(c, sp, o, goal, dist, a, t)
   local ux, uy = math.cos(a), math.sin(a)
   local from = Vector(o.x, o.y, o.z + KNEE)
@@ -432,13 +387,9 @@ local function weigh_blink(c, sp, o, goal, dist, a, t)
   local len = f >= 1 and dist or math.max(0, f * dist - CELL / 2) -- stopped short of a wall
   local x, y = o.x + ux * len, o.y + uy * len
   local z = floor_at(x, y, o.z)
-  if not z or danger(x, y, z, c.small) then
-    return
-  end
+  if not z or danger(x, y, z, c.small) then return end
 
-  -- In a big ring: a flight that has you untargetable, pressed so its blast lands in it (`timed`),
-  -- if the blast comes before the flight ends. Warp Stone (`solid`) leaves you targetable
-  local ring = in_big(x, y, z)
+  local ring = #c.big > 0 and widest_big(c.big, x, y, z) or nil
   if ring then
     local hit = t and time_left(ring, o)
     if sp.solid or not hit or hit > t + sp.dur - math.min(tuning.counter_lead, sp.dur / 2) then
@@ -447,56 +398,34 @@ local function weigh_blink(c, sp, o, goal, dist, a, t)
   end
 
   local spot = make_spot(sp, x, y, z)
-  local tie = 0.001 * (goal and sqrt((x - goal.x) ^ 2 + (y - goal.y) ^ 2) or -len)
   local h = hazard(x, y)
-  if h > 0 and not ring then
-    -- by a turret or enemy hero: only if no spot is clear of them
-    if not c.risky_h or h < c.risky_h then
-      c.risky, c.risky_h, spot.haz = spot, h, h
-    end
+  if h > 0 and not ring then return keep_risky(c, spot, h) end
 
-    return
-  end
+  local tie = goal_tie(spot, goal, -len)
+  if not ring and (not c.plain_d or tie < c.plain_d) then c.plain, c.plain_d = spot, tie end
 
-  if not ring and (not c.plain_d or tie < c.plain_d) then
-    c.plain, c.plain_d = spot, tie
-  end
-
-  local bound
-  if ring then
-    bound = c.ring_d and c.ring_d - tie or nil
-  else
-    bound = c.best_d and c.best_d - tie or nil
-  end
-
-  local d = spot_score(spot, bound) + tie
-  if ring then
-    -- only if no spot is clear of it
-    if not c.ring_d or d < c.ring_d then
-      spot.timed = true
-      c.ring, c.ring_d = spot, d
-    end
-
-    return
-  end
-
-  if not c.best_d or d < c.best_d then
-    c.best, c.best_d = spot, d
+  local dk = ring and "ring_d" or "best_d"
+  local d = spot_score(spot, c[dk] and c[dk] - tie or nil) + tie
+  if not c[dk] or d < c[dk] then
+    if ring then spot.timed = true end
+    c[ring and "ring" or "best"], c[dk] = spot, d
   end
 end
 
--- the escape spell's spot: an aimed blink is sampled at several radii and tighter angles; one
--- that goes its whole range whatever is aimed at (`solid`, Warp Stone) is checked on the full ring
--- (5% short for an aimed blink, so the spot aimed at is in range).
+-- the escape spell's spot: aimed blinks at several radii, Warp Stone (`solid`) on the full ring.
 local function blink_spot(sp, o, goal, t)
   local dist = sp.range * CFG.UNITS_PER_M * (sp.solid and 1 or 0.95)
-  local c = { small = {} } -- the areas and those set aside but big rings, which weigh_blink checks itself
-  for _, list in ipairs({ frame.zones, frame.aside }) do
-    for _, zn in ipairs(list) do
-      if not zn.big then
-        c.small[#c.small + 1] = zn
-      end
-    end
+  local c = { small = {}, big = {} }
+  for _, zn in ipairs(frame.zones) do
+    local dst = zn.big and c.big or c.small
+    dst[#dst + 1] = zn
+  end
+  for _, zn in ipairs(frame.aside) do
+    local dst = zn.big and c.big or c.small
+    dst[#dst + 1] = zn
+  end
+  for _, zn in ipairs(frame.targets) do
+    if zn.big then c.big[#c.big + 1] = zn end
   end
 
   local radii = sp.solid and { dist } or blink_radii(dist)
@@ -507,25 +436,16 @@ local function blink_spot(sp, o, goal, t)
     end
   end
 
-  if c.best then
-    c.best.over = c.plain ~= c.best and c.plain or nil
-  end
-
-  if c.best or c.risky or c.ring then
-    return c.best or c.risky or c.ring
-  end
+  if c.best then c.best.over = c.plain ~= c.best and c.plain or nil end
+  if c.best or c.risky or c.ring then return c.best or c.risky or c.ring end
 
   return nil, ("no %s spot within %.1f m is clear of it"):format(sp.name, dist / CFG.UNITS_PER_M)
 end
 
--- Tag Along's spot (`ally`): of the friendly heroes and troopers in its range and in sight, outside
--- every area, the one the weights like best (of equals, the nearest `goal`); one by a turret or
--- enemy hero only if none is clear of them. `ent`: the unit, aimed at where it is at the press.
--- shortcut: the neutrals and bosses it also takes aren't looked for
+-- Tag Along's spot (`ally`): friendly heroes and troopers in range and sight, outside every area.
 local function ally_spot(sp, o, goal)
   local reach = sp.range * CFG.UNITS_PER_M * 0.95 -- 5% short, as a blink's
-  local me, eye = U.handle(S.me), Vector(o.x, o.y, o.z + CFG.BODY_Z)
-  local best, best_d, risky, risky_h
+  local me, eye, c = U.handle(S.me), Vector(o.x, o.y, o.z + CFG.BODY_Z), {}
   for _, u in ipairs(U.units()) do
     local p = u.mine and u.h ~= me and (u.kind == "hero" or u.kind == "trooper") and U.try(u.e, "get_origin")
     if p and (p.x - o.x) ^ 2 + (p.y - o.y) ^ 2 + (p.z - o.z) ^ 2 <= reach * reach
@@ -533,33 +453,23 @@ local function ally_spot(sp, o, goal)
       local spot = make_spot(sp, p.x, p.y, p.z, u.e)
       local h = hazard(p.x, p.y)
       if h > 0 then
-        if not risky_h or h < risky_h then
-          spot.haz, risky, risky_h = h, spot, h
-        end
+        keep_risky(c, spot, h)
       else
-        local tie = 0.001 * (goal and sqrt((p.x - goal.x) ^ 2 + (p.y - goal.y) ^ 2) or 0)
-        local d = spot_score(spot, best_d and best_d - tie or nil) + tie
-        if not best_d or d < best_d then
-          best, best_d = spot, d
-        end
+        local tie = goal_tie(spot, goal, 0)
+        local d = spot_score(spot, c.best_d and c.best_d - tie or nil) + tie
+        if not c.best_d or d < c.best_d then c.best, c.best_d = spot, d end
       end
     end
   end
 
-  if best or risky then
-    return best or risky
-  end
-
+  if c.best or c.risky then return c.best or c.risky end
   return nil, ("no ally within %.1f m is clear of it for %s"):format(reach / CFG.UNITS_PER_M, sp.name)
 end
 
--- An ability dash's spot (`dash`), weighed as your dash's are: round you at tighter angles for its
--- whole range cut short at a wall (a dash runs its whole range), out of each area before it hits,
--- from its cast delay on
+-- An ability dash's spot (`dash`), weighed as your dash's are.
 local function dash_spot(sp, o, goal)
   local dist = sp.range * CFG.UNITS_PER_M
-  local c = {}
-  local n = dirs_for(dist)
+  local c, n = {}, dirs_for(dist)
   for k = 0, n - 1 do
     weigh_dash(c, o, k * 2 * pi / n, goal, dist, sp.dur, dist / sp.dur, false, sp.cast)
   end
@@ -570,17 +480,15 @@ local function dash_spot(sp, o, goal)
       or ("no %s spot within %.1f m is clear of it"):format(sp.name, sp.range)
   end
 
-  spot.key, spot.name, spot.cast, spot.dash = sp.key, sp.name, sp.cast, true
-  return spot
+  return setmetatable(spot, spot_mt(sp))
 end
 
--- Meters clear over your head at `o`, up to ROOM_TRACE: the least of five traces, your middle and
--- HULL to each side, as one up the middle passes a door's lintel your shoulders hit. The world
--- alone: a hero or trooper above you is no ceiling
+local HEADROOM_OFFS = { { 0, 0 }, { HULL, 0 }, { -HULL, 0 }, { 0, HULL }, { 0, -HULL } }
+
+-- Meters clear over your head at `o`, up to ROOM_TRACE: least of five world traces.
 local function headroom(o)
-  local head, up = o.z + CFG.HEAD, ROOM_TRACE * CFG.UNITS_PER_M
-  local f = 1
-  for _, d in ipairs({ { 0, 0 }, { HULL, 0 }, { -HULL, 0 }, { 0, HULL }, { 0, -HULL } }) do
+  local head, up, f = o.z + CFG.HEAD, ROOM_TRACE * CFG.UNITS_PER_M, 1
+  for _, d in ipairs(HEADROOM_OFFS) do
     local x, y = o.x + d[1], o.y + d[2]
     f = math.min(f, fraction(Vector(x, y, head), Vector(x, y, head + up), true))
   end
@@ -789,7 +697,7 @@ local function cast(cmd, p)
     p.cast_at, S.evade_cmd = S.now, cmd
     HERO_LIB.cast_ability(cmd, S.me, ab, sp.self) -- `self`: the alternate cast, on yourself
     if debugging() then
-      U.log("dodge: %s pressed, %s before the hit%s", sp.name, secs(p.t - (S.now - p.at)),
+      U.log("dodge: %s pressed, %s before the hit%s", sp.name, secs(left),
         sp.room and (" (%.1f m overhead, needs %.1f)"):format(sp.room, sp.need) or "")
     end
 

@@ -86,24 +86,13 @@ local function warn_row(t)
   return #WARNS + 1
 end
 
--- Counts a hit's reasons for no way out (`whys`, one entry per escape tried). Numbers read N, so
--- one reason with other figures is one row.
-local function count_whys(whys)
-  for _, w in ipairs(whys) do
-    local key = w:gsub("%d+%.?%d*", "N")
-    if key ~= "" then
-      bump(score.whys, key, true)
-    end
-  end
-end
-
 -- A judged spell: `name`, `result` ("hit", "dodged" or "blocked"), `sector` it came from (0: on
 -- you), the dodge's `mode` while it was up, `warn` (seconds it gave you from showing to hitting),
 -- `gave` (a plan gave its area up to get out of the others), `weighted` (false: its plan took the
 -- shortest way out; true: the Evade Weights took another spot, `apart` units off it, mostly for the
 -- weight `pull`, out `late` seconds later; nil: a plan with no spot to choose), and when known `gap`
 -- (units it missed your body by), `depth` (units a hit reached into your body), `react` (seconds
--- until the dodge's first plan) and `why` (a hit's reasons for no way out).
+-- until the dodge's first plan) and `whys` (a hit's reasons for no way out).
 local function record(r)
   local hit = r.result == "hit"
   score.n = score.n + 1
@@ -136,7 +125,10 @@ local function record(r)
   end
 
   if hit and r.whys then
-    count_whys(r.whys)
+    for _, w in ipairs(r.whys) do
+      local key = w:gsub("%d+%.?%d*", "N")
+      if key ~= "" then bump(score.whys, key, true) end
+    end
   end
 
   if r.gap then
@@ -154,36 +146,33 @@ local function tally(b)
   return fmt("%d/%d (%d%%)", b.n - b.hit, b.n, pct(b.n - b.hit, b.n))
 end
 
--- the buckets of `t` with a hit, those with most hits first
-local function most_hit(t)
+-- the buckets of `t` with a hit, those with most hits first (at most `limit` if given)
+local function most_hit(t, limit)
   local out = {}
   for _, b in pairs(t) do
-    if b.hit > 0 then
-      out[#out + 1] = b
-    end
+    if b.hit > 0 then out[#out + 1] = b end
   end
 
   table.sort(out, function(a, b)
-    if a.hit ~= b.hit then
-      return a.hit > b.hit
-    end
-
-    if a.n ~= b.n then
-      return a.n > b.n
-    end
-
+    if a.hit ~= b.hit then return a.hit > b.hit end
+    if a.n ~= b.n then return a.n > b.n end
     return a.key < b.key
   end)
+
+  if limit then
+    for i = #out, limit + 1, -1 do out[i] = nil end
+  end
 
   return out
 end
 
--- one summary line: `title`, then each of `t`'s buckets in the order of `keys`, named by `name`
+-- one summary line: `title`, then each of `t`'s buckets in `keys` order, named by `name` (fn/table/nil)
 local function log_buckets(title, t, keys, name)
   local out = {}
   for _, k in ipairs(keys) do
     if t[k] then
-      out[#out + 1] = fmt("%s %s", name(k), tally(t[k]))
+      local label = type(name) == "function" and name(k) or name and name[k] or k
+      out[#out + 1] = fmt("%s %s", label, tally(t[k]))
     end
   end
 
@@ -206,33 +195,24 @@ local function summary()
     score.close and fmt("%.2f m", score.close / m) or "none",
     score.gap_n > 0 and fmt("%.2f m", score.gap_sum / score.gap_n / m) or "none",
     score.react_n > 0 and fmt("%.2f s", score.react_sum / score.react_n) or "none")
-  log_buckets("by warning time", score.warns, { 1, 2, 3, 4 }, function(k) return WARN_NAME[k] end)
-  log_buckets("by given up", score.gave, { 1, 2 }, function(k) return k == 1 and "kept" or "given up" end)
-  log_buckets("by answer", score.modes, MODES, function(k) return MODE_NAME[k] end)
+  log_buckets("by warning time", score.warns, { 1, 2, 3, 4 }, WARN_NAME)
+  log_buckets("by given up", score.gave, { 1, 2 }, { "kept", "given up" })
+  log_buckets("by answer", score.modes, MODES, MODE_NAME)
   log_buckets("by side", score.sides, { 1, 2, 3, 4, 5, 6, 7, 8, 0 }, side_name)
-  log_buckets("by evade weights", score.ways, { 1, 2 },
-    function(k) return k == 1 and "the shortest way out" or "moved by the weights" end)
+  log_buckets("by evade weights", score.ways, { 1, 2 }, { "the shortest way out", "moved by the weights" })
   local moved_n = score.ways[2] and score.ways[2].n or 0
   if moved_n > 0 then
     log_buckets(fmt("those moved, %.1f m off the shortest and out %.2f s later on average (%.2f s at "
       .. "most), by the weight that moved them", score.apart_sum / moved_n / m,
-      score.late_sum / moved_n, score.late_max), score.pulls, WEIGHTS, function(k) return k end)
+      score.late_sum / moved_n, score.late_max), score.pulls, WEIGHTS)
   end
 
   local spells, whys = {}, {}
-  for i, b in ipairs(most_hit(score.names)) do
-    if i > SPELLS_MAX then
-      break
-    end
-
+  for i, b in ipairs(most_hit(score.names, SPELLS_MAX)) do
     spells[i] = fmt("%s %s", b.key, tally(b))
   end
 
-  for i, b in ipairs(most_hit(score.whys)) do
-    if i > WHYS_MAX then
-      break
-    end
-
+  for i, b in ipairs(most_hit(score.whys, WHYS_MAX)) do
     whys[i] = fmt("%s x%d", b.key, b.n)
   end
 
@@ -274,16 +254,12 @@ local function board_rows()
   row("Average Clearance", score.gap_n > 0 and fmt("%.1f m", score.gap_sum / score.gap_n / m) or "-")
   row("First Plan After", score.react_n > 0 and fmt("%.2f s", score.react_sum / score.react_n) or "-")
 
-  local worst = most_hit(score.names)
+  local worst = most_hit(score.names, ROWS)
   if #worst > 0 then
     row("Hit Most", "hits / spells", DIM, true)
   end
 
-  for i, b in ipairs(worst) do
-    if i > ROWS then
-      break
-    end
-
+  for _, b in ipairs(worst) do
     row(b.key, fmt("%d / %d   %d%%", b.hit, b.n, pct(b.hit, b.n)), rate_color((b.n - b.hit) / b.n))
   end
 
@@ -337,16 +313,12 @@ local function board_rows()
     bucket("for the others", score.gave[2])
   end
 
-  local whys = most_hit(score.whys)
+  local whys = most_hit(score.whys, WHY_ROWS)
   if #whys > 0 then
     row("Why No Way Out", "hits", DIM, true)
   end
 
-  for i, b in ipairs(whys) do
-    if i > WHY_ROWS then
-      break
-    end
-
+  for _, b in ipairs(whys) do
     row(#b.key > WHY_LEN and b.key:sub(1, WHY_LEN - 2) .. ".." or b.key, tostring(b.n), BAD)
   end
 

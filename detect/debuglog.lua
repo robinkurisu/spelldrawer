@@ -19,13 +19,8 @@ local M = CFG.UNITS_PER_M
 local dist = P.dist
 local dist2 = P.dist2
 
-local PAWN = C.PAWN
-local is_hero = C.is_hero
-local who = C.who
-local match_text = C.match_text
-local resolve_owner = C.resolve_owner
-local pawn_id = C.pawn_id
-local mod_key = require("detect.groups").mod_key
+local PAWN, is_hero, is_enemy, who = C.PAWN, C.is_hero, C.is_enemy, C.who
+local match_text, resolve_owner, pawn_id = C.match_text, C.resolve_owner, C.pawn_id
 
 local PROJECTILE = "C_CitadelProjectile"
 local ANIM_NEAR = 40 -- m: enemy clips this close are logged (Debug Mode)
@@ -125,7 +120,7 @@ local function cast_probe(ent, f, ...)
   end
 
   local cls = valid(ent) and try(ent, "get_class_name")
-  if cls and cls ~= PROJECTILE and (cls ~= PAWN or who(ent) ~= "an enemy") then
+  if cls and cls ~= PROJECTILE and (cls ~= PAWN or not is_enemy(ent)) then
     return
   end
 
@@ -249,7 +244,7 @@ end
 -- Debug Mode: how far and long a projectile particle flew, to set `range` and `speed`
 function debug_log.projectile_flight(ev)
   local to = ev.cps[0] and ev.cps[0].origin
-  local is_proj = ev.spell.projectile and (ev.low or ev.name:lower()):find(ev.spell.projectile, 1, true)
+  local is_proj = ev.spell.projectile and ev.low:find(ev.spell.projectile, 1, true)
   if not (to and ev.from and is_proj) then
     return
   end
@@ -345,20 +340,21 @@ function debug_log.release(s, ent, g)
 end
 
 -- Debug Mode: a dive's drawn landing (`dive_speed`) against where and when he came down
-function debug_log.dive_landing(s, ent)
-  local g = S.groups[mod_key(s, ent)]
-  local dv = g and g.dive
-  local o = dv and not dv.logged and try(ent, "get_origin")
-  if not o then
-    return
-  end
+function debug_log.dive_landing(ent)
+  local h, o = handle(ent), try(ent, "get_origin")
+  if not o then return end
 
-  dv.logged = true
-  local dx, dy = o.x - dv.o.x, o.y - dv.o.y
-  local cy, sy = math.cos(dv.yaw), math.sin(dv.yaw)
-  log("%s: he landed %.1f m from its drawn spot (%.1f m past it along his aim, %.1f m across), "
-    .. "%.2f s after its drawn hit", s.name, dist(o, dv.o, true) / M, (dx * cy + dy * sy) / M,
-    (dy * cy - dx * sy) / M, S.now - dv.at)
+  for _, g in pairs(S.groups) do
+    local dv = g.dive
+    if dv and not dv.logged and handle(g.caster) == h then
+      dv.logged = true
+      local dx, dy = o.x - dv.o.x, o.y - dv.o.y
+      local cy, sy = math.cos(dv.yaw), math.sin(dv.yaw)
+      log("%s: he landed %.1f m from its drawn spot (%.1f m past it along his aim, %.1f m across), "
+        .. "%.2f s after its drawn hit", g.spell.name, dist(o, dv.o, true) / M,
+        (dx * cy + dy * sy) / M, (dy * cy - dx * sy) / M, S.now - dv.at)
+    end
+  end
 end
 
 -- Debug Mode: an enemy's clips near you, each once per hero with its length: a cast clip can be
@@ -394,23 +390,16 @@ function debug_log.probe_sound(ev, src, sname)
     return
   end
 
-  local o = not valid(src) and field(ev, "position")
+  local ok_src = valid(src)
+  local o = not ok_src and field(ev, "position")
   local p = o and try(probe_ent, "get_origin")
   local near = p and dist2(o, p) < GUARD_SOUND * GUARD_SOUND
-  local his = valid(src)
-    and (handle(src) == handle(probe_ent) or try(src, "get_class_name") == PROJECTILE)
-  if not (near or his) then
-    return
-  end
+  local his = ok_src and (handle(src) == handle(probe_ent) or try(src, "get_class_name") == PROJECTILE)
+  if not (near or his) then return end
 
-  local where = ""
-  if near then
-    where = " (no source, near him)"
-  elseif valid(src) then
-    where = " on " .. tostring(try(src, "get_class_name"))
-  end
-
-  cast_probe(valid(src) and src or nil, "sound %s%s",
+  local where = near and " (no source, near him)"
+    or ok_src and (" on " .. tostring(try(src, "get_class_name"))) or ""
+  cast_probe(ok_src and src or nil, "sound %s%s",
     sname or tostring(field(ev, "soundevent_hash")), where)
 end
 

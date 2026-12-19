@@ -35,29 +35,15 @@ local BIG = 12 * M
 local BIG_IN = 6 * M
 local KIND = { line = "lane", aura = "circle", arc = "circle", cone = "cone" } -- a `motion` as an area's kind
 
--- The spells a fake copy can be made of: a line with a speed and a range, a ring or a cone. One
--- cast at a hero has no area to fire, and a wall none that goes off
-local REAL = {}
+-- The spells a fake copy can be made of: baseline spells (REAL), plus seeded scenarios for
+-- rolling shockwaves (WAVES) and lingering auras (LINGERS), all drawn from the spell registry.
+local REAL, WAVES, LINGERS = {}, {}, {}
 for _, s in ipairs(SPELLS) do
-  if KIND[s.motion] and (s.motion ~= "line" or s.speed and s.range) then
-    REAL[#REAL + 1] = s
-  end
-end
-
--- The seeded scenarios that can be mixed into a spawn: a shockwave rolling out from where it
--- lands (a spell with a wave), and an area that stays dangerous after it goes off (an aura that
--- lingers). Built from the spell registry so their sizes and times are the real ones.
-local WAVES, LINGERS = {}, {}
-do
-  for _, s in ipairs(SPELLS) do
-    if s.wave_radius and s.wave_time then
-      WAVES[#WAVES + 1] = s
-    end
-
-    if s.motion == "aura" and s.lingers ~= false
-      and (s.duration or s.duration_prop or s.prepare) then
-      LINGERS[#LINGERS + 1] = s
-    end
+  if KIND[s.motion] and (s.motion ~= "line" or s.speed and s.range) then REAL[#REAL + 1] = s end
+  if s.wave_radius and s.wave_time then WAVES[#WAVES + 1] = s end
+  if s.motion == "aura" and s.lingers ~= false
+    and (s.duration or s.duration_prop or s.prepare) then
+    LINGERS[#LINGERS + 1] = s
   end
 end
 
@@ -110,10 +96,7 @@ local function spawn(o, yaw, warn)
   local oa = kind == "circle" and a or math.random() * 2 * pi
   local ax, ay = o.x + cos(oa) * off, o.y + sin(oa) * off
   local sp = {
-    kind = kind,
-    spell = real,
-    born = S.now,
-    z = o.z,
+    kind = kind, spell = real, born = S.now, ox = o.x, oy = o.y, z = o.z,
     sector = (kind ~= "circle" or off > M) and sector(a, yaw) or 0,
     scenario = scenario,
   }
@@ -157,7 +140,6 @@ local function spawn(o, yaw, warn)
   end
 
   sp.warn = sp.warn or sp.at - S.now
-  sp.ox, sp.oy = o.x, o.y
   local ok, stamina = pcall(HERO_LIB.get_stamina, S.me)
   sp.stamina = ok and tonumber(stamina) or nil
 
@@ -242,11 +224,8 @@ end
 local function area(sp)
   local z = { kind = sp.kind, x = sp.x, y = sp.y, z = sp.z, r = sp.r }
   if sp.kind ~= "lane" then
-    z.at, z.yaw, z.half = sp.at, sp.yaw, sp.half
-    z.grow = sp.grow
-    z.lingers = sp.lingers
-    z.big = sp.big
-    z.prep = sp.prep
+    z.at, z.yaw, z.half, z.grow, z.lingers, z.big, z.prep =
+      sp.at, sp.yaw, sp.half, sp.grow, sp.lingers, sp.big, sp.prep
     return z
   end
 
@@ -260,18 +239,14 @@ local function area(sp)
   return z
 end
 
--- a lane on the ground: its two edges, filled between, and a ring where its shot is (`z`'s px, py)
-local function draw_lane(sp, z)
-  local dx, dy = (sp.bx - sp.x) / sp.len, (sp.by - sp.y) / sp.len
-  D.floor_strip(sp, dx, dy, 0, sp.len, sp.r, sp.z + 4, sp.z + 4, WHITE, LANE_STEPS, 28, false)
-  D.world_ring(Vector(z.px, z.py, sp.z + 4), sp.r, D.rgba(WHITE, 255), 2, 16)
-end
-
 -- A fake spell, drawn whatever the Visuals switches say: you can't test against what you can't
 -- see. A ring or cone fills from its middle as its time runs out.
 local function draw_spell(sp, z)
   if sp.kind == "lane" then
-    return draw_lane(sp, z)
+    local dx, dy = (sp.bx - sp.x) / sp.len, (sp.by - sp.y) / sp.len
+    D.floor_strip(sp, dx, dy, 0, sp.len, sp.r, sp.z + 4, sp.z + 4, WHITE, LANE_STEPS, 28, false)
+    D.world_ring(Vector(z.px, z.py, sp.z + 4), sp.r, D.rgba(WHITE, 255), 2, 16)
+    return
   end
 
   local c = Vector(sp.x, sp.y, sp.z + 4) -- just above the floor, so it doesn't flicker into it

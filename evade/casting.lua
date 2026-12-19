@@ -9,40 +9,27 @@
 -- Mode logs the one that held a parry
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local menu = require("menu.controls")
+local C = require("evade.common")
+local K = require("evade.keys")
 
-local S = U.state
-local abs = math.abs
-
-local tuning = require("evade.common").tuning
-local frame = require("evade.common").frame
-local spell_lead = require("evade.common").spell_lead
+local S, abs = U.state, math.abs
+local ui, debugging = menu.ui, menu.debugging
+local tuning, frame, spell_lead, own = C.tuning, C.frame, C.spell_lead, C.own
 local dire_now = require("evade.zones").dire_now
-local CLICK_KEY = require("evade.keys").CLICK_KEY
-local SPELL_KEYS = require("evade.keys").SPELL_KEYS
-local buttons = require("evade.keys").buttons
-local own = require("evade.keys").own
+local CLICK_KEY, SPELL_KEYS, buttons = K.CLICK_KEY, K.SPELL_KEYS, K.buttons
 
--- Channels, known hero by hero by the modifier a channel puts on you: the game's own check
--- (HERO_LIB.is_channeling_any_ability) read false through Mo & Krill's Combo. To add one: Debug
--- Mode logs each "modifier on you" as you cast.
--- shortcut: each is taken to last as long as its channel does, unmeasured
-local CHANNEL_MODS = {
-  "ability_ult_combo/modifier_ult_combo_self", -- Mo & Krill, Combo
-  "citadel_ability_infinity_slash/channel", -- Yamato, Shadow Transformation's 1.5 s
-  "ability_bullet_flurry/modifier_citadel_bullet_flurry", -- Haze, Bullet Dance
-  "ability_icebeam/icebeaming", -- Kelvin, Arctic Beam
-  "citadel_ability_rocket_barrage/modifier_citadel_rocket_barrage_volley", -- McGinnis, Heavy Barrage
-  "citadel_ability_storm_cloud/modifier_citadel_stormcloud", -- Seven, Storm Cloud
-  -- a channel that puts no modifier on you is asked of its ability (HERO_LIB.is_channeling_ability)
-  -- shortcut: that this check knows Hyper Beam isn't measured; cast_state_log's line tells
-  abilities = { "citadel_ability_bebop_laser_beam" }, -- Bebop, Hyper Beam
+-- Channels, known hero by hero by the modifier a channel puts on you (the game's own check read
+-- false through Mo & Krill's Combo).
+local CHANNEL_SET = {
+  ["ability_ult_combo/modifier_ult_combo_self"] = true, -- Mo & Krill, Combo
+  ["citadel_ability_infinity_slash/channel"] = true, -- Yamato, Shadow Transformation's 1.5 s
+  ["ability_bullet_flurry/modifier_citadel_bullet_flurry"] = true, -- Haze, Bullet Dance
+  ["ability_icebeam/icebeaming"] = true, -- Kelvin, Arctic Beam
+  ["citadel_ability_rocket_barrage/modifier_citadel_rocket_barrage_volley"] = true, -- McGinnis
+  ["citadel_ability_storm_cloud/modifier_citadel_stormcloud"] = true, -- Seven, Storm Cloud
 }
-
-local CHANNEL_SET = {} -- name -> true: one hash look-up per modifier, not a pass over the list
-for _, c in ipairs(CHANNEL_MODS) do
-  CHANNEL_SET[c] = true
-end
+local CHANNEL_ABILITIES = { "citadel_ability_bebop_laser_beam" } -- Bebop, Hyper Beam (no modifier)
 -- seconds from the first press of a wind-up's key to its let go
 -- shortcut: 0.13 s is Power Slash let go with a Fire click, taken for every spell and for its key
 local RELEASE = 0.13
@@ -63,33 +50,19 @@ local spell_blocked = 0 -- your spell keys being held back
 local probe_at = nil -- Debug Mode: when cast_state_log is due
 local key_told = -math.huge -- Debug Mode: when a spell key was last told of
 
--- whether one of your channels is on by its ability (CHANNEL_MODS.abilities), and which
-local function ability_channel()
-  for _, key in ipairs(CHANNEL_MODS.abilities) do
-    local ab = U.find_ability(S.me, key)
-    local ok, on = pcall(HERO_LIB.is_channeling_ability, ab)
-    if ab and ok and on == true then
-      return key
-    end
-  end
-
-  return nil
-end
-
 -- the channel you are in (its modifier's name, or "channeling"), or nil. `fresh`: asked outside a
 -- command (wind_up, on a frame), where the modifiers kept are the last command's
 local function channeling(fresh)
   local mods = not fresh and frame.mods or S.me and U.try(S.me, "get_modifiers")
   for _, m in ipairs(type(mods) == "table" and mods or {}) do
     local n = U.try(m, "get_name") or ""
-    if CHANNEL_SET[n] then
-      return n -- the whole name: one under it (a slow on those it hits) isn't yours
-    end
+    if CHANNEL_SET[n] then return n end
   end
 
-  local key = ability_channel()
-  if key then
-    return key
+  for _, key in ipairs(CHANNEL_ABILITIES) do
+    local ab = U.find_ability(S.me, key)
+    local ok, on = pcall(HERO_LIB.is_channeling_ability, ab)
+    if ab and ok and on == true then return key end
   end
 
   local ok, ch = pcall(HERO_LIB.is_channeling_any_ability, S.me)
@@ -223,10 +196,7 @@ end
 -- Whether plan `p` is live for Input Control right now: a walk or dash for as long as it steers; a
 -- parry or a timed evade spell from SPELL_HOLD before its press.
 local function plan_live(p)
-  local live = p and p.mode ~= "none"
-  if not live then
-    return live
-  end
+  if not (p and p.mode ~= "none") then return false end
 
   if p.mode ~= "counterspell" and p.mode ~= "spell" then
     return p.path

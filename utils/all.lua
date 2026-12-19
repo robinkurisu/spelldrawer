@@ -4,24 +4,18 @@
 --
 -- utils/
 --   all.lua        this file: loads the parts and returns the table
---   base.lua       the table itself; SCRIPT, fmt, log, report, the Profile clock
+--   base.lua       the table itself; SCRIPT, fmt, log, report, short_name, U.state, tick, clock
 --   config.lua     U.CFG: units, timings, sizes, menu defaults
 --   items.lua      the escape spells, Counterspell, the debuff removal items
---   state.lua      U.state, the runtime state every module shares, and tick
 --   access.lua     safe reads of game objects: try, field, valid, handle, has_modifier
---   text.lua       short_name, newer
---   world.lua      traces and positions: trace_line, in_sight, in_view, dist_to_me, aim_dir, ahead
---   abilities.lua  find_ability, ability_number, expansion, ability_value, line_range
---   units.lua      the units on the map and their sides: units, blockers
+--   world.lua      traces, sight, positions, aim, and map units: trace_line, in_sight, units, blockers
+--   abilities.lua  find_ability, ability_number, ability_value, line_range, ability_cd
 
 local U = require("utils.base")
 require("utils.config")
 require("utils.items")
-require("utils.state")
 require("utils.access")
-require("utils.text")
 require("utils.world")
 require("utils.abilities")
-require("utils.units")
 
 return U

@@ -2,122 +2,73 @@
 -- filters S.groups, emits S.zones for Evade immediately, and queues draw work that render()
 -- flushes in on_draw, so a drawing hidden by the Draw switches is still dodged on the same frame.
 --
--- Names in backticks (`motion`, `contact`, ...) are fields of a spell entry in
--- spells/ (spells/all.lua).
---
 -- draw/
 --   handlers.lua  this file: what spelldrawer.lua calls
 --   line.lua      "line": a shot's or dash's lane as a box, and an aura dash's lane on the floor
---   arc.lua       "arc": a lob's or leap's path and where it comes down
+--   arc.lua       "arc": a lob's or leap's path, landing, and shockwave
 --   aura.lua      "aura": the ring on a hero
 --   cone.lua      "cone": the fan in front of a hero
 --   wall.lua      "wall": Grasping Hands' walls
 --   target.lua    "target": the line from the caster to you and the ring on you
---   marker.lua    the landing marker, and a shockwave rolling out from it
 --   dodge.lua     Evade Path: the dodge's plan, drawn
 --   shapes.lua    drawing tools: points on screen, lines, rings, fans, text
---   common.lua    the spell being drawn, the Draw switches, and the danger areas for Evade
+--   common.lua    draw queue, Draw switches, landing marker, and danger areas for Evade
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local menu = require("menu.controls")
 local C = require("draw.common")
 local D = require("draw.shapes")
+local arc = require("draw.arc")
 
-local CFG = U.CFG
-local S = U.state
-local try = U.try
-local valid = U.valid
-local handle = U.handle
-local fmt = U.fmt
+local CFG, S, try, valid, handle, fmt = U.CFG, U.state, U.try, U.valid, U.handle, U.fmt
+local ui, debugging = menu.ui, menu.debugging
 local WHITE = D.WHITE
 
-local draw_wave = require("draw.marker").draw_wave
-local draw_line = require("draw.line").draw_line
-local draw_arc = require("draw.arc").draw_arc
-local draw_aura = require("draw.aura").draw_aura
-local draw_cone = require("draw.cone").draw_cone
-local draw_wall = require("draw.wall").draw_wall
-local draw_target = require("draw.target").draw_target
+local draw_arc, draw_wave = arc.draw_arc, arc.draw_wave
 local draw_dodge = require("draw.dodge").draw_dodge
-
 local DRAWERS = { -- each `motion` and its drawer; any other is drawn as an "arc"
-  line = draw_line,
-  aura = draw_aura,
-  cone = draw_cone,
-  wall = draw_wall,
-  target = draw_target,
+  line = require("draw.line").draw_line,
+  aura = require("draw.aura").draw_aura,
+  cone = require("draw.cone").draw_cone,
+  wall = require("draw.wall").draw_wall,
+  target = require("draw.target").draw_target,
 }
 
--- builds danger areas and queues drawing for a group by its spell's `motion`
-local function update_motion(rec, owner, spell, wall_seen)
-  local fn = DRAWERS[spell.motion] or draw_arc
-  return fn(rec, owner, spell, wall_seen)
-end
-
--- A thrown projectile (not a hero) that has gone: it has landed and gone off. Its group is still
--- kept for CLEAR_DELAY, which drew a landing past its blast.
+-- A thrown projectile (not a hero) that has gone: it has landed and gone off.
 local function projectile_gone(rec)
-  if rec.mod then
-    return false
-  end
-
-  if rec.landing_ent then
-    return not valid(rec.landing_ent)
-  end
-
-  -- a projectile's own particle, else a ground tell with nothing flying (Disengaging Sigil): gone
-  -- with its particle, not when its kept event and group expire
+  if rec.mod then return false end
+  if rec.landing_ent then return not valid(rec.landing_ent) end
   local idx = rec.landing_ev or rec.warning_ev
-  if not idx then
-    return false
-  end
-
+  if not idx then return false end
   local ev = S.events[idx]
-  -- or its index taken over by another spell's particle
   return not ev or ev.dead ~= nil or ev.spell ~= rec.spell
 end
 
--- Whether Visible Only or Dodge Arc hides the cast: a caster you can't see, or one behind or beside
--- you past that angle of where you look. Once it has been in sight, or in view, it stays shown: a
--- jar thrown in view still lands after he steps behind cover, and a dodge under way isn't dropped
--- as you turn. A mark you wear (`worn`) is on you wherever its caster is, so neither applies.
-local function filtered(rec, owner, spell, worn)
-  if worn then
-    return false
-  end
+-- Whether Visible Only or Dodge Arc hides the cast. Once in sight/view, it stays shown.
+local function filtered(rec, owner, spell, worn, fog, fov)
+  if worn then return false end
 
-  -- a carried ring (`carried`) is seen where its carrier is
   local v = C.view(rec)
   local seen_by = spell.carried and valid(rec.caster) and rec.caster or owner
-  if ui.sp_fog and ui.sp_fog:Get() then
+  if fog then
     v.in_sight = v.in_sight or U.in_sight(seen_by, debugging())
-    if not v.in_sight then
-      return true
-    end
+    if not v.in_sight then return true end
   elseif debugging() then
     U.in_sight(owner, true) -- off, the three are still logged, to see what they say
   end
 
-  local fov = ui.sp_fov and ui.sp_fov:Get()
   if fov and fov < 360 then
     v.in_view = v.in_view or U.in_view(seen_by, fov)
-    if not v.in_view then
-      return true
-    end
+    if not v.in_view then return true end
   end
 
   return false
 end
 
--- where a group is: its entity, its warning, its first control point, or its landing (a bullet
--- shot has no entity or particles, only its lane)
+-- where a group is: its entity, its warning, its first control point, or its landing
 local function group_origin(rec)
   local e = rec.ent or rec.caster
-  local o = valid(e) and try(e, "get_origin") or nil
-  if not o then
-    o = rec.warning
-  end
-
+  local o = valid(e) and try(e, "get_origin") or rec.warning
   if not o then
     local first = rec.particles and rec.particles[1]
     local cp = first and first.control_points and first.control_points[1]
@@ -127,164 +78,89 @@ local function group_origin(rec)
   return o or rec.land
 end
 
--- the distance from `me` to segment a-b
-local function seg_dist(me, a, b)
+-- squared distance from `me` to segment a-b
+local function seg_dist2(me, a, b)
   local ex, ey, ez = b.x - a.x, b.y - a.y, b.z - a.z
   local dx, dy, dz = me.x - a.x, me.y - a.y, me.z - a.z
-  local along = (dx * ex + dy * ey + dz * ez) / math.max(1, ex * ex + ey * ey + ez * ez)
-  local t = math.max(0, math.min(1, along))
-  return math.sqrt((dx - ex * t) ^ 2 + (dy - ey * t) ^ 2 + (dz - ez * t) ^ 2)
+  local t = math.max(0, math.min(1, (dx * ex + dy * ey + dz * ez) / math.max(1, ex * ex + ey * ey + ez * ez)))
+  local rx, ry, rz = dx - ex * t, dy - ey * t, dz - ez * t
+  return rx * rx + ry * ry + rz * rz
 end
 
--- Whether all of a group is beyond Max Distance (`md`, meters) of you at `me`: its caster or
--- projectile, where it lands, and anywhere along its lane or arc.
--- shortcut: an area's radius isn't counted, so one centred just past Max Distance that reaches you
--- is dropped; add the spell's radius if low settings miss big areas
-local function too_far(rec, o, me, md)
-  local d = seg_dist(me, o, o)
-  -- the three may be nil, as the old table walk skipped nils
-  if rec.land then
-    d = math.min(d, seg_dist(me, rec.land, rec.land))
-  end
-
-  if rec.warning then
-    d = math.min(d, seg_dist(me, rec.warning, rec.warning))
-  end
-
-  if rec.aim_spot then
-    d = math.min(d, seg_dist(me, rec.aim_spot, rec.aim_spot))
-  end
-
-  local path = rec.path or {}
-  for i = 2, #path do
-    d = math.min(d, seg_dist(me, path[i - 1], path[i]))
-  end
-
-  return d / CFG.UNITS_PER_M > md
+local function pt_dist2(me, p)
+  local dx, dy, dz = me.x - p.x, me.y - p.y, me.z - p.z
+  return dx * dx + dy * dy + dz * dz
 end
 
--- one particle's control points as crosses, counting on from `count` up to CFG.MAX_CP; its name at
--- its first when `name_it`. Returns the new count, and whether it was named
-local function draw_cps(p, size, count, name_it)
-  local named = false
-  for _, cp in ipairs(p.control_points or {}) do
-    if count >= CFG.MAX_CP then
-      break
-    end
-
-    count = count + 1
-    D.world_cross(cp.origin, size, D.rgba(WHITE, 210), 1)
-    if name_it and not named then
-      named = true
-      D.world_label(cp.origin, U.short_name(p.name), WHITE, 6, -6, true)
+-- Whether all of a group is beyond Max Distance (`md2`, squared units) of you at `me`.
+local function too_far(rec, o, me, md2)
+  if pt_dist2(me, o) <= md2 then return false end
+  if rec.land and pt_dist2(me, rec.land) <= md2 then return false end
+  if rec.warning and pt_dist2(me, rec.warning) <= md2 then return false end
+  if rec.aim_spot and pt_dist2(me, rec.aim_spot) <= md2 then return false end
+  if rec.path then
+    for i = 2, #rec.path do
+      if seg_dist2(me, rec.path[i - 1], rec.path[i]) <= md2 then return false end
     end
   end
 
-  return count, named
+  return true
 end
 
--- Draw Points: a cross at each of the group's particle control points, the first three particles
--- named when Labels is on
-local function draw_points(rec)
+-- Draw Points: a cross at each particle control point, the first three particles named when Labels is on
+local function draw_points(rec, show_label)
   local size = (ui.sp_size:Get() or CFG.DEFAULTS.sp_size) + 2
+  local col = D.rgba(WHITE, 210)
   local count, labels = 0, 0
   for _, p in ipairs(rec.particles or {}) do
-    if count >= CFG.MAX_CP then
-      break
-    end
-
-    local named
-    count, named = draw_cps(p, size, count, ui.sp_labels:Get() and labels < 3)
-    if named then
-      labels = labels + 1
+    local named = false
+    for _, cp in ipairs(p.control_points or {}) do
+      if count >= CFG.MAX_CP then return end
+      count = count + 1
+      D.world_cross(cp.origin, size, col, 1)
+      if show_label and labels < 3 and not named then
+        named = true
+        labels = labels + 1
+        D.world_label(cp.origin, U.short_name(p.name), WHITE, 6, -6, true)
+      end
     end
   end
 end
 
--- Processes one group in on_frame: emits its danger areas into S.zones and queues its world-space
--- drawing (motion, pin, label, particle points) for on_draw.
-local function update_entity(rec, lp, wall_seen)
+-- Processes one group in on_frame: emits danger areas into S.zones and queues drawing for on_draw.
+local function update_entity(rec, lp, lp_h, me_o, md2, fog, fov, show_pin, show_label, show_pts, wall_seen)
   local owner, spell = rec.owner, rec.spell
-  if not valid(owner) or not spell then
-    return
-  end
+  if not valid(owner) or not spell then return end
 
   if spell.motion == "arc" and projectile_gone(rec) then
-    -- its tell is gone; its shockwave may still be rolling out (only ever set for an enemy's)
-    if C.view(rec).wave then
-      U.report("zones", pcall(draw_wave, rec, owner, spell))
-    end
-
+    if rec.view and rec.view.wave then draw_wave(rec, owner, spell) end
     return
   end
 
-  -- enemy spells only, Debug Mode too: allies are still detected, so their casts aren't pinned on
-  -- a nearby enemy, but never drawn
-  if handle(owner) == handle(lp) or HERO_LIB.is_same_team(lp, owner) == true then
-    return
-  end
+  -- enemy spells only, Debug Mode too: allies are detected so they aren't pinned on enemies, never drawn
+  local oh = handle(owner)
+  if oh == lp_h or HERO_LIB.is_same_team(lp, owner) == true then return end
 
-  -- a mark you wear (`mark_modifier`: Hotel Guest, Static Charge, Death Slam, ...) is on you
-  -- wherever its caster is: past Max Distance or behind a wall, it still hits
   local worn = spell.mark_modifier and (rec.at_me or C.on_me(spell.mark_modifier))
-  if filtered(rec, owner, spell, worn) then
-    return
-  end
+  if filtered(rec, owner, spell, worn, fog, fov) then return end
 
-  -- once an owner's shots of a line spell arrive as bullets, only those exact shots are drawn, not
-  -- the particle-tracked copy of the same projectile, nor its tracer on a hero it caught. A wind-up
-  -- (`mod`) has no shot yet, so it still draws
   local bullets = spell.bullet_owners
-    and (spell.bullet_owners[handle(owner)] or next(spell.bullet_owners) and rec.caster)
-  if bullets and not rec.shot and not rec.mod then
-    return
-  end
+    and (spell.bullet_owners[oh] or next(spell.bullet_owners) and rec.caster)
+  if bullets and not rec.shot and not rec.mod then return end
 
   local o = group_origin(rec)
-  if not o then
-    return
-  end
+  if not o then return end
+  if me_o and not worn and too_far(rec, o, me_o, md2) then return end
 
-  local md = ui.sp_dist:Get() or 0
-  local me = md > 0 and not worn and S.me and try(S.me, "get_origin")
-  if me and too_far(rec, o, me, md) then
-    return
-  end
+  U.report("zones", pcall(DRAWERS[spell.motion] or draw_arc, rec, owner, spell, wall_seen))
 
-  U.report("zones", pcall(update_motion, rec, owner, spell, wall_seen))
-
-  local show_pin = ui.sp_boxes:Get()
-  local show_label = ui.sp_labels:Get()
-  local show_pts = ui.sp_points:Get()
   if show_pin or show_label or show_pts then
     local label = show_label and fmt("%s %.1fs", spell.name, S.now - rec.first) or nil
     C.queue(spell, function()
-      if show_pin then
-        D.world_pin(o, WHITE)
-      end
-
-      if label then
-        D.world_label(o, label, WHITE, 8, -10)
-      end
-
-      if show_pts then
-        draw_points(rec)
-      end
+      if show_pin then D.world_pin(o, WHITE) end
+      if label then D.world_label(o, label, WHITE, 8, -10) end
+      if show_pts then draw_points(rec, show_label) end
     end)
-  end
-end
-
--- Once a frame (on_frame, before evade.update): rebuilds S.zones and queues drawing for on_draw.
-local function update(lp)
-  S.zones = {}
-  C.clear_queue()
-  if not valid(lp) then
-    return
-  end
-
-  local wall_seen = {}
-  for _, rec in pairs(S.groups) do
-    U.report("zones", pcall(update_entity, rec, lp, wall_seen))
   end
 end
 
@@ -293,9 +169,28 @@ local function clear()
   C.clear_queue()
 end
 
+-- Once a frame (on_frame, before evade.update): rebuilds S.zones and queues drawing for on_draw.
+local function update(lp)
+  clear()
+  if not valid(lp) then return end
+
+  local lp_h = handle(lp)
+  local md = ui.sp_dist:Get() or 0
+  local md2 = (md * CFG.UNITS_PER_M) ^ 2
+  local me_o = md > 0 and try(lp, "get_origin") or nil
+  local fog = ui.sp_fog and ui.sp_fog:Get() == true
+  local fov = ui.sp_fov and ui.sp_fov:Get()
+  local show_pin, show_label, show_pts = ui.sp_boxes:Get(), ui.sp_labels:Get(), ui.sp_points:Get()
+  local wall_seen = {}
+  for _, rec in pairs(S.groups) do
+    U.report("zones", pcall(update_entity, rec, lp, lp_h, me_o, md2, fog, fov, show_pin, show_label,
+      show_pts, wall_seen))
+  end
+end
+
 -- Once a draw pass (on_draw): flushes queued spell drawings and the optional Evade Path overlay.
 local function render()
-  C.render_queue(D.set_spell)
+  C.render_queue()
   if S.dodge and ui.sp_dodge_debug:Get() then
     U.report("draw", pcall(draw_dodge, S.dodge))
   end

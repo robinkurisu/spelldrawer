@@ -7,13 +7,11 @@ local CFG = U.CFG
 local S = U.state
 local abs = math.abs
 
-local WALK_SPEED = require("evade.common").WALK_SPEED
-local frame = require("evade.common").frame
+local C = require("evade.common")
+local WALK_SPEED, frame = C.WALK_SPEED, C.frame
 
 local NOTIFY_GAP = 20 -- seconds between notices while an item stays broken
 local WARN_IMAGE = "panorama/images/hud/icon_warning_png.vtex_c" -- a game image file (pak01_dir.vpk)
--- What holds you that has no state that reads: knockdown and the charge drags
-local HOLD_NAMES = { "modifier_citadel_knockdown", "modifier_charge_drag_enemy" }
 
 local stale_checked = 0 -- when the items were last looked at
 local stale_told = -math.huge -- when you were last told of a broken one
@@ -41,26 +39,12 @@ local function stat(name, default)
   return v and v > 0 and v or default
 end
 
--- a speed stat in units/s, or `default_mps` m/s when it doesn't read. Hero speeds read in units/s
--- (EMaxMoveSpeed ~275); one under 50 is taken as m/s
+-- a speed stat in units/s, or `default_mps` m/s (nil when omitted) when it doesn't read.
+-- Hero speeds read in units/s (EMaxMoveSpeed ~275); one under 50 is taken as m/s
 local function speed_stat(name, default_mps)
   local v = stat(name, nil)
-  if not v then
-    return default_mps * CFG.UNITS_PER_M
-  end
-
+  if not v then return default_mps and default_mps * CFG.UNITS_PER_M or nil end
   return v < 50 and v * CFG.UNITS_PER_M or v
-end
-
--- whether a modifier name holds you like a stun (HOLD_NAMES)
-local function holds_you(name)
-  for _, h in ipairs(HOLD_NAMES) do
-    if name:find(h, 1, true) then
-      return true
-    end
-  end
-
-  return false
 end
 
 -- What holds you where you stand: "stunned" (stunned, asleep, knocked down or dragged: nothing you
@@ -77,7 +61,8 @@ local function pinned(mods)
   mods = mods or S.me and U.try(S.me, "get_modifiers")
   for _, m in ipairs(type(mods) == "table" and mods or {}) do
     local n = U.try(m, "get_name") or ""
-    if holds_you(n) then
+    if n:find("modifier_citadel_knockdown", 1, true)
+      or n:find("modifier_charge_drag_enemy", 1, true) then
       return "stunned"
     end
 
@@ -130,38 +115,26 @@ for _, it in ipairs(U.DISPEL_ITEMS) do
   WATCHED_ITEMS[#WATCHED_ITEMS + 1] = it
 end
 
--- tells you an item has gone bad: a notification with its own icon and a warning badge, and a log
--- line
-local function tell_stale(it)
-  if Notification then
-    pcall(Notification, { primary_text = "Evade: reload scripts to fix " .. it.name .. ".",
-      secondary_text = "There was a problem reading your item or spell.",
-      primary_image = it.image or WARN_IMAGE, secondary_image = it.image and WARN_IMAGE or nil,
-      duration = 8 })
-  end
-
-  U.log("dodge: %s no longer answers as an ability; asked you to reload the scripts", it.key)
-end
-
 -- An escape spell or item you own that answers its name but nothing an ability does: Umbrella's
--- object for it has gone bad (after hero swaps in a sandbox), and it reads "not ready" for good. A
--- notification asks you to reload the scripts, again every NOTIFY_GAP while it stays broken.
--- Looked for once a second.
+-- object for it has gone bad (after hero swaps in a sandbox), and it reads "not ready" for good.
 local function notify_stale()
-  if abs(S.now - stale_checked) < 1 or not S.me then
-    return
-  end
+  if abs(S.now - stale_checked) < 1 or not S.me then return end
 
   stale_checked = S.now
   for _, it in ipairs(WATCHED_ITEMS) do
     local ab = U.find_ability(S.me, it.key)
     if ab and not pcall(HERO_LIB.is_ability_ready, ab) and U.try(ab, "can_be_executed") == nil then
-      if abs(S.now - stale_told) < NOTIFY_GAP then
-        return
-      end
+      if abs(S.now - stale_told) < NOTIFY_GAP then return end
 
       stale_told = S.now
-      tell_stale(it)
+      if Notification then
+        pcall(Notification, { primary_text = "Evade: reload scripts to fix " .. it.name .. ".",
+          secondary_text = "There was a problem reading your item or spell.",
+          primary_image = it.image or WARN_IMAGE, secondary_image = it.image and WARN_IMAGE or nil,
+          duration = 8 })
+      end
+
+      U.log("dodge: %s no longer answers as an ability; asked you to reload the scripts", it.key)
       return
     end
   end

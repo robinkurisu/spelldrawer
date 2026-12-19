@@ -7,12 +7,10 @@ local CHANGELOG = require("menu.changelog")
 local ui = require("menu.controls").ui
 
 local log_font, log_bold = U.load_font(400), U.load_font(700)
-local log_scroll, log_rows, log_rows_w = 0, nil, nil -- log_rows: { rows, height } at width log_rows_w
+local log_scroll, log_rows, log_total, log_rows_w = 0, nil, 0, nil
 
 -- splits text into lines no wider than width, at spaces; a longer word gets a line of its own.
--- measure(str) gives a string's width; characters if left out
 local function wrap(text, width, measure)
-  measure = measure or function(str) return #str end
   local out, cur = {}, ""
   for word in text:gmatch("%S+") do
     if cur ~= "" and measure(cur .. " " .. word) > width then
@@ -26,20 +24,20 @@ local function wrap(text, width, measure)
   return out
 end
 
--- every row of the panel at text width w: { text, font, size, color, x offset, y }, and the total
--- height
-local function layout(w, s, accent, text)
+-- every row of the panel at text width w: { text, font, size, is_accent, x offset, y }, and the
+-- total height
+local function layout(w, s)
   local rows, y = {}, 0
   local function measure(str) return Render.TextSize(log_font, 13 * s, str).x end
   for i, entry in ipairs(CHANGELOG) do
     if i > 1 then y = y + 14 * s end -- room between versions
-    rows[#rows + 1] = { "v" .. entry[1], log_bold, 15 * s, accent, 0, y }
+    rows[#rows + 1] = { "v" .. entry[1], log_bold, 15 * s, true, 0, y }
     y = y + 15 * s * 1.5
     local size, indent = 13 * s, 14 * s -- indent: the bullet's column
     for _, line in ipairs(entry[2]) do
       for k, piece in ipairs(wrap(line, w - indent, measure)) do
-        if k == 1 then rows[#rows + 1] = { "\u{2022}", log_font, size, accent, 2 * s, y } end
-        rows[#rows + 1] = { piece, log_font, size, text, indent, y }
+        if k == 1 then rows[#rows + 1] = { "\u{2022}", log_font, size, true, 2 * s, y } end
+        rows[#rows + 1] = { piece, log_font, size, false, indent, y }
         y = y + size * 1.35
       end
 
@@ -101,29 +99,30 @@ local function draw_changelog()
 
   -- the rows, laid out again only when the width changes (menu scale), scrolled and clipped
   local tw = w - 2 * pad - 8 * s -- room for the scrollbar
-  if log_rows_w ~= tw then log_rows, log_rows_w = { layout(tw, s, accent, text) }, tw end
+  if log_rows_w ~= tw then
+    log_rows, log_total = layout(tw, s)
+    log_rows_w = tw
+  end
 
-  local rows, total = log_rows[1], log_rows[2]
   local view = y + h - pad - top
   local over = input.cursor_in_bounds(Vec2(x, y), Vec2(x + w, y + h))
   local keys = Enum.ButtonCode
   if over and input.is_pressed(keys.KEY_MWHEELUP) then log_scroll = log_scroll - 60 * s end
   if over and input.is_pressed(keys.KEY_MWHEELDOWN) then log_scroll = log_scroll + 60 * s end
 
-  log_scroll = math.max(0, math.min(log_scroll, math.max(0, total - view)))
+  log_scroll = math.max(0, math.min(log_scroll, math.max(0, log_total - view)))
   Render.PushClip(Vec2(x, top), Vec2(x + w, top + view))
-  for _, r in ipairs(rows) do
+  for _, r in ipairs(log_rows) do
     local ry = top + r[6] - log_scroll
     if ry + r[3] * 2 > top and ry < top + view then
-      -- colors were made at layout time: tint again so the menu's fade reaches them
-      Render.Text(r[2], r[3], r[1], Vec2(x + pad + r[5], ry), col(r[4].r, r[4].g, r[4].b, 255))
+      Render.Text(r[2], r[3], r[1], Vec2(x + pad + r[5], ry), r[4] and accent or text)
     end
   end
 
   Render.PopClip()
-  if total > view then -- the scrollbar
-    local bx, bh = x + w - pad + 2 * s, view * view / total
-    local by = top + (view - bh) * log_scroll / (total - view)
+  if log_total > view then -- the scrollbar
+    local bx, bh = x + w - pad + 2 * s, view * view / log_total
+    local by = top + (view - bh) * log_scroll / (log_total - view)
     Render.FilledRect(Vec2(bx, by), Vec2(bx + 3 * s, by + bh), col(255, 255, 255, 60), 2 * s)
   end
 end

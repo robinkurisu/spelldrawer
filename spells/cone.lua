@@ -34,10 +34,7 @@ return {
     -- AbilityCastDelay 0 (:34525), AbilityChannelTime 0 (:34532), and no modifier on Bebop: the
     -- ability's modifiers are m_UppercutModifier on the victim and m_BuffModifier/m_ClipModifier
     -- once it lands. So `aim` never arms and the swing particle is the only signal there is.
-    particles = { "bebop_uppercut_activate.vpcf" }, -- m_UppercutAttackData.m_MeleeActivateParticle (:34991):
-                                                    -- the .vpcf keeps it off the _light/_model/_smoke/
-                                                    -- _streak children, the _impact and _perk effects
-    cone_particle = "bebop_uppercut_activate.vpcf",
+    cone_particle = "bebop_uppercut_activate.vpcf", -- m_MeleeActivateParticle; .vpcf keeps it off children/_impact/_perk
     -- The wind-up lives in that particle's children, not in a cast delay: bebop_uppercut_swing_arc.vpcf
     -- (the arc the fist draws) has m_flDelay 0.2 and the light 0.25 (bebop_uppercut_activate.vpcf:222,
     -- :202; model, ground and smoke 0.2). The attack data agrees: m_MovementSpeedCurve
@@ -88,7 +85,6 @@ return {
     -- (m_flBulletSpeed 10000) through the cone. An enemy's cast delay doesn't reach the client, so
     -- the fan starts off m_ChargeParticle, the glowing claws on him through the wind-up (replay
     -- 2026-11-09 23-39). m_AreaParticle drifter_claw.vpcf only shows the slashes once they hit
-    particles = { "drifter_claw_channel.vpcf" },
     cone_particle = "drifter_claw_channel.vpcf",
     cone_time = 0.45,                             -- cast delay 0.4 + 16 m at 10000 u/s
     range_prop = "AbilityCastRange",              -- 16 m in vdata, scales with spirit range

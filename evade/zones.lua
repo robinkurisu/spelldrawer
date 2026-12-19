@@ -3,18 +3,12 @@
 -- each area's danger level, and when it hits you.
 
 local U = require("utils.all")
-local ui, debugging = require("menu.controls").ui, require("menu.controls").debugging
+local menu = require("menu.controls")
+local C = require("evade.common")
 
-local CFG = U.CFG
-local S = U.state
-local abs = math.abs
-local atan = math.atan
-local sqrt = math.sqrt
-local pi = math.pi
-
-local tuning = require("evade.common").tuning
-local frame = require("evade.common").frame
-local ticked = require("evade.common").ticked
+local CFG, S, abs, atan, sqrt, pi = U.CFG, U.state, math.abs, math.atan, math.sqrt, math.pi
+local ui, debugging = menu.ui, menu.debugging
+local tuning, frame, ticked = C.tuning, C.frame, C.ticked
 
 local HEIGHT = 150 -- an area further than this above or below your feet is on another floor
 local DANGEROUS = 4 -- the danger level (spells.lua) from which a spell counts as dangerous
@@ -80,32 +74,18 @@ local function reach_over(zn, o)
   return zz + (zn.top or HEIGHT) - o.z
 end
 
--- whether (x, y) with feet at h is inside any of `list` (by default this frame's areas to leave and
--- those set aside, so no walk or dash ends in one). No table built per call: the search asks it per cell
-local function danger(x, y, h, list)
-  if list then
-    for _, zn in ipairs(list) do
-      if inside(zn, x, y, h) then
-        return true
-      end
-    end
-
-    return false
-  end
-
-  for _, zn in ipairs(frame.zones) do
-    if inside(zn, x, y, h) then
-      return true
-    end
-  end
-
-  for _, zn in ipairs(frame.aside) do
-    if inside(zn, x, y, h) then
-      return true
-    end
+local function any_in(list, x, y, h)
+  for _, zn in ipairs(list) do
+    if inside(zn, x, y, h) then return true end
   end
 
   return false
+end
+
+-- whether (x, y) with feet at h is inside any of `list` (by default frame.zones and frame.aside)
+local function danger(x, y, h, list)
+  if list then return any_in(list, x, y, h) end
+  return any_in(frame.zones, x, y, h) or any_in(frame.aside, x, y, h)
 end
 
 -- whether Block Entering guards area `zn`'s shape (a wall, drawn as lanes, has its own item, Walls)
@@ -124,49 +104,29 @@ end
 -- the cleared area that `zn` is this frame, or nil
 local function cleared_as(zn)
   for _, k in ipairs(cleared) do
-    if same_area(k, zn) then
-      return k
-    end
+    if same_area(k.zn, zn) then return k end
   end
 
   return nil
 end
 
--- Whether you walked into area `zn` yourself, at `o`. Areas of a shape Block Entering doesn't guard
--- that you stood clear of are remembered: walked into after that, the dodge leaves them be, but one
--- that came onto you (a lane its caster turned, a ball's ring rolling up) is still left.
+-- Whether you walked into area `zn` yourself, at `o`.
 local function walked_into(zn, o)
   local c = cleared_as(zn)
   local in_now = inside(zn, o.x, o.y, o.z)
   local prev = c and c.zn
-  -- where you stood last frame against last frame's area, and your spot now against last frame's
   local was_in = prev and was and inside(prev, was.x, was.y, was.z)
   local was_here = prev and inside(prev, o.x, o.y, o.z)
 
-  -- it follows one that moves (a cone's caster) or grows
-  if c then
-    c.seen, c.x, c.y, c.r, c.zn = S.now, zn.x, zn.y, zn.r, zn
-  end
+  if c then c.seen, c.zn = S.now, zn end
 
   if not in_now then
-    if c then
-      c.own = nil
-    else
-      table.insert(cleared, { kind = zn.kind, x = zn.x, y = zn.y, r = zn.r, seen = S.now, zn = zn })
-    end
-
+    if c then c.own = nil else cleared[#cleared + 1] = { seen = S.now, zn = zn } end
     return false
   end
 
-  if not c then
-    return false
-  end
-
-  -- one that came onto you is not walked into: only one already at your spot when you stepped in
-  if not was_in then
-    c.own = c.own or was_here
-  end
-
+  if not c then return false end
+  if not was_in then c.own = c.own or was_here end
   return c.own
 end
 
@@ -275,13 +235,7 @@ local function pick_zones(o)
   frame.low_health = hp ~= nil and hp <= LOW_HEALTH
   forget_cleared()
   o = o or (S.me and U.try(S.me, "get_origin"))
-  local ctl = ui.sp_danger_only
-  local ok, only = false, nil
-  if ctl then
-    ok, only = pcall(ctl.IsDown, ctl)
-  end
-
-  local danger_only = ok and only == true
+  local danger_only = U.try(ui.sp_danger_only, "IsDown") == true
   for _, zn in ipairs(S.zones) do
     if (not danger_only or level(zn) >= DANGEROUS) and not expired(zn) then
       sort_zone(zn, o)

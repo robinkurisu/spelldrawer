@@ -14,17 +14,16 @@
 local VERSION = "1.6.7"
 local MODULES = {
   "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.wall", "spells.all",
-  "utils.base", "utils.config", "utils.items", "utils.state", "utils.access", "utils.text",
-  "utils.world", "utils.abilities", "utils.units", "utils.all",
+  "utils.base", "utils.config", "utils.items", "utils.access", "utils.world", "utils.abilities", "utils.all",
   "menu.controls", "menu.changelog", "menu.panel",
   "detect.predict", "detect.caster", "detect.groups", "detect.debuglog",
   "detect.track", "detect.scan", "detect.events", "detect.particles", "detect.handlers",
-  "draw.common", "draw.shapes", "draw.marker", "draw.line", "draw.arc", "draw.aura", "draw.cone",
+  "draw.shapes", "draw.common", "draw.line", "draw.arc", "draw.aura", "draw.cone",
   "draw.wall", "draw.target", "draw.dodge", "draw.handlers",
   "evade.common", "evade.zones", "evade.hero", "evade.keys", "evade.casting",
   "evade.hazards", "evade.search", "evade.parry", "evade.escape", "evade.debuglog",
   "evade.plan", "evade.steer", "evade.handlers",
-  "dispel.debuffs", "dispel.rules", "dispel.scan", "dispel.press", "dispel.handlers",
+  "dispel.debuffs", "dispel.handlers",
   "simulator.score", "simulator.record", "simulator.spells",
   "simulator.answer", "simulator.handlers",
 }
@@ -93,6 +92,7 @@ callback.on_frame:set(function()
   prof_frame()
   if update_tick then update_tick() end
   U.tick(global_vars.curtime())
+  S.debug = ui.sp_debug:Get() == true
   local lp = entity_list.local_pawn()
   S.me = (valid(lp) and try(lp, "is_alive") == true) and lp or nil
   if ui.sp_enable:Get() and S.me and HERO_LIB then
@@ -103,7 +103,7 @@ callback.on_frame:set(function()
     step("sim", sim.update) -- after projectiles (which moves S.rt on) and zones, before dodge
     step("dodge", evade.update)
   else
-    S.groups, S.events, S.zones = {}, {}, {}
+    S.groups, S.events = {}, {}
     S.dodge, S.melee = nil, nil
     draw.clear()
     sim.stop()
@@ -160,39 +160,45 @@ local SHIPPED = false
 local UPDATE_URL = "https://raw.githubusercontent.com/robinkurisu/spelldrawer/main/release/"
 local UPDATE_EVERY = 15 * 60
 if SHIPPED and http and io then
-  -- this folder, from the path `require` searches: Umbrella's folder in AppData is named
-  -- differently on every machine (probed 2026-11-17: package.path holds <it>\deadlock_scripts\?.lua)
   local dir = package.path:match("([^;]*deadlock_scripts[/\\])%?%.lua")
-  if not dir then log("update: no deadlock_scripts in package.path, not checked: %s", package.path) end
-  local have = VERSION -- the version in the file on disk: a later check doesn't download it again
-  local function check() http.request(UPDATE_URL .. "version.txt"):send(function(_, body, ok)
-    local ver, size = (body or ""):match("^([%d.]+) (%d+)")
-    if not ok or not ver or not U.newer(ver, have) then return end
-    http.request(UPDATE_URL .. "evade.lua"):timeout(60):send(function(_, code, got)
-      -- a cut-off or mangled download must never replace a script that works
-      if not got or #code ~= tonumber(size) or code:sub(1, 4) ~= "\27Lua" then
-        return log("update: v%s downloaded wrong (%d bytes, %s expected); kept v%s", ver, #(code or ""), size, VERSION)
+  if not dir then
+    log("update: no deadlock_scripts in package.path, not checked: %s", package.path)
+  else
+    local function newer(a, b)
+      local x, y = a:gmatch("%d+"), b:gmatch("%d+")
+      while true do
+        local p, q = x(), y()
+        if not p and not q then return false end
+        p, q = tonumber(p or 0), tonumber(q or 0)
+        if p ~= q then return p > q end
       end
-      -- shortcut: written in place, not to a temp file and renamed; a crash mid-write leaves a broken file, reinstall by hand then
-      local f, err = io.open(dir .. "evade.lua", "wb")
-      if not f then return log("update: can't write %sevade.lua: %s", dir, tostring(err)) end
-      -- neither throws on a full or locked disk: both give nil and why. `have` stays, so the next check tries again
-      local wrote, werr = f:write(code)
-      local closed, cerr = f:close()
-      if not (wrote and closed) then
-        return log("update: v%s not written to %sevade.lua: %s", ver, dir, tostring(werr or cerr))
-      end
-      have = ver
-      log("update: v%s written over v%s; reload the scripts", ver, VERSION)
-      if Notification then
-        pcall(Notification, { primary_text = "Evade updated to v" .. ver .. ".",
-          secondary_text = "Reload scripts to use it.", duration = 10,
-          -- the game's own warning icon, as notify_stale's badge (evade module): known to draw
-          primary_image = "panorama/images/hud/icon_warning_png.vtex_c" })
-      end
-    end)
-  end) end
-  if dir then
+    end
+
+    local have = VERSION -- the version in the file on disk: a later check doesn't download it again
+    local function check() http.request(UPDATE_URL .. "version.txt"):send(function(_, body, ok)
+      local ver, size = (body or ""):match("^([%d.]+) (%d+)")
+      if not ok or not ver or not newer(ver, have) then return end
+      http.request(UPDATE_URL .. "evade.lua"):timeout(60):send(function(_, code, got)
+        if not got or #code ~= tonumber(size) or code:sub(1, 4) ~= "\27Lua" then
+          return log("update: v%s downloaded wrong (%d bytes, %s expected); kept v%s", ver, #(code or ""), size, VERSION)
+        end
+        local f, err = io.open(dir .. "evade.lua", "wb")
+        if not f then return log("update: can't write %sevade.lua: %s", dir, tostring(err)) end
+        local wrote, werr = f:write(code)
+        local closed, cerr = f:close()
+        if not (wrote and closed) then
+          return log("update: v%s not written to %sevade.lua: %s", ver, dir, tostring(werr or cerr))
+        end
+        have = ver
+        log("update: v%s written over v%s; reload the scripts", ver, VERSION)
+        if Notification then
+          pcall(Notification, { primary_text = "Evade updated to v" .. ver .. ".",
+            secondary_text = "Reload scripts to use it.", duration = 10,
+            primary_image = "panorama/images/hud/icon_warning_png.vtex_c" })
+        end
+      end)
+    end) end
+
     check()
     local checked = clock and clock()
     update_tick = checked and function()

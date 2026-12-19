@@ -18,23 +18,15 @@
 local U = require("utils.all")
 local debugging = require("menu.controls").debugging
 
-local CFG = U.CFG
-local S = U.state
-local sqrt = math.sqrt
+local CFG, S, sqrt = U.CFG, U.state, math.sqrt
+local C = require("evade.common")
+local K = require("evade.keys")
 
-local tuning = require("evade.common").tuning
-local frame = require("evade.common").frame
-local ticked = require("evade.common").ticked
-local tuned = require("evade.common").tuned
-local secs = require("evade.common").secs
+local tuning, frame, ticked, tuned, secs, own, use_floor, use_off =
+  C.tuning, C.frame, C.ticked, C.tuned, C.secs, C.own, C.use_floor, C.use_off
 local answers = require("evade.zones").answers
-local use_floor = require("evade.common").use_floor
-local use_off = require("evade.common").use_off
-local PARRY_KEY = require("evade.keys").PARRY_KEY
-local SPELL_KEYS = require("evade.keys").SPELL_KEYS
-local PARRY_CONFLICT = require("evade.keys").PARRY_CONFLICT
-local buttons = require("evade.keys").buttons
-local own = require("evade.keys").own
+local PARRY_KEY, SPELL_KEYS, PARRY_CONFLICT, buttons =
+  K.PARRY_KEY, K.SPELL_KEYS, K.PARRY_CONFLICT, K.buttons
 local casting = require("evade.casting").casting
 
 local COUNTER_WINDOW = 0.8 -- seconds a Counterspell parry blocks (vdata SpellParryDuration), if the item doesn't say
@@ -73,12 +65,8 @@ end
 -- is_ability_ready may also say no while you attack or cast, which the tap lets go of.
 local function parry_down()
   local ab = U.find_ability(S.me, "citadel_ability_melee_parry")
-  if not ab then
-    return false, "parry not found"
-  end
-
-  local down, detail = U.ability_cd(ab, false)
-  return down, detail
+  if not ab then return false, "parry not found" end
+  return U.ability_cd(ab, false)
 end
 
 -- Debug Mode: Counterspell's cooldown as it changes, with every reading, so one real block in a
@@ -194,46 +182,47 @@ local function tap_again(p)
   return not (p.up or p.taps >= PARRY_TAPS or not retap_due(p) or S.now - p.at > p.t + 0.05)
 end
 
--- A Counterspell plan's parry: tapped `counter_lead` before the hit with whatever would stop it let
--- go, and again while it isn't up and the hit is still to come (a tap just after your own item's
--- click gives none); the plan is then kept for the window.
-local function parry(cmd, p)
-  if p.t - (S.now - p.at) > (p.lead or tuning.counter_lead) then
-    return
-  end
-
-  if p.parried and not tap_again(p) then
-    return
-  end
-
-  -- gone on cooldown since it was planned (a heavy melee's parry): told once
+-- Shared cooldown/casting gate and parry tap for Counterspell plans and melee parries.
+-- Returns `detail, prev_tap_at` when tapped, or nil when blocked by cooldown or your own cast.
+local function try_tap(cmd, t, dire, menu, what, cd_extra)
   local down, detail = parry_down()
   if down then
-    if debugging() and not p.parried and not p.cd_told then
-      U.log("dodge: Counterspell parry not tapped, parry on cooldown (%s)", detail)
+    if debugging() and not t.taps and not t.cd_told then
+      U.log("dodge: %s, parry on cooldown (%s)%s", what, detail, cd_extra or "")
     end
 
-    p.cd_told = true
-    return
+    t.cd_told = true
+    return nil
   end
 
   -- the first tap only: after it, the parry is itself a cast
-  local busy = not p.parried and casting(cmd, p.dire)
+  local busy = not t.taps and casting(cmd, dire, menu)
   if busy then
-    if debugging() and not p.cast_told then
-      U.log("dodge: Counterspell parry not tapped, you are casting (%s)", busy)
+    if debugging() and not t.cast_told then
+      U.log("dodge: %s, you are casting (%s)", what, busy)
     end
 
-    p.cast_told = true
-    return
+    t.cast_told = true
+    return nil
   end
 
-  tap_parry(cmd, own("sp_release", p.dire))
-  local waited = p.tap_at and S.now - p.tap_at
-  p.taps, p.tap_at = (p.taps or 0) + 1, S.now
+  tap_parry(cmd, own(menu or "sp_release", dire))
+  local prev = t.tap_at
+  t.taps, t.tap_at = (t.taps or 0) + 1, S.now
+  return detail, prev
+end
+
+-- A Counterspell plan's parry: tapped `counter_lead` before the hit, retapped while not up.
+local function parry(cmd, p)
+  if p.t - (S.now - p.at) > (p.lead or tuning.counter_lead) then return end
+  if p.parried and not tap_again(p) then return end
+
+  local detail, prev = try_tap(cmd, p, p.dire, nil, "Counterspell parry not tapped")
+  if not detail then return end
+
   if p.parried then
     if debugging() then
-      U.log("dodge: parry not up %s after its tap, tapped again (%d)", secs(waited), p.taps)
+      U.log("dodge: parry not up %s after its tap, tapped again (%d)", secs(S.now - prev), p.taps)
     end
 
     return
@@ -242,10 +231,8 @@ local function parry(cmd, p)
   p.parried, p.parry_until = true, S.now + p.counterspell.window
   S.parry = { from = S.now, to = p.parry_until }
   if debugging() then
-    -- what the item says of its own cooldown, to learn whether a real block puts it down
     local _, item = counter_down(p.counterspell.item)
-    U.log("dodge: Counterspell parry tapped, %s before the hit, blocks for %s (item: %s; parry: " ..
-      "%s)",
+    U.log("dodge: Counterspell parry tapped, %s before the hit, blocks for %s (item: %s; parry: %s)",
       secs(p.t - (S.now - p.at)), secs(p.counterspell.window), item, detail)
   end
 end
@@ -278,38 +265,17 @@ local function melee_timing(m, d)
   return left, near, math.min(tuning.counter_lead, MELEE_LEAD)
 end
 
--- Taps the parry against a due melee, unless your parry is on cooldown or you are casting (each
--- told once a melee); true when tapped.
+-- Taps the parry against a due melee, unless your parry is on cooldown or you are casting.
 local function tap_melee(cmd, m, d, off, left)
-  local down, detail = parry_down()
-  if down then
-    -- a tap would bring nothing up; not told when it is your own tap that took it
-    if debugging() and not m.taps and not m.cd_told then
-      U.log("dodge: %s not parried, parry on cooldown (%s), %s before the hit, %.1f m off",
-        m.what or "heavy melee", detail, secs(left), d / CFG.UNITS_PER_M)
-    end
+  local label = (m.what or "heavy melee") .. " not parried"
+  local extra = (", %s before the hit, %.1f m off"):format(secs(left), d / CFG.UNITS_PER_M)
+  local detail = try_tap(cmd, m, nil, "sp_melee_cast", label, extra)
+  if not detail then return false end
 
-    m.cd_told = true
-    return false
-  end
-
-  local busy = not m.taps and casting(cmd, nil, "sp_melee_cast")
-  if busy then
-    if debugging() and not m.cast_told then
-      U.log("dodge: %s not parried, you are casting (%s)", m.what or "heavy melee", busy)
-    end
-
-    m.cast_told = true
-    return false
-  end
-
-  tap_parry(cmd, own("sp_melee_cast"))
-  m.taps, m.tap_at = (m.taps or 0) + 1, S.now
   frame.melee_tap = S.now
   if debugging() then
     U.log("dodge: %s parry tapped (%d), %s before the hit, %.1f m off%s (parry: %s)",
-      m.what or "heavy melee",
-      m.taps, secs(left), d / CFG.UNITS_PER_M,
+      m.what or "heavy melee", m.taps, secs(left), d / CFG.UNITS_PER_M,
       m.hit_at and "" or (", %.1f m off his aim, %.2f s into his lunge"):format(
         off / CFG.UNITS_PER_M, S.now - m.dash_at), detail)
   end
@@ -321,23 +287,22 @@ end
 -- when due; true when tapped.
 local function melee_step(cmd, h, m, me)
   local o = me and U.valid(m.ent) and U.try(m.ent, "get_origin")
-  -- over once the lunge is; the far side also drops one from before a map change (curtime restarts)
   local start, span = m.hit_at or m.dash_at, m.hit_at and 0 or MELEE_DASH
   if not o or S.now - start > span + 0.1 or start - S.now > 1 then
     S.melee[h] = nil -- clearing a key during pairs is allowed
     return false
   end
 
-  -- Auto Parry
-  if not ticked("sp_melee", m.hit_at and "Guardians" or "Heroes") then
-    return false
+  if not ticked("sp_melee", m.hit_at and "Guardians" or "Heroes") then return false end
+
+  local d, off, at_me
+  if m.hit_at then
+    d, off, at_me = sqrt((me.x - o.x) ^ 2 + (me.y - o.y) ^ 2 + (me.z - o.z) ^ 2), 0, true
+  else
+    d, off, at_me = melee_aim(me, o, m)
   end
 
-  local d, off, at_me = melee_aim(me, o, m)
   local left, near, lead = melee_timing(m, d)
-  if m.hit_at then
-    at_me = true
-  end
 
   -- `reach` holds every tap, the second too
   local reach = d <= (m.hit_at and GUARD_REACH or MELEE_FAR)

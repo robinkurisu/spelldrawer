@@ -128,7 +128,6 @@ return {
     -- bat effect on him is followed instead, like Flawless Advance's dash trail.
     -- punkgoat_sigil_ground.vpcf (m_GroundParticle) is left out: it only spawns once the slam has
     -- landed, so it would draw a second marker after the fact
-    particles = { "punkgoat_bashdown_bat.vpcf" },
     projectile = "punkgoat_bashdown_bat.vpcf",    -- m_BatChargingEffect: CP1 follows bat_fx_attach on Billy;
                                                   -- the .vpcf keeps it off _illum and _spikes
     follow_caster = true,                         -- the bat effect sits on Billy, so Billy himself is tracked
@@ -166,11 +165,9 @@ return {
     -- so nothing flies to follow; the game's own tell (m_TellParticle) marks the blast area instead.
     -- Up to 3 charges (AbilityCharges 1, +2 with the first upgrade) 2 s apart
     -- (AbilityCooldownBetweenCharge), so one cast's tell is still up when the next comes.
-    particles = { "unicorn_daggers_target.vpcf" },
     warning = "unicorn_daggers_target.vpcf",      -- its CP0 is the impact point
     radius_prop = "ExplosionRadius",              -- 8 m blast radius in vdata
     radius = 8,                                   -- when an enemy's ability doesn't read
-    gravity_scale = 0,                            -- the beam drives straight down, no lob
     -- the tell lives on PostExplosionDuration 0.8 s past the blast, so it can't end the drawing
     duration_prop = "PreExplosionDuration",       -- 1.4 s from the tell to the blast
     duration = 1.4,
@@ -219,11 +216,9 @@ return {
     -- "detected on C_CitadelPlayerPawn", nothing drawn), so the arc comes from its bullet as fired.
     -- shortcut: bullet gravity taken as sv_gravity x the scale; Debug Mode logs how far from the
     -- drawn landing its first skull comes out
-    particles = { "necro_haunting_skull_container_projectile.vpcf" }, -- m_szBulletTravelTracerParticle
     projectile = "necro_haunting_skull_container_projectile.vpcf",
     skip = { "necro_haunting_skull_projectile" }, -- m_particle of the skulls: where it really landed
     speed = 1200,                                 -- m_flBulletSpeed
-    gravity_scale = 1.0,                          -- m_flBulletGravityScale
     radius_prop = "TargetSearchRadius",           -- 7 m in vdata, scales with spirit range
     radius = 7,
     arm = 0.15,                                   -- TargetSearchInitialDelayMin: the skulls go for you then
@@ -241,10 +236,8 @@ return {
     -- A trap thrown (m_mapProjectileInfos.primary, _class immobilize_trap_projectile: m_flSpeed 1600,
     -- m_flUpSpeed 100) that lies where it lands for Lifetime 22 s, armed after ArmTime 2 s, and
     -- tethers whoever comes inside Radius 6.5 m. No hit time: ground not to walk onto
-    particles = { "archer_immobilize_trap_projectile.vpcf" }, -- m_particle
     projectile = "archer_immobilize_trap_projectile.vpcf",
     skip = { "archer_immobilize_trap_preview", "archer_immobilize_trap_ground_preview" }, -- his own aim
-    gravity_scale = 1.0,                          -- shortcut: unset in vdata, the base's taken as 1
     radius_prop = "Radius",                       -- 6.5 m
     radius = 6.5,
     untimed = true,
@@ -271,7 +264,6 @@ return {
     },
     radius_prop = "Radius",
     radius = 7,                                   -- Radius 7 m in vdata, when an enemy's ability doesn't read
-    gravity_scale = 1.0,
     -- "deals damage after a brief arm time": its timer starts when it hits something
     -- (PBF_StartDetonateTimeOnHitWorld | OnHitTarget), so it blows ArmingDuration after it lands.
     -- Timed to the landing itself, Evade read "hits in 0.05-0.15 s" and spent Counterspell at
@@ -346,7 +338,6 @@ return {
     -- of 2026-11-10 23-10 it burst on you in the air), for Damage 60 and a 32% slow within Radius 6.5 m.
     -- His aim preview isn't where it lands: it sat 26-31 m from it, on him
     speed = 1600,                                 -- m_flBulletSpeed
-    gravity_scale = 1.0,                          -- m_flBulletGravityScale
     radius_prop = "Radius",                       -- 6.5 m, +2 m with the third upgrade
     radius = 6.5,
     blocked_by = { "hero" },                      -- m_nAbilityTargetTypes ALL: any hero bursts it
@@ -398,11 +389,9 @@ return {
     -- at the cast, CP1 5-6 m and nearing as she walked to it, CP2 a fixed point 40-47 m off
     -- (beyond her 30 m range; the furthest point drew there). The area is CP1.
     warning_cp = 1,
-    particles = { "bookworm_aoe.vpcf" },          -- the .vpcf keeps it off _explode, _cast and _slow
     warning = "bookworm_aoe.vpcf",
     radius_prop = "Radius",                       -- 7.5 m in vdata, scales with spirit range
     radius = 7.5,
-    gravity_scale = 0,
     duration_prop = "DetonationDelay",            -- 1.25 s from the tell to the blast
     duration = 1.25,
   },
@@ -426,7 +415,6 @@ return {
     -- shortcut: the pulses after the first, each 1 m wider, are not drawn; draw the field while it
     -- is up if standing next to it gets you hit
     speed = 1600,                                 -- m_flBulletSpeed
-    gravity_scale = 1.0,                          -- m_flBulletGravityScale
     radius_prop = "Radius",                       -- 5.5 m in vdata, scales with spirit range
     radius = 5.5,
     -- shortcut: taken to break on the first hero in its way, as Frost Grenade does
@@ -453,8 +441,7 @@ return {
     -- (m_flBounceTargetDistanceCheck 1200 u), straight up with none. Followed hop to hop, its area
     -- drawn where each hop comes down. In the replay (2026-11-11 15-14-26) it blew 0.7-0.75 s after
     -- it landed, then rose out of sight
-    particles = { "ratking_scrap_grenade_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off
-    projectile = "ratking_scrap_grenade_projectile.vpcf",    -- _preview, _trail, _model and _halo
+    projectile = "ratking_scrap_grenade_projectile.vpcf",    -- m_particle; .vpcf keeps it off _preview/_trail/_model/_halo
     gravity_scale = 1.85,                         -- m_flGravityScale
     radius_prop = "ShrapnelSphereRadius",         -- 8 m in vdata, scales with spirit range
     radius = 8,
@@ -479,11 +466,9 @@ return {
     -- (2026-11-11 15-14-26) they shot out 0.25 s before the blast, as he came down
     -- shortcut: timed 0.25 s from that tell; if it reaches the client earlier (at the leap, ~1 s
     -- before), Debug Mode's "particle ...anticipation" against the hit says so: set `duration` to it
-    particles = { "ratking_standard_bearer_anticipation.vpcf" }, -- the .vpcf keeps it off its children
     warning = "ratking_standard_bearer_anticipation.vpcf",
     radius_prop = "Radius",                       -- 20 m in vdata, +8 m with the second upgrade
     radius = 20,
-    gravity_scale = 0,
     duration = 0.25,                              -- m_flExplodeTimer
   },
   -- Rem is hero_familiar (heroes.vdata, build 6860). Pillow Toss is ability_familiar_ability02 (his
@@ -508,7 +493,6 @@ return {
     -- pillow taking over once found, its 5 m burst where it meets you or the floor.
     -- shortcut: no `contact`, so a flat throw is dodged by its whole 5 m round, not a step off its
     -- way; a lob lands near enough that a step off is still in its burst
-    particles = { "familiar_pillow_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off _cast and _explode
     projectile = "familiar_pillow_projectile.vpcf",
     gravity_scale = 0.5,                          -- m_flGravityScale
     lob_anim = { ability_hit_the_sack_toss = true },
@@ -535,11 +519,9 @@ return {
     -- (_edge, C_INIT_RingWave) and its floor disc (_proj) sit, CP2.x its radius (the .vpcf, 2026-11-21).
     -- On CP0 it was drawn on him (replay 01-10-53), as Captivating Read's once was
     warning_cp = 1,
-    particles = { "magician_hex_area_warning.vpcf" },
     warning = "magician_hex_area_warning.vpcf",
     radius_prop = "Radius",                       -- 6 m in vdata, scales with spirit range
     radius = 6,
-    gravity_scale = 0,                            -- nothing to follow: the ring is the area
     duration_prop = "DetonationDelay",            -- 0.9 s from the ring to the hex
     duration = 0.9,
   },
@@ -558,11 +540,9 @@ return {
     -- Drawn 3.5 m round, it was too small: hit from outside it (replay 2026-11-23 15-52). Its .vpcf
     -- sizes it by CP2.x (C_INIT_InitFloat to the radius), its life CP2.y
     -- In game CP2.x read 8.9 m (2026-11-23); 7 m stands until it reads
-    particles = { "chessmaster_queen_warning_cast.vpcf" },
     warning = "chessmaster_queen_warning_cast.vpcf",
     radius_cp = 2,
     radius = 7,
-    gravity_scale = 0,                            -- nothing to follow: the warning is the area
     duration = 0.75,                              -- AbilityCastDelay
   },
   {
@@ -581,12 +561,10 @@ return {
     -- sized by CP1.x (its .vpcf's radius, 300 u when unset).
     -- shortcut: every square timed 1.2 s, so the outer steps' hits are drawn 0.15-0.3 s early; the
     -- squares are drawn round. CP1.x read 2.5 m in game (2026-11-23), which stands until it reads
-    particles = { "chessmaster_queen_stomp_post_warning.vpcf" },
     warning = "chessmaster_queen_stomp_post_warning.vpcf",
     outline = true,                               -- 24 at once: rings alone, the game lights the squares
     radius_cp = 1,
     radius = 2.5,
-    gravity_scale = 0,                            -- nothing to follow: each square is its area
     duration = 1.2,                               -- m_flInitialTileDelay
   },
   -- Vindicta is hero_hornet (heroes.vdata, build 6860). Her slots are citadel_ability_hornet_chain
@@ -633,8 +611,7 @@ return {
     -- 16% slow and -30% weapon damage within Radius 5.5 m. Drawn as Frost Grenade is, timed to the landing.
     -- shortcut: taken to break on the first hero in its way, as Frost Grenade does (m_nAbilityTargetTypes
     -- ALL_ENEMY); unseen from an enemy's side. Debug Mode's "recent" lines time it if it bursts early
-    particles = { "warden_flask_grenade_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off the
-    projectile = "warden_flask_grenade_projectile.vpcf",    -- cast's warden_flask_grenade and its children
+    projectile = "warden_flask_grenade_projectile.vpcf",     -- m_particle; .vpcf keeps it off cast's warden_flask_grenade and children
     gravity_scale = 1.96,                         -- m_flGravityScale
     radius_prop = "Radius",                       -- 5.5 m in vdata, +2 m with the third upgrade
     radius = 5.5,
@@ -658,7 +635,6 @@ return {
     -- Followed bounce to bounce like Scrap Grenade, with no fuse: each landing is its own hit.
     -- shortcut: its projectile gives no m_flGravityScale, taken as 1; if its areas land short or long,
     -- Debug Mode's "flight" line under it says by how much
-    particles = { "viscous_sticky_grenade_projectile.vpcf" }, -- m_particle; the .vpcf keeps it off _debuff
     projectile = "viscous_sticky_grenade_projectile.vpcf",
     radius_prop = "Radius",                       -- 5 m in vdata, +1.5 m with the first upgrade
     radius = 5,
@@ -683,7 +659,6 @@ return {
     -- along the ground kept (m_flFriction 0); it blows then wherever it is, Damage 35 within Radius 4.5 m,
     -- or at once on an enemy it hits. In the replay (2026-11-11 18-03-20) it blew ~0.75 s after the throw,
     -- well past where it first came down
-    particles = { "priest_flashbang_proj.vpcf" }, -- m_particle; the .vpcf keeps it off _model and _trail
     projectile = "priest_flashbang_proj.vpcf",
     gravity_scale = 0.7,                          -- m_flGravityScale
     radius_prop = "Radius",                       -- 4.5 m in vdata, +1.5 m with the second upgrade

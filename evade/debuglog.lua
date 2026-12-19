@@ -5,28 +5,18 @@
 local U = require("utils.all")
 local debugging = require("menu.controls").debugging
 
-local CFG = U.CFG
-local S = U.state
-local abs = math.abs
-local atan = math.atan
-local sqrt = math.sqrt
-local pi = math.pi
+local CFG, S, abs, atan, sqrt, pi = U.CFG, U.state, math.abs, math.atan, math.sqrt, math.pi
+local C = require("evade.common")
+local Z = require("evade.zones")
+local H = require("evade.hero")
+local Hz = require("evade.hazards")
 
-local CELL = require("evade.common").CELL
-local REACH = require("evade.common").REACH
-local WALK_SPEED = require("evade.common").WALK_SPEED
-local tuning = require("evade.common").tuning
-local frame = require("evade.common").frame
-local secs = require("evade.common").secs
-local inside = require("evade.zones").inside
-local level = require("evade.zones").level
-local stat = require("evade.hero").stat
-local speed_stat = require("evade.hero").speed_stat
-local around = require("evade.hazards").around
-local seen = require("evade.hazards").seen
-local WEIGHTS = require("evade.hazards").WEIGHTS
-local EVEN = require("evade.hazards").EVEN
-local weight_diff = require("evade.hazards").weight_diff
+local CELL, REACH, WALK_SPEED, tuning, frame, secs =
+  C.CELL, C.REACH, C.WALK_SPEED, C.tuning, C.frame, C.secs
+local inside, level = Z.inside, Z.level
+local stat, speed_stat = H.stat, H.speed_stat
+local around, seen, WEIGHTS, EVEN, weight_diff =
+  Hz.around, Hz.seen, Hz.WEIGHTS, Hz.EVEN, Hz.weight_diff
 local path_length = require("evade.escape").path_length
 
 local BIG_HIT = 30 -- health: a hit this big lists what enemies did before it (a burn ticks 10)
