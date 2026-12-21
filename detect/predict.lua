@@ -62,7 +62,7 @@ end
 
 -- the server's gravity, or CFG.GRAVITY_FALLBACK when it doesn't read
 local function gravity()
-  local g = try(convar and convar.sv_gravity, "float")
+  local g = try(field(convar, "sv_gravity"), "float")
   if type(g) == "number" and g > 0 then
     return g
   end
@@ -163,7 +163,7 @@ local function bounce_on(path, v, left, spell, ignore)
 
     v = Vector(v.x, v.y, -(v.z + g * (#path - from) * dt) * spell.bounce)
     local land, more = predict_arc(path[#path], v, spell, ignore)
-    if not land then
+    if not land or not more then
       break
     end
 

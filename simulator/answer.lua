@@ -203,12 +203,13 @@ local function blocking()
   end
 
   local p = S.dodge
-  local esc = p and p.cast_at and p.spell
-  if not (esc and not esc.cc and not esc.shield and not esc.dash and not esc.solid) then
+  if not p then return false end
+  local cast_at, esc = p.cast_at, p.spell
+  if not (cast_at and esc and not esc.cc and not esc.shield and not esc.dash and not esc.solid) then
     return false
   end
 
-  local el = abs(S.now - p.cast_at) -- abs: curtime restarts on each map
+  local el = abs(S.now - cast_at) -- abs: curtime restarts on each map
   return el >= esc.cast and el < esc.cast + esc.dur
 end
 

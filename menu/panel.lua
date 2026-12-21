@@ -7,7 +7,7 @@ local CHANGELOG = require("menu.changelog")
 local ui = require("menu.controls").ui
 
 local log_font, log_bold = U.load_font(400), U.load_font(700)
-local log_scroll, log_rows, log_total, log_rows_w = 0, nil, 0, nil
+local log_scroll, log_rows, log_total, log_rows_w = 0, {}, 0, nil
 
 -- splits text into lines no wider than width, at spaces; a longer word gets a line of its own.
 local function wrap(text, width, measure)

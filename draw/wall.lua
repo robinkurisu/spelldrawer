@@ -99,8 +99,11 @@ local function sort_walls(groups)
 
   local walls, cur = {}, nil
   for _, g in ipairs(groups) do
-    local t, w = g.first or S.now, cur
-    if g.aimed or not (cur and t - cur.last <= WALL_APART) then
+    local t = g.first or S.now
+    local w
+    if not g.aimed and cur and t - cur.last <= WALL_APART then
+      w = cur
+    else
       w = { first = t, last = t, pts = {}, rec = g, aimed = g.aimed }
       walls[#walls + 1] = w
       if not g.aimed then cur = w end

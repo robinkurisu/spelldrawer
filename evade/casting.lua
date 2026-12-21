@@ -97,18 +97,18 @@ local function cast_state_log()
 end
 
 -- What you are casting that holds a parry, dash or escape spell back (a reason, for Debug Mode), or
--- nil. `menu`: the switch that lets spells go for it, sp_release by default.
-local function casting(cmd, dire, menu)
+-- nil. `switch`: the switch that lets spells go for it, sp_release by default.
+local function casting(cmd, dire, switch)
   local ch = channeling()
   if ch then
     return ch .. ", a channel: never broken"
   end
 
-  if own(menu or "sp_release", dire) then
+  if own(switch or "sp_release", dire) then
     return nil
   end
 
-  local off = menu and ", Release Spells for Melee is off" or ", Release Spells is off for it"
+  local off = switch and ", Release Spells for Melee is off" or ", Release Spells is off for it"
   if buttons(cmd) & SPELL_KEYS ~= 0 then
     return "a spell key held" .. off
   end

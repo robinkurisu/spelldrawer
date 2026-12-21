@@ -325,14 +325,16 @@ function debug_log.release(s, ent, g)
   local o = try(ent, "get_origin")
   local f = U.aim_dir(ent)
   local me = S.me and try(S.me, "get_origin")
-  local n = o and f and me and sqrt(f.x * f.x + f.y * f.y) * M or 0
 
   local along_m, off_m, above_m = -1, -1, 0
-  if n > 0 then
-    local dx, dy = me.x - o.x, me.y - o.y
-    along_m = (dx * f.x + dy * f.y) / n
-    off_m = math.abs(dx * f.y - dy * f.x) / n
-    above_m = (me.z - o.z) / M
+  if o and f and me then
+    local n = sqrt(f.x * f.x + f.y * f.y) * M
+    if n > 0 then
+      local dx, dy = me.x - o.x, me.y - o.y
+      along_m = (dx * f.x + dy * f.y) / n
+      off_m = math.abs(dx * f.y - dy * f.x) / n
+      above_m = (me.z - o.z) / M
+    end
   end
 
   log("%s let go %.2f s into the charge: you are %.1f m along his aim, %.1f m off it, "

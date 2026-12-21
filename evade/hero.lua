@@ -41,6 +41,8 @@ end
 
 -- a speed stat in units/s, or `default_mps` m/s (nil when omitted) when it doesn't read.
 -- Hero speeds read in units/s (EMaxMoveSpeed ~275); one under 50 is taken as m/s
+---@overload fun(name: string, default_mps: number): number
+---@overload fun(name: string): number?
 local function speed_stat(name, default_mps)
   local v = stat(name, nil)
   if not v then return default_mps and default_mps * CFG.UNITS_PER_M or nil end

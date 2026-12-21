@@ -362,7 +362,8 @@ local function dire_now()
   end
 
   local o = S.me and U.try(S.me, "get_origin")
-  for _, zn in ipairs(o and frame.zones or {}) do
+  if not o then return false end
+  for _, zn in ipairs(frame.zones) do
     if level(zn) >= DANGEROUS and inside(zn, o.x, o.y, o.z) then
       return true
     end

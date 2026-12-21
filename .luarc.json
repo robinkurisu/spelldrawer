@@ -1,3 +1,4 @@
 {
-  "workspace.library": [".api"]
+  "workspace.library": [".api"],
+  "workspace.ignoreDir": ["release"]
 }

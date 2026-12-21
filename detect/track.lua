@@ -517,7 +517,7 @@ local function track_group(g, seen)
     g.land, g.path = nil, nil
   end
 
-  if not p then
+  if not key or not p then
     return
   end
 

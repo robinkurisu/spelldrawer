@@ -160,7 +160,7 @@ local function log_dodge_over(r, o, hp)
     "%s; %d plan(s), the last %s%s",
     S.now - r.at, n > 0 and ("%d area(s) still up, none on you"):format(n) or "its areas gone",
     sqrt((o.x - r.x) ^ 2 + (o.y - r.y) ^ 2) / CFG.UNITS_PER_M, r.mode,
-    r.plan and " out in " .. secs(r.plan) or "", secs(r.t), r.n, S.dodge.mode,
+    r.plan and " out in " .. secs(r.plan) or "", secs(r.t), r.n, S.dodge and S.dodge.mode or "none",
     hp and r.hp and (", %.0f health lost"):format(math.max(0, r.hp - hp)) or "")
 end
 

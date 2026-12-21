@@ -295,14 +295,14 @@ local function draw_line(rec, owner, spell)
     draw_box({ path = { from, rec.land }, first = rec.first }, w, C.paths(), C.areas(), spell)
   elseif rec.path then
     draw_box(rec, w, C.paths() and not flat, C.areas() and not flat, spell, cut_end)
-    if flat and C.paths() then
-      local pos = rec.pos
+    if flat and land and C.paths() then
+      local pos, lz = rec.pos, land.z
       local dx, dy = land.x - pos.x, land.y - pos.y
       local len = math.sqrt(dx * dx + dy * dy)
       if len > 1 then
         local ux, uy = dx / len, dy / len
         C.queue(spell, function()
-          D.floor_strip(pos, ux, uy, 0, len + w, w, pos.z, land.z, WHITE)
+          D.floor_strip(pos, ux, uy, 0, len + w, w, pos.z, lz, WHITE)
         end)
       end
     end

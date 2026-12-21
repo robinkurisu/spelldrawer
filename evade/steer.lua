@@ -54,13 +54,15 @@ end
 -- (inside one already, your keys are your way out).
 local function guard(cmd)
   local down = buttons(cmd) & MOVE_KEYS
-  local o = down ~= 0 and U.try(S.me, "get_origin")
-  local yaw = o and H.camera_yaw(cmd)
-  if not yaw or Z.threatened(o.x, o.y, o.z) then
+  if down == 0 then return end
+
+  local o = U.try(S.me, "get_origin")
+  local deg_yaw = o and H.camera_yaw(cmd)
+  if not o or not deg_yaw or Z.threatened(o.x, o.y, o.z) then
     return
   end
 
-  yaw = math.rad(yaw)
+  local yaw = math.rad(deg_yaw)
   -- your run carries you on GUARD_LOOK whatever keys you let go, and runs past EMaxMoveSpeed
   local run = frame.motion or ZERO
   local ahead = math.max(H.speed_stat("EMaxMoveSpeed", WALK_SPEED),

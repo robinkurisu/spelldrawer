@@ -24,7 +24,9 @@ U.state = { -- mutable runtime state shared across subsystems:
   next_scan = 0, -- when the next scan is due
   rt = 0, -- seconds of frame time; curtime only advances per tick, too coarse to time samples
   zones = {}, -- danger areas built this frame, for the dodge (draw/ and simulator/ fill it in on_frame)
+  ---@type table?
   dodge = nil, -- the dodge's current plan: cells looked at, safe spot and path
+  ---@type { from: number, to: number }?
   parry = nil, -- the dodge's last Counterspell parry, { from, to } in S.now
   counter_blocked = nil, -- S.now Counterspell last blocked a spell (its modifier_active came on you)
   recent = {}, -- Debug Mode: what enemy heroes did lately (detect's note_recent), listed before a big hit

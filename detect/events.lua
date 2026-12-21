@@ -555,7 +555,10 @@ end
 
 local function track_sound(ev)
   local src = field(ev, "source")
-  local ok, raw = sound and pcall(sound.name, field(ev, "soundevent_hash"))
+  local ok, raw
+  if sound then
+    ok, raw = pcall(sound.name, field(ev, "soundevent_hash"))
+  end
   local sname = ok and type(raw) == "string" and raw or nil
   if valid(src) and is_hero(src) and is_enemy(src) then
     cast_by_sound(sname, src)

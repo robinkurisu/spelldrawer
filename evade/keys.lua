@@ -54,8 +54,8 @@ local function log_presses(cmd)
 
   local names = {}
   for name, bit in pairs(InputBitMask_t) do
-    bit = math.tointeger(bit)
-    if bit and bit > 0 and new & bit == bit then names[#names + 1] = name end
+    local b = math.tointeger(bit)
+    if b and b > 0 and new & b == b then names[#names + 1] = name end
   end
 
   table.sort(names)

@@ -62,7 +62,7 @@ local ping_label, reads, read_at, ping, was_auto = nil, {}, -math.huge, nil, nil
 local function read_ping()
   if not panorama or not U.clock or U.clock() - read_at < 1 then return end
   read_at = U.clock()
-  local cv = convar and convar.cl_hud_telemetry_ping_show
+  local cv = U.field(convar, "cl_hud_telemetry_ping_show")
   if cv and cv:int() ~= 2 then
     cv:int(2)
     U.log("Auto Reaction Time: turned on the game's ping display, to read your ping")
@@ -160,11 +160,13 @@ local function sample_run(o)
 
   if track and S.rt - track.rt < 0.1 then return end
 
-  local dt = track and S.rt - track.rt
   local motion
-  if dt and dt < 0.5 then
-    local vx, vy = (o.x - track.x) / dt, (o.y - track.y) / dt
-    if sqrt(vx * vx + vy * vy) <= TRACK_MAX then motion = { x = vx, y = vy } end
+  if track then
+    local dt = S.rt - track.rt
+    if dt < 0.5 then
+      local vx, vy = (o.x - track.x) / dt, (o.y - track.y) / dt
+      if sqrt(vx * vx + vy * vy) <= TRACK_MAX then motion = { x = vx, y = vy } end
+    end
   end
 
   frame.motion = motion
