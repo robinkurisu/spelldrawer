@@ -4,6 +4,12 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.6.8", {
+    "New Hud card in the Evade tab (above Tuning) with Threat Arrows, Threat Filter and Status Pill.",
+    "Threat Arrows: directional arrows around screen center point toward incoming spells and heavy melees outside your view, with the spell icon, countdown ring and distance. Threat Filter sets the minimum danger level (Everything, Moderate, Dangerous or Extreme).",
+    "Status Pill: a compact bottom-center pill shows active holds (Aggressive Dodge, Danger Only), live readiness and cooldowns for Counterspell, Auto Parry and your enabled escape and dispel tools, plus brief feedback when Evade acts or why it could not dodge.",
+    "Internal cleanup and module decoupling to reduce per-frame work and guard nil reads.",
+  } },
   { "1.6.7", {
     "Efficiency updates and cleanup: less work per frame, and the auto-update is back to its simpler in-place write.",
   } },

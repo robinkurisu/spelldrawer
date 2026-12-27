@@ -12,7 +12,7 @@
 --   simulator/              the Spell Simulator: fake spells for the dodge, scored in the log (simulator/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
-local VERSION = "1.6.7"
+local VERSION = "1.6.8"
 local MODULES = {
   "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.wall", "spells.all",
   "utils.base", "utils.config", "utils.items", "utils.access", "utils.world", "utils.abilities", "utils.all",
