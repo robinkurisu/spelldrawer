@@ -14,7 +14,6 @@ local MAX_ARROWS = 6
 local MAX_DIST = 48 * CFG.UNITS_PER_M -- units: non-targeted threats beyond this aren't shown
 local MELEE_MAX = 12 * CFG.UNITS_PER_M -- units: heavy melee indicator reach
 local GUARD_MAX = 8 * CFG.UNITS_PER_M -- units: guardian swing indicator reach
-local EDGE_INSET = 0.08 -- screen edge inset inside which a projected point counts as on-screen
 local RING_FRAC = 0.28 -- distance from screen center as a fraction of screen height
 local MIN_SEP = 0.30 -- radians: minimum angular separation between adjacent indicators
 local SEEN_KEEP = 2.0 -- seconds before an unseen threat's initial countdown span is forgotten
@@ -23,7 +22,7 @@ local FILTER_FLOORS = { [0] = 1, [1] = 3, [2] = 4, [3] = 5 }
 local items = {} -- active threats built in on_frame, consumed in on_draw
 local first_seen = {} -- key -> { total, at }: remembers initial time-left so the countdown drains
 
--- where an area's directional arrow should point from you
+-- where an area's directional arrow should point from you: (x, y, z, no_src, z_is_elevated)
 local function source_pos(zn, me_o)
   if zn.kind == "target" then
     if zn.sx and zn.sy then return zn.sx, zn.sy, zn.sz or me_o.z end
@@ -34,8 +33,9 @@ local function source_pos(zn, me_o)
     return (zn.x + zn.bx) * 0.5, (zn.y + zn.by) * 0.5, zn.z or me_o.z
   end
 
-  if zn.kind == "lane" and zn.px and zn.py then
-    return zn.px, zn.py, zn.z or me_o.z
+  if zn.kind == "lane" then
+    -- cast origin (already at muzzle/chest height) so fast shots passing you don't flip behind
+    return zn.x, zn.y, zn.z or me_o.z, false, true
   end
 
   return zn.x, zn.y, zn.z or me_o.z
@@ -68,12 +68,11 @@ local function prune_seen()
   end
 end
 
--- whether a world point is already comfortably inside the player's viewport
+-- whether a world point is visible inside the player's viewport
 local function is_on_screen(wx, wy, wz, sw, sh)
   local ok, pos, vis = pcall(Render.WorldToScreen, Vector(wx, wy, wz))
   if not (ok and vis and pos) then return false end
-  local mx, my = sw * EDGE_INSET, sh * EDGE_INSET
-  return pos.x >= mx and pos.x <= sw - mx and pos.y >= my and pos.y <= sh - my
+  return pos.x >= 0 and pos.x <= sw and pos.y >= 0 and pos.y <= sh
 end
 
 -- relative angle in radians around camera yaw: 0 = ahead, +pi/2 = left, -pi/2 = right, +-pi = behind
@@ -160,7 +159,7 @@ local function update(me_o)
       local left = zn.kind == "target" and (zn.at and zn.at - S.now or nil) or Z.time_left(zn, me_o)
       if left ~= false and (not left or left >= -0.1) then
         local standing = zn.kind == "target" or Z.inside(zn, me_o.x, me_o.y, me_o.z)
-        local tx, ty, tz, no_src = source_pos(zn, me_o)
+        local tx, ty, tz, no_src, elevated = source_pos(zn, me_o)
         local dx, dy = tx - me_o.x, ty - me_o.y
         local dist = sqrt(dx * dx + dy * dy)
         if standing or (dist <= MAX_DIST and lv >= max(3, min_lv)) then
@@ -175,7 +174,9 @@ local function update(me_o)
             left = left_c,
             total = countdown_total(key, left_c),
             dist = dist,
-            tx = tx, ty = ty, tz = tz + CFG.BODY_Z,
+            tx = tx, ty = ty, tz = elevated and tz or (tz + CFG.BODY_Z),
+            px = zn.kind == "lane" and not zn.wall and zn.px or nil,
+            py = zn.kind == "lane" and not zn.wall and zn.py or nil,
             standing = standing,
             target = zn.kind == "target",
             no_src = no_src,
@@ -270,8 +271,11 @@ local function draw()
   local yaw_rad = math.rad(yaw)
   local visible_list = {}
   for _, it in ipairs(items) do
-    local offscreen = it.no_src or not is_on_screen(it.tx, it.ty, it.tz, sw, sh)
-    if offscreen then
+    local on_screen = not it.no_src and (
+      is_on_screen(it.tx, it.ty, it.tz, sw, sh)
+      or (it.px and it.py and is_on_screen(it.px, it.py, it.tz, sw, sh))
+    )
+    if not on_screen then
       visible_list[#visible_list + 1] = {
         it = it,
         ang = it.no_src and 0 or relative_angle(it.tx, it.ty, me_o.x, me_o.y, yaw_rad),
