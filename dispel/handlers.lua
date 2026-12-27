@@ -404,6 +404,7 @@ local function press_mine(cmd, waited, early)
 
   ME.pressed_at, ME.go, ME.since, ME.last = S.now, false, nil, nil
   HERO_LIB.cast_ability(cmd, S.me, item, it.self) -- `self`: the alternate cast, on yourself
+  U.hud_note("dispel", it.name, "Dispelled", it.image)
   if debugging() then
     U.log("dispel: %s pressed after %.2f s%s, %s", it.name, waited, early, ME.why)
   end
@@ -423,6 +424,7 @@ local function press_ally(cmd, waited, early)
   local status = aim_at(cmd, ally, item, function()
     ALLY.pressed_at, ALLY.go, ALLY.since, ALLY.last = S.now, false, nil, nil
     HERO_LIB.cast_ability(cmd, S.me, item)
+    U.hud_note("dispel", it.name, "Ally Dispelled", it.image)
     confirm = { ally = ally, key = it.key, name = it.name, buff = it.buff, at = S.now, n = 0,
       had = U.has_modifier(ally, it.buff) }
     if debugging() then

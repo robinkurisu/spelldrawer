@@ -8,6 +8,7 @@
 --   draw/                   world-space drawing (draw/handlers.lua)
 --   evade/                  the dodge: its plan and its keys (evade/handlers.lua)
 --   dispel/                 Dispel Magic: the debuffs it removes, and when it is pressed (dispel/handlers.lua)
+--   hud/                    Incoming Threat & Status HUD: off-screen arrows and status pill (hud/handlers.lua)
 --   simulator/              the Spell Simulator: fake spells for the dodge, scored in the log (simulator/handlers.lua)
 
 -- bump for each release; build_bytecode.py names the build after it, and auto update compares it
@@ -24,6 +25,7 @@ local MODULES = {
   "evade.hazards", "evade.search", "evade.parry", "evade.escape", "evade.debuglog",
   "evade.plan", "evade.steer", "evade.handlers",
   "dispel.debuffs", "dispel.handlers",
+  "hud.common", "hud.threats", "hud.status", "hud.handlers",
   "simulator.score", "simulator.record", "simulator.spells",
   "simulator.answer", "simulator.handlers",
 }
@@ -39,6 +41,7 @@ local detect = require("detect.handlers")
 local draw = require("draw.handlers")
 local evade = require("evade.handlers")
 local dispel = require("dispel.handlers")
+local hud = require("hud.handlers")
 local sim = require("simulator.handlers")
 
 menu.build(SPELLS)
@@ -102,10 +105,12 @@ callback.on_frame:set(function()
     step("zones", draw.update, S.me) -- builds S.zones and queues drawing for on_draw
     step("sim", sim.update) -- after projectiles (which moves S.rt on) and zones, before dodge
     step("dodge", evade.update)
+    step("hud", hud.update)
   else
     S.groups, S.events = {}, {}
     S.dodge, S.melee = nil, nil
     draw.clear()
+    hud.clear()
     sim.stop()
   end
 end)
@@ -116,6 +121,7 @@ callback.on_draw:set(function()
   local t0 = profiling and clock()
   draw.render()
   report("sim", pcall(sim.draw))
+  report("hud", pcall(hud.draw))
   if t0 then prof_add("draw", clock() - t0) end
 end)
 

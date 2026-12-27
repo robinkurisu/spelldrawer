@@ -163,6 +163,7 @@ local function try_dash(cmd, p, o, keys, was_held, charging, acting, pin)
   cmd:tap(DASH_KEY)
   p.dashed, p.dashed_at, p.dash_until = true, S.now, S.now + p.dash.dur + tuning.react
   frame.last_dash = { x = o.x, y = o.y, to = p.dash, rt = S.rt, t = S.now }
+  U.hud_note("dash", p.dash.air and "Air Dash" or "Dash")
   if debugging() then U.log("dodge: dash tapped, holding %s", key_names(keys)) end
 end
 

@@ -34,6 +34,7 @@ U.state = { -- mutable runtime state shared across subsystems:
   melee = nil, -- enemy handle -> pending heavy melee / guardian hit, for Auto Parry
   evade_cmd = nil, -- the command evade just cast an escape/parry on (so dispel yields that tick)
   prof_add = nil, -- profiler sink while Profile is on, nil otherwise
+  hud_feed = {}, -- recent Evade/Dispel action notices for the HUD status pill
 }
 
 -- The frame's game time. curtime restarts on each map: timers and state keyed to the old clock are
@@ -43,11 +44,26 @@ function U.tick(now)
   S.now = now
   if now < S.prev_now then
     S.next_scan = 0
-    S.groups, S.targeted, S.events, S.zones = {}, {}, {}, {}
+    S.groups, S.targeted, S.events, S.zones, S.hud_feed = {}, {}, {}, {}, {}
     S.melee = nil
   end
 
   S.prev_now = now
+end
+
+-- pushes a short-lived status notice for hud/status.lua (`kind`: "parry", "counterspell", "spell",
+-- "dash", "dispel", "warn"); deduplicated while the same notice was just posted
+function U.hud_note(kind, label, detail, image)
+  local feed, rt = U.state.hud_feed, U.state.rt
+  local top = feed[#feed]
+  if top and top.kind == kind and top.label == label and top.detail == detail
+    and math.abs(rt - top.rt) < 0.6 then
+    top.rt = rt
+    return
+  end
+
+  feed[#feed + 1] = { kind = kind, label = label, detail = detail, image = image, rt = rt }
+  if #feed > 6 then table.remove(feed, 1) end
 end
 
 -- a line in the log: the script's name and the game time, then `f` formatted with the rest

@@ -393,6 +393,32 @@ local function weights_card(tab)
     "evade weights", "Reset all evade weights settings.")
 end
 
+-- Hud, under Filters: off-screen threat arrows and compact status pill with action feedback
+-- (hud/handlers.lua)
+local function hud_card(tab)
+  local grp = tab:Create("Hud", Enum.GroupSide.Left)
+  add("sp_hud_threats", grp:Switch("Threat Arrows", CFG.DEFAULTS.sp_hud_threats, "\u{f14e}"),
+    "Directional arrows around screen center for incoming spells and heavy melees\n"
+    .. "outside your view, with the spell icon and a countdown ring.")
+
+  add("sp_hud_threat_min", grp:Combo("Threat Filter",
+    { "Everything", "Moderate (3+)", "Dangerous (4+)", "Extreme (5)" },
+    CFG.DEFAULTS.sp_hud_threat_min),
+    "Minimum danger level required for an off-screen threat arrow.", "\u{f0b0}")
+
+  add("sp_hud_status", grp:Switch("Status Pill", CFG.DEFAULTS.sp_hud_status, "\u{f05a}"),
+    "Compact bottom-center pill showing active holds (Aggressive Dodge, Danger Only),\n"
+    .. "readiness for Counterspell, Auto Parry, escapes and dispel, and action feedback.")
+
+  pcall(ui.sp_hud_threats.SetCallback, ui.sp_hud_threats, function()
+    pcall(ui.sp_hud_threat_min.Visible, ui.sp_hud_threat_min, ui.sp_hud_threats:Get() == true)
+  end, true)
+
+  reset_button(grp, "Reset Hud",
+    { "sp_hud_threats", "sp_hud_threat_min", "sp_hud_status" },
+    "Hud", "Reset all Hud settings.")
+end
+
 -- Tuning, under Filters: the timings and room Evade plans with, to tinker with
 local function tuning_card(tab)
   local grp = tab:Create("Tuning")
@@ -522,6 +548,7 @@ local function build(spells)
   pcall(ui.sp_list.SetCallback, ui.sp_list, refresh, true)
   escape_card(grp_spells:Parent())
   weights_card(tab_main)
+  hud_card(tab_main)
   tuning_card(tab_main)
   debug_cards()
   U.state.debug = U.try(ui.sp_debug, "Get") == true

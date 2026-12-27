@@ -104,7 +104,8 @@ local function draw_target(rec, owner, spell)
   local at = shot_at or rec.first + (spell.hit_delay or 0) + (spell.speed and d / spell.speed or 0)
   if S.now > at + CFG.TAIL_GRACE then return end
 
-  C.zone({ kind = "target", x = me.x, y = me.y, z = me.z, r = HERO_R, at = at }, spell)
+  C.zone({ kind = "target", x = me.x, y = me.y, z = me.z, r = HERO_R, at = at,
+    sx = o.x, sy = o.y, sz = o.z }, spell)
   local show_path, show_area = C.paths(), C.areas()
   if not (show_path or show_area) then return end
 

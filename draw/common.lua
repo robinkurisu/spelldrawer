@@ -79,12 +79,14 @@ local function spell_ticks(spell)
 end
 
 -- A danger area as drawn, for the dodge: "circle", "lane", or "cone", tagged with its spell's
--- danger, cc, name, and Spells-tab ticks.
+-- danger, cc, name, id, image, and Spells-tab ticks.
 local function zone(z, spell)
   local t = spell_ticks(spell)
   z.danger = spell and spell.danger or 1
   z.cc = spell and spell.cc
   z.name = spell and spell.name
+  z.id = spell and spell.id
+  z.image = spell and spell.image
   if t then
     z.items, z.escape, z.marked, z.deadly, z.dodge = t.items, t.escape, t.marked, t.deadly, t.dodge
   end

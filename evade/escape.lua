@@ -696,6 +696,7 @@ local function cast(cmd, p)
 
     p.cast_at, S.evade_cmd = S.now, cmd
     HERO_LIB.cast_ability(cmd, S.me, ab, sp.self) -- `self`: the alternate cast, on yourself
+    U.hud_note("spell", sp.name, nil, sp.image)
     if debugging() then
       U.log("dodge: %s pressed, %s before the hit%s", sp.name, secs(left),
         sp.room and (" (%.1f m overhead, needs %.1f)"):format(sp.room, sp.need) or "")
@@ -729,6 +730,7 @@ local function cast(cmd, p)
 
       p.cast_at = S.now -- before the press: one that fails isn't pressed again every command
       HERO_LIB.cast_ability(cmd, S.me, ab)
+      U.hud_note("spell", sp.name, nil, sp.image)
       if debugging() then
         U.log("dodge: %s pressed, aimed silently", sp.name)
       end

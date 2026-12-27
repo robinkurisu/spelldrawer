@@ -230,6 +230,7 @@ local function parry(cmd, p)
 
   p.parried, p.parry_until = true, S.now + p.counterspell.window
   S.parry = { from = S.now, to = p.parry_until }
+  U.hud_note("counterspell", "Counterspell", nil, U.COUNTERSPELL.image)
   if debugging() then
     local _, item = counter_down(p.counterspell.item)
     U.log("dodge: Counterspell parry tapped, %s before the hit, blocks for %s (item: %s; parry: %s)",
@@ -273,6 +274,9 @@ local function tap_melee(cmd, m, d, off, left)
   if not detail then return false end
 
   frame.melee_tap = S.now
+  if m.taps == 1 then
+    U.hud_note("parry", m.hit_at and "Parried Guardian" or "Parried Heavy Melee")
+  end
   if debugging() then
     U.log("dodge: %s parry tapped (%d), %s before the hit, %.1f m off%s (parry: %s)",
       m.what or "heavy melee", m.taps, secs(left), d / CFG.UNITS_PER_M,
