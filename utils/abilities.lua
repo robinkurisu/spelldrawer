@@ -187,6 +187,62 @@ function U.ability_value(owner, spell, prop, default_m)
   return out
 end
 
+-- Reads one or more property names from a live ability `ab` (first positive number wins).
+local function scaled_prop(ab, prop)
+  if not (ab and prop) then return nil end
+  if type(prop) == "table" then
+    for _, name in ipairs(prop) do
+      local v = tonumber(U.try(ab, "get_scaled_property", name))
+      if v and v > 0 then return v end
+    end
+    return nil
+  end
+  local v = tonumber(U.try(ab, "get_scaled_property", prop))
+  return (v and v > 0) and v or nil
+end
+
+-- Live scaled duration (seconds) of one of your own abilities (`ab`), or `entry.dur` when unread
+-- or outside reasonable bounds.
+function U.own_duration(ab, entry)
+  local base = entry and entry.dur or 0
+  if not (ab and entry and entry.dur_prop and base > 0) then return base end
+  local v = scaled_prop(ab, entry.dur_prop)
+  if v and v >= base * 0.5 and v <= base * 3.0 then return v end
+  return base
+end
+
+-- Live scaled range (world units) of one of your own abilities/items (`ab`), taking upgrades,
+-- spirit scaling and Expansion items into account. Falls back to `entry.range` widened by any
+-- Expansion item you own when the live property isn't available.
+function U.own_range(ab, entry)
+  local upm = U.CFG.UNITS_PER_M
+  local base_m = entry and entry.range or 0
+  local base_u = base_m * upm
+  if not entry or base_m <= 0 then return base_u end
+
+  local v
+  if ab and entry.range_prop then
+    local raw = scaled_prop(ab, entry.range_prop)
+    if raw then
+      v = raw < math.max(50, base_m * 10) and (raw * upm) or raw
+      if entry.range_offset then v = v + entry.range_offset * upm end
+    end
+  elseif ab and entry.speed_prop and entry.dur_prop then
+    local spd = scaled_prop(ab, entry.speed_prop)
+    local dur = U.own_duration(ab, entry)
+    if spd and dur > 0 then
+      v = (spd < 200 and (spd * upm) or spd) * dur
+    end
+  end
+
+  if v and v >= base_u * 0.5 and v <= base_u * 3.0 then
+    return v
+  end
+
+  local k = expansion(U.state.me)
+  return base_u * k
+end
+
 -- How far a line spell's lane reaches, in units: its `range`; for a stab he dashes into (`lunge`),
 -- from where that dash ends, and on to the stab's round tip, a `width` past its range
 function U.line_range(owner, spell)

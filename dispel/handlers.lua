@@ -19,8 +19,7 @@ local NEED, NEED_LOW = 4, 2 -- points of level 1 and 2 debuffs a dispel waits fo
 local SCAN_EVERY = 0.1 -- seconds between reads of the debuffs
 local PRESS_EVERY = 0.5 -- seconds before it is pressed again, if the press didn't take
 local MIN_LEFT = 0.25 -- a debuff with less than this left isn't worth it
--- the allies Divine Barrier can be cast on are within its Cast Range 40 m (5% short of it)
--- shortcut: the range Greater Expansion adds isn't used
+-- fallback ally cast reach for Divine Barrier (40 m base, 5% short) when live scaled range isn't available
 local ALLY_RANGE = 40 * 0.95 * CFG.UNITS_PER_M
 -- seconds the debuffs may stop calling for it without the wait starting over (Grasping Hands)
 local GRACE = 0.5
@@ -169,7 +168,8 @@ end
 
 -- the allies Divine Barrier can be cast on (in Debug Mode, how many pass each test, said when it
 -- changes)
-local function allies()
+local function allies(item, it)
+  local range = item and it and it.range and (U.own_range(item, it) * 0.95) or ALLY_RANGE
   local out, me_h = {}, U.handle(S.me)
   local me_o = U.try(S.me, "get_origin")
   local eyes = me_o and Vector(me_o.x, me_o.y, me_o.z + CFG.HEAD)
@@ -182,7 +182,7 @@ local function allies()
         n_team = n_team + 1
         local b = U.try(u.e, "get_origin")
         local d = b and U.dist_to_me(b)
-        if d and d <= ALLY_RANGE then
+        if d and d <= range then
           n_range = n_range + 1
           if not (fov and fov < 360) or U.in_view(u.e, fov) then
             n_arc = n_arc + 1
@@ -197,8 +197,8 @@ local function allies()
   end
 
   if debugging() then
-    local said = ("%d other heroes, %d on your team, %d within 38 m, %d in the Dodge Arc, %d in sight"):format(
-      n_other, n_team, n_range, n_arc, #out)
+    local said = ("%d other heroes, %d on your team, %d within %.0f m, %d in the Dodge Arc, %d in sight"):format(
+      n_other, n_team, n_range, range / CFG.UNITS_PER_M, n_arc, #out)
     if said ~= allies_logged then
       allies_logged = said
       U.log("dispel: allies: %s", said)
@@ -293,7 +293,7 @@ local function scan()
   if not (item or it) then return end -- none owned
 
   local mine = scan_me(item, it)
-  local for_ally = pick(true, mine and it or nil)
+  local for_ally, for_ally_it = pick(true, mine and it or nil)
   if debugging() and (for_ally ~= nil) ~= ally_item_logged then
     ally_item_logged = for_ally ~= nil
     U.log("dispel: an item to cast on allies is %s",
@@ -302,7 +302,7 @@ local function scan()
 
   local best
   if for_ally then
-    for _, a in ipairs(allies()) do best = weigh_ally(a, best) end
+    for _, a in ipairs(allies(for_ally, for_ally_it)) do best = weigh_ally(a, best) end
   end
 
   set(ME, mine)

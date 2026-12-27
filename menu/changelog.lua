@@ -6,6 +6,7 @@
 local CHANGELOG = {
   { "1.6.9", {
     "Invulnerable escapes (Enchanter's Satchel, Ethereal Shift, The Cube, Return to Shadows, Riposte and Shadow Transformation) now hold back fire and cancel inputs until the dodged hit passes, so holding fire doesn't pop you out early into the spell.",
+    "Escape spells, Warp Stone and Divine Barrier ally dispels now use live scaled ranges from upgrades, spirit scaling and Expansion items instead of fixed base numbers.",
   } },
   { "1.6.8", {
     "New Hud card in the Evade tab (above Tuning) with Threat Arrows, Threat Filter and Status Pill.",

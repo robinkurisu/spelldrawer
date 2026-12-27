@@ -22,6 +22,7 @@ U.DISPEL_ITEMS = {
   { key = "upgrade_reduce_debuff_duration", name = "Dispel Magic",
     image = "panorama/images/items/vitality/debuff_remover_psd.vtex_c" },
   { key = "upgrade_divine_barrier", name = "Divine Barrier", self = true, buff = "modifier_divine_barrier",
+    range = 40, range_prop = "AbilityCastRange",
     image = "panorama/images/items/vitality/divine_barrier_psd.vtex_c" },
 }
 
@@ -31,11 +32,11 @@ U.EVADE_SPELLS = {
   -- press, 3 of 3 (2026-11-12). That buff is the flight's end: pressed 0.01-0.02 s after the plan,
   -- you left 0.02-0.03 s after the press, and 6 hooks of 6 seen 0.21-0.24 s off missed
   -- (2026-11-12). Your Reaction Time is not added: with it, 4 hooks seen 0.18-0.20 s off were
-  -- called too late and took you. `range` is the base 9 m: get_cast_range read ~14 m, and spots
-  -- aimed 11.3 and 13.5 m off were flown 9.8 and 9.9 m toward, ending 1.5 and 3.6 m short.
-  -- shortcut: the range its spirit scaling and upgrade add (+4 m) isn't used; flights end short of
-  -- it
-  { key = "ability_vampirebat_batblink", name = "Sanguine Retreat", range = 9, cast = 0.06, dur = 0.65,
+  -- called too late and took you. `range` is the base 9 m fallback; `range_prop` reads the live
+  -- scaled AbilityCastRange (spirit scaling, +4 m upgrade and Expansion items) rather than
+  -- get_cast_range which read ~14 m.
+  { key = "ability_vampirebat_batblink", name = "Sanguine Retreat", range = 9, range_prop = "AbilityCastRange",
+    cast = 0.06, dur = 0.65,
     hero = "Mina", image = "panorama/images/hud/abilities/vampirebat/vampirebat_sanguine_retreat_psd.vtex_c" },
   -- Apollo's Riposte (hero_fencer): a parry stance. Its riposte_cast_modifier was on you 0.03-0.04
   -- s after each press, 4 of 4 (2026-11-12).
@@ -56,8 +57,8 @@ U.EVADE_SPELLS = {
   -- `cast` leaves room for those clicks.
   -- shortcut: the alternate cast (middle click, IN_ALT_CAST), which brings allies within 13 m
   -- along, isn't used; add it once allies near you are checked for danger too
-  -- shortcut: the +6 m Cast Range upgrade isn't used; spots are picked within the base 10 m
-  { key = "ability_void_sphere", name = "Quantum Entanglement", range = 10, cast = 0.15, dur = 1.4, click = true,
+  { key = "ability_void_sphere", name = "Quantum Entanglement", range = 10, range_prop = "AbilityCastRange",
+    cast = 0.15, dur = 1.4, click = true,
     hero = "Dynamo", image = "panorama/images/hud/abilities/sumo/sumo_quantum_psd.vtex_c" },
   -- Yamato's Shadow Transformation (citadel_ability_infinity_slash): its `channel` modifier was on
   -- you 0.03-0.09 s after each press, 7 of 7, and its `buff` 1.5 s after that (2026-11-12). Stood
@@ -90,7 +91,8 @@ U.EVADE_SPELLS = {
   -- shortcut: none timed on you in game, and upgrades that lengthen them aren't used; Debug Mode's
   -- "left ... after its press" and "check after" lines time them. Boot Kick and Mauling Leap stop on
   -- the first enemy in the way, and Boot Kick flips back off him
-  { key = "ability_nano_dash", name = "Leaping Slash", dash = true, danger = 4, range = 9, cast = 0.1, dur = 0.15,
+  { key = "ability_nano_dash", name = "Leaping Slash", dash = true, danger = 4,
+    range = 9, range_prop = "AbilityCastRange", cast = 0.1, dur = 0.15,
     hero = "Calico", image = "panorama/images/hud/abilities/nano/nano_dash_psd.vtex_c" },
   -- Calico's Return to Shadows (ability_nano_shadow_pulse): an instant cast (AbilityCastDelay 0)
   -- that turns her to shadows for AbilityChannelTime 3 s, invulnerable and untargetable where she
@@ -100,15 +102,20 @@ U.EVADE_SPELLS = {
   -- items that scale its duration lengthen it, neither tracked
   { key = "ability_nano_shadow_pulse", name = "Return to Shadows", block = true, lock = true, danger = 5, cast = 0.05, dur = 3,
     hero = "Calico", image = "panorama/images/hud/abilities/nano/nano_shadow_pulse_psd.vtex_c" },
-  { key = "mirage_tornado", name = "Dust Devil", dash = true, danger = 4, range = 20, cast = 0.1, dur = 0.85,
+  { key = "mirage_tornado", name = "Dust Devil", dash = true, danger = 4,
+    range = 20, range_prop = "AbilityCastRange", cast = 0.1, dur = 0.85,
     hero = "Mirage", image = "panorama/images/hud/abilities/mirage/mirage_tornado_psd.vtex_c" },
-  { key = "citadel_ability_shiv_dash", name = "Slice and Dice", dash = true, danger = 4, range = 12, cast = 0.25, dur = 0.2,
+  { key = "citadel_ability_shiv_dash", name = "Slice and Dice", dash = true, danger = 4,
+    range = 12, range_prop = "DashRange", cast = 0.25, dur = 0.2,
     hero = "Shiv", image = "panorama/images/hud/abilities/shiv/shiv_flash_psd.vtex_c" },
-  { key = "ability_werewolf_kickflip", name = "Boot Kick", dash = true, danger = 4, range = 10.6, cast = 0.25, dur = 0.35,
+  { key = "ability_werewolf_kickflip", name = "Boot Kick", dash = true, danger = 4,
+    range = 10.6, range_prop = "AbilityCastRange", cast = 0.25, dur = 0.35,
     hero = "Silver", image = "panorama/images/hud/abilities/werewolf/werewolf_jumpback_psd.vtex_c" },
-  { key = "ability_werewolf_maulingleap", name = "Mauling Leap", dash = true, danger = 4, range = 18.1, cast = 0.35, dur = 0.55,
+  { key = "ability_werewolf_maulingleap", name = "Mauling Leap", dash = true, danger = 4,
+    range = 18.1, range_prop = "AbilityCastRange", cast = 0.35, dur = 0.55,
     hero = "Silver", image = "panorama/images/hud/abilities/werewolf/werewolf_wolfforward_psd.vtex_c" },
-  { key = "ability_punkgoat_goatflip", name = "Rising Ram", dash = true, danger = 4, range = 9, cast = 0.35, dur = 0.3,
+  { key = "ability_punkgoat_goatflip", name = "Rising Ram", dash = true, danger = 4,
+    range = 9, dur_prop = "AbilityDuration", speed_prop = "ChargeSpeed", cast = 0.35, dur = 0.3,
     hero = "Billy", image = "panorama/images/hud/abilities/punkgoat/goat_risingram_psd.vtex_c" },
   -- Viscous's The Cube (viscous_restorative_goo): you held in a cube unhurt for AbilityDuration 3 s
   -- after AbilityCastDelay 0.1 s (abilities.vdata, build 6860). Blocks where you stand, timed to the
@@ -125,7 +132,8 @@ U.EVADE_SPELLS = {
   -- confirms it.
   -- shortcut: untargetable from the end of its cast delay is taken from its card, not measured, and
   -- the plan holds the whole 5.5 s even if you hop off sooner
-  { key = "ability_familiar_attach", name = "Tag Along", ally = true, click = true, range = 23, cast = 0.5, dur = 5.5,
+  { key = "ability_familiar_attach", name = "Tag Along", ally = true, click = true,
+    range = 23, range_prop = "AbilityCastRange", cast = 0.5, dur = 5.5,
     hero = "Rem", image = "panorama/images/hud/abilities/familiar/familiar_tag_along_psd.vtex_c" },
   -- Warp Stone (upgrade_warp_stone), any hero's: "Teleport straight ahead", 11 m (deadlock.wiki).
   -- modifier_warp_stone_caster was on you 0.03 and 0.07 s after its key, 2 of 2 (2026-11-12).
@@ -133,10 +141,11 @@ U.EVADE_SPELLS = {
   -- never cast against a spell cast at you; `dur` 0: it is over as it starts.
   -- `range` is what it carried you, not its card's "11 m Teleport Range": aimed at spots 10.5 m
   -- off, the base stone took you 13.7 m, 5 of 5, each ending 3.2 m past its spot (2026-11-12).
-  -- It goes that far whatever spot is aimed at, so its spots are looked for at the full `range`.
-  -- shortcut: the Enhanced and Corrupted stones (20 and 13 m on their cards) are aimed as the
-  -- base one; one aimed 6.7 m off, at a wall Evade saw and the stone didn't, went 14.7 m
-  { key = "upgrade_warp_stone", name = "Warp Stone", item = true, solid = true, range = 13.7, cast = 0.08, dur = 0,
+  -- It goes that far whatever spot is aimed at, so its spots are looked for at the full `range`;
+  -- `range_prop` + `range_offset` (2.7 m) scales Enhanced/Corrupted stones and Expansion items.
+  { key = "upgrade_warp_stone", name = "Warp Stone", item = true, solid = true,
+    range = 13.7, range_prop = { "TeleportRange", "AbilityCastRange" }, range_offset = 2.7,
+    cast = 0.08, dur = 0,
     image = "panorama/images/items/vitality/warp_stone_psd.vtex_c" },
   -- Ethereal Shift (upgrade_self_bubble), any hero's: untargetable and unhurt where you stand.
   -- modifier_citadel_bubble was on you 0.03-0.05 s after its key, 9 of 9, and ran 4.0 s when left

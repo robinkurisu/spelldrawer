@@ -417,8 +417,8 @@ local function weigh_blink(c, sp, o, goal, dist, a, t)
 end
 
 -- the escape spell's spot: aimed blinks at several radii, Warp Stone (`solid`) on the full ring.
-local function blink_spot(sp, o, goal, t)
-  local dist = sp.range * CFG.UNITS_PER_M * (sp.solid and 1 or 0.95)
+local function blink_spot(sp, ab, o, goal, t)
+  local dist = U.own_range(ab, sp) * (sp.solid and 1 or 0.95)
   local c = { small = {}, big = {} }
   for _, zn in ipairs(frame.zones) do
     local dst = zn.big and c.big or c.small
@@ -447,8 +447,8 @@ local function blink_spot(sp, o, goal, t)
 end
 
 -- Tag Along's spot (`ally`): friendly heroes and troopers in range and sight, outside every area.
-local function ally_spot(sp, o, goal)
-  local reach = sp.range * CFG.UNITS_PER_M * 0.95 -- 5% short, as a blink's
+local function ally_spot(sp, ab, o, goal)
+  local reach = U.own_range(ab, sp) * 0.95 -- 5% short, as a blink's
   local me, eye, c = U.handle(S.me), Vector(o.x, o.y, o.z + CFG.BODY_Z), {}
   for _, u in ipairs(U.units()) do
     local p = u.mine and u.h ~= me and (u.kind == "hero" or u.kind == "trooper") and U.try(u.e, "get_origin")
@@ -471,17 +471,19 @@ local function ally_spot(sp, o, goal)
 end
 
 -- An ability dash's spot (`dash`), weighed as your dash's are.
-local function dash_spot(sp, o, goal)
-  local dist = sp.range * CFG.UNITS_PER_M
+local function dash_spot(sp, ab, o, goal)
+  local dist = U.own_range(ab, sp)
+  local base_u = sp.range * CFG.UNITS_PER_M
+  local dur = sp.dur_prop and U.own_duration(ab, sp) or (base_u > 0 and sp.dur * (dist / base_u) or sp.dur)
   local c, n = {}, dirs_for(dist)
   for k = 0, n - 1 do
-    weigh_dash(c, o, k * 2 * pi / n, goal, dist, sp.dur, dist / sp.dur, false, sp.cast)
+    weigh_dash(c, o, k * 2 * pi / n, goal, dist, dur, dist / dur, false, sp.cast)
   end
 
   local spot = c.best or c.risky
   if not spot then
     return nil, c.late and ("%s gets out in %.2f s at the soonest"):format(sp.name, c.late)
-      or ("no %s spot within %.1f m is clear of it"):format(sp.name, sp.range)
+      or ("no %s spot within %.1f m is clear of it"):format(sp.name, dist / CFG.UNITS_PER_M)
   end
 
   return setmetatable(spot, spot_mt(sp))
@@ -589,7 +591,7 @@ local function spell_out(sp, ab, o, t, goal, targeted)
       return nil, sp.name .. " loses no spell cast at you"
     end
 
-    return dash_spot(sp, o, goal)
+    return dash_spot(sp, ab, o, goal)
   end
 
   -- one that leaves you targetable (`solid`: Warp Stone) loses no spell that follows you; a `big`
@@ -604,10 +606,10 @@ local function spell_out(sp, ab, o, t, goal, targeted)
   end
 
   if sp.ally then
-    return ally_spot(sp, o, goal)
+    return ally_spot(sp, ab, o, goal)
   end
 
-  return blink_spot(sp, o, goal, t)
+  return blink_spot(sp, ab, o, goal, t)
 end
 
 -- Each escape spell you own (U.EVADE_SPELLS, your hero's before an item), until one gets out.
