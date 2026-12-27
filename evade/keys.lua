@@ -9,6 +9,8 @@ local IN = InputBitMask_t or { -- the input bits, when the game doesn't give the
   IN_BACK = 16,
   IN_MOVELEFT = 512,
   IN_MOVERIGHT = 1024,
+  IN_JUMP = 2,
+  IN_DUCK = 4,
   IN_INNATE_1 = 17592186044416,
   IN_ABILITY_HELD = 4398046511104,
   IN_ATTACK = 1,
@@ -18,6 +20,11 @@ local IN = InputBitMask_t or { -- the input bits, when the game doesn't give the
   IN_ABILITY2 = 17179869184,
   IN_ABILITY3 = 34359738368,
   IN_ABILITY4 = 68719476736,
+  IN_ITEM1 = 137438953472,
+  IN_ITEM2 = 274877906944,
+  IN_ITEM3 = 549755813888,
+  IN_ITEM4 = 1099511627776,
+  IN_ITEM5 = 2199023255552,
 }
 
 local DASH_KEY = IN.IN_INNATE_1 -- Deadlock's dash: Shift sends IN_INNATE_1, not IN_SPEED
@@ -25,7 +32,13 @@ local PARRY_KEY = IN.IN_ABILITY_HELD -- the parry (F), the bit Better parry send
 local CLICK_KEY = IN.IN_ATTACK -- your left click, which confirms a spell whose key only brings up its marker
 local MOVE_KEYS = IN.IN_FORWARD | IN.IN_BACK | IN.IN_MOVELEFT | IN.IN_MOVERIGHT
 local SPELL_KEYS = IN.IN_ABILITY1 | IN.IN_ABILITY2 | IN.IN_ABILITY3 | IN.IN_ABILITY4
+local ITEM_KEYS = (IN.IN_ITEM1 or 0) | (IN.IN_ITEM2 or 0) | (IN.IN_ITEM3 or 0)
+  | (IN.IN_ITEM4 or 0) | (IN.IN_ITEM5 or 0)
 local PARRY_CONFLICT = IN.IN_ATTACK | IN.IN_ATTACK2 | IN.IN_RELOAD | SPELL_KEYS
+-- action keys that can cancel an invulnerable escape (Enchanter's Satchel, Ethereal Shift, Cube)
+-- early before the dodged hit passes
+local ESCAPE_LOCK_KEYS = PARRY_CONFLICT | (IN.IN_JUMP or 0) | (IN.IN_DUCK or 0)
+  | DASH_KEY | PARRY_KEY | ITEM_KEYS
 
 local seen_down = 0 -- the keys you held down last command, for Debug Mode's names
 
@@ -69,7 +82,9 @@ return {
   CLICK_KEY = CLICK_KEY,
   MOVE_KEYS = MOVE_KEYS,
   SPELL_KEYS = SPELL_KEYS,
+  ITEM_KEYS = ITEM_KEYS,
   PARRY_CONFLICT = PARRY_CONFLICT,
+  ESCAPE_LOCK_KEYS = ESCAPE_LOCK_KEYS,
   buttons = buttons,
   key_names = key_names,
   axes = axes,

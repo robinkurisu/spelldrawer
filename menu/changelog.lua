@@ -4,6 +4,9 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.6.9", {
+    "Invulnerable escapes (Enchanter's Satchel, Ethereal Shift, The Cube, Return to Shadows, Riposte and Shadow Transformation) now hold back fire and cancel inputs until the dodged hit passes, so holding fire doesn't pop you out early into the spell.",
+  } },
   { "1.6.8", {
     "New Hud card in the Evade tab (above Tuning) with Threat Arrows, Threat Filter and Status Pill.",
     "Threat Arrows: directional arrows around screen center point toward incoming spells and heavy melees outside your view, with the spell icon, countdown ring and distance. Threat Filter sets the minimum danger level (Everything, Moderate, Dangerous or Extreme).",

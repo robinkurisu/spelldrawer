@@ -10,6 +10,7 @@ local C = require("evade.common")
 local Z = require("evade.zones")
 local H = require("evade.hero")
 local Hz = require("evade.hazards")
+local K = require("evade.keys")
 
 local CELL, KNEE, HULL, tuning, frame, secs, fraction, spell_lead, use_floor, use_off =
   C.CELL, C.KNEE, C.HULL, C.tuning, C.frame, C.secs, C.fraction, C.spell_lead, C.use_floor, C.use_off
@@ -18,8 +19,11 @@ local inside, reach_over, danger, answers, time_left =
 local camera_yaw, stat, speed_stat, pinned, airborne =
   H.camera_yaw, H.stat, H.speed_stat, H.pinned, H.airborne
 local hazard, spot_score, around = Hz.hazard, Hz.spot_score, Hz.around
+local ESCAPE_LOCK_KEYS, buttons = K.ESCAPE_LOCK_KEYS, K.buttons
 local floor_at = require("evade.search").floor_at
 local may_release = require("evade.casting").may_release
+
+local LOCK_AFTER = 0.15 -- seconds past the dodged hit that cancel inputs stay locked during an invulnerable escape
 
 local DASH_DIST = 5 -- meters of a ground dash, when its stats don't read
 local DASH_TIME = 0.25 -- seconds of it
@@ -640,10 +644,71 @@ local function blink_out(o, t, goal, targeted, pass)
   return nil, #whys > 0 and table.concat(whys, ", ") or "no evade spell"
 end
 
+-- Swallows action inputs that could cancel an invulnerable `block` escape (Enchanter's Satchel,
+-- Ethereal Shift, The Cube, etc.) while the dodged hit is still landing, then gives control back
+-- immediately so you can cancel early if you choose.
+local function swallow_lock_keys(cmd, p, sp)
+  local cur = buttons(cmd) & ESCAPE_LOCK_KEYS
+  local raw = U.orig_buttons(cmd) & ESCAPE_LOCK_KEYS
+  local held = cur | raw
+  if cur ~= 0 then cmd:release(cur) end
+  if held ~= 0 then
+    U.try(cmd, "clear_button_all_states", held)
+    if debugging() and not p.lock_told then
+      p.lock_told = true
+      U.log("dodge: held back inputs (0x%x) during %s until hit passes (%.2f s)",
+        held, sp.name, math.max(0, (p.lock_until or S.now) - S.now))
+    end
+  end
+end
+
+-- Extends `p.lock_until` if another active danger area/target on you will hit before the escape
+-- expires, capped at the escape's own end (`max_end`).
+local function extend_lock(p, max_end)
+  local o = U.try(S.me, "get_origin")
+  local until_t = p.lock_until or 0
+  if o then
+    for _, zn in ipairs(frame.zones) do
+      if inside(zn, o.x, o.y, o.z) then
+        local left = time_left(zn, o)
+        if left and left >= -0.05 and S.now + left <= max_end then
+          local end_t = math.min(max_end, S.now + left + LOCK_AFTER)
+          if end_t > until_t then until_t = end_t end
+        end
+      end
+    end
+  end
+
+  for _, zn in ipairs(frame.targets) do
+    local left = zn.at and zn.at - S.now
+    if left and left >= -0.05 and S.now + left <= max_end then
+      local end_t = math.min(max_end, S.now + left + LOCK_AFTER)
+      if end_t > until_t then until_t = end_t end
+    end
+  end
+
+  p.lock_until = until_t
+end
+
 -- An escape spell plan's press: aimed at its spot silently (the command looks there, your camera
 -- doesn't) and pressed once, when the aim is on it; aimed on through the cast time.
 local function cast(cmd, p)
   local sp = p.spell
+  -- while an invulnerable `block` escape is running, keep cancel inputs locked until the hit passes
+  if sp.block and p.cast_at then
+    if sp.lock and S.now >= p.cast_at then
+      local max_end = p.cast_at + sp.cast + sp.dur
+      if S.now < max_end then
+        extend_lock(p, max_end)
+        if S.now < (p.lock_until or 0) then
+          swallow_lock_keys(cmd, p, sp)
+        end
+      end
+    end
+
+    return
+  end
+
   local ab = U.find_ability(S.me, sp.key)
   if not ab then
     return
@@ -692,6 +757,13 @@ local function cast(cmd, p)
   if sp.block then
     if p.cast_at then
       return
+    end
+
+    if sp.lock then
+      local max_end = S.now + sp.cast + sp.dur
+      local hit_at = p.t and (p.at + p.t) or (S.now + sp.cast)
+      p.lock_until = math.min(max_end, math.max(S.now + sp.cast, hit_at) + LOCK_AFTER)
+      swallow_lock_keys(cmd, p, sp)
     end
 
     p.cast_at, S.evade_cmd = S.now, cmd

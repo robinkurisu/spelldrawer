@@ -41,14 +41,13 @@ U.EVADE_SPELLS = {
   -- s after each press, 4 of 4 (2026-11-12).
   -- shortcut: `dur` is the 0.3 s Parry Window steamdb lists, not measured; if it blocks for its
   -- whole 0.8 s channel, raise it
-  { key = "ability_fencer_riposte", name = "Riposte", block = true, cast = 0.04, dur = 0.3,
+  { key = "ability_fencer_riposte", name = "Riposte", block = true, lock = true, cast = 0.04, dur = 0.3,
     hero = "Apollo", image = "panorama/images/hud/abilities/fencer/fencer_riposte_psd.vtex_c" },
   -- Pocket's Enchanter's Satchel (synth_pulse): "Escape into your suitcase", Escape Duration 1.5 s
   -- (deadlock.wiki). modifier_synth_pulse_escape was on you 0.19-0.21 s after each press, 6 of 6
-  -- (2026-11-12).
-  -- shortcut: "any action" ends it early and your own keys are left alone, so firing through it
-  -- can drop you out before the hit; hold them off here if that shows up in game
-  { key = "synth_pulse", name = "Enchanter's Satchel", block = true, cast = 0.2, dur = 1.5,
+  -- (2026-11-12). `lock`: swallows fire/action keys until the dodged hit passes so holding LMB
+  -- doesn't pop you out early into the spell.
+  { key = "synth_pulse", name = "Enchanter's Satchel", block = true, lock = true, cast = 0.2, dur = 1.5,
     hero = "Pocket", image = "panorama/images/hud/abilities/synth/synth_pulse_psd.vtex_c" },
   -- Dynamo's Quantum Entanglement (citadel_ability_void_sphere): "Briefly become untargetable while
   -- teleporting to the target location", Cast Range 10 m, Duration 1.4 s (deadlock.wiki).
@@ -66,7 +65,7 @@ U.EVADE_SPELLS = {
   -- 5 (spells.lua), in an area or cast at you.
   -- shortcut: that the 1.5 s channel is what shrugs a spell off is taken from you, not measured;
   -- if hits land during it, the window is elsewhere
-  { key = "infinity_slash", name = "Shadow Transformation", block = true, danger = 5, cast = 0.1, dur = 1.5,
+  { key = "infinity_slash", name = "Shadow Transformation", block = true, lock = true, danger = 5, cast = 0.1, dur = 1.5,
     hero = "Yamato", image = "panorama/images/hud/abilities/yamato/yamato_blinding_steel_psd.vtex_c" },
   -- Vindicta's Flight (citadel_ability_hornet_leap): she rises where she stands, hittable all the
   -- way, so nothing is aimed (`up`), it is pressed at once and never against a spell cast at you.
@@ -99,7 +98,7 @@ U.EVADE_SPELLS = {
   -- `danger` 5: kept for Extreme spells.
   -- shortcut: `cast` 0.05 s is a command or so, not measured; a stun ends the channel early and
   -- items that scale its duration lengthen it, neither tracked
-  { key = "ability_nano_shadow_pulse", name = "Return to Shadows", block = true, danger = 5, cast = 0.05, dur = 3,
+  { key = "ability_nano_shadow_pulse", name = "Return to Shadows", block = true, lock = true, danger = 5, cast = 0.05, dur = 3,
     hero = "Calico", image = "panorama/images/hud/abilities/nano/nano_shadow_pulse_psd.vtex_c" },
   { key = "mirage_tornado", name = "Dust Devil", dash = true, danger = 4, range = 20, cast = 0.1, dur = 0.85,
     hero = "Mirage", image = "panorama/images/hud/abilities/mirage/mirage_tornado_psd.vtex_c" },
@@ -117,7 +116,7 @@ U.EVADE_SPELLS = {
   -- `danger`: kept for Extreme spells.
   -- shortcut: `cast` is the cast delay, not measured, and the cube is taken as blocking from its end;
   -- it can also go on an ally, which isn't used
-  { key = "viscous_restorative_goo", name = "The Cube", block = true, self = true, danger = 5, cast = 0.1, dur = 3,
+  { key = "viscous_restorative_goo", name = "The Cube", block = true, lock = true, self = true, danger = 5, cast = 0.1, dur = 3,
     hero = "Viscous", image = "panorama/images/hud/abilities/viscous/viscous_restorative_goo_psd.vtex_c" },
   -- Rem's Tag Along (ability_familiar_attach): he flies onto a friendly unit and rides it,
   -- untargetable, for AbilityDuration 5.5 s; AbilityCastRange 23 m, AbilityCastDelay 0.5 s
@@ -145,7 +144,7 @@ U.EVADE_SPELLS = {
   -- tried last of all, after Counterspell, as its cooldown is the longer. `danger`: kept for
   -- spells of danger level 4 and 5 (spells.lua).
   -- shortcut: its key again ends it early; Evade presses once and leaves the rest of the 4 s to you
-  { key = "upgrade_self_bubble", name = "Ethereal Shift", item = true, block = true, late = true, danger = 4, cast = 0.06, dur = 4,
+  { key = "upgrade_self_bubble", name = "Ethereal Shift", item = true, block = true, lock = true, late = true, danger = 4, cast = 0.06, dur = 4,
     image = "panorama/images/items/spirit/ethereal_shift_psd.vtex_c" },
   -- Unstoppable, any hero's: "immune to Stun, Silence, Sleep, Root, and Disarm" for Duration 5.5 s,
   -- where you stand; the damage still lands. `cc`: kept for spells that do one of those, or grab,
