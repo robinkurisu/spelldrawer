@@ -70,7 +70,10 @@ local function ticked(menu, item)
     ticked_cache[menu] = per
   end
 
-  local key = item == nil and false or item
+  -- `item or false`, not `item == nil and false or item`: that folds back to a nil item
+  -- (`false or nil` is nil) and dies on `per[nil] = v` — table index is nil, which killed
+  -- every dodge plan (no Counterspell) while a target zone was drawn (Lash's lock-on)
+  local key = item or false
   local v = per[key]
   if v == nil then
     local ctl = ui[menu]
