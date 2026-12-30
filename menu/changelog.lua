@@ -4,6 +4,9 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.7.0", {
+    "Fixed a crash that aborted every dodge plan while a targeted spell was cast at you.",
+  } },
   { "1.6.9", {
     "Invulnerable escapes (Enchanter's Satchel, Ethereal Shift, The Cube, Return to Shadows, Riposte and Shadow Transformation) now hold back fire and cancel inputs until the dodged hit passes, so holding fire doesn't pop you out early into the spell.",
     "Escape spells, Warp Stone and Divine Barrier ally dispels now use live scaled ranges from upgrades, spirit scaling and Expansion items instead of fixed base numbers.",
