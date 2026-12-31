@@ -571,7 +571,7 @@ local function spell_out(sp, ab, o, t, goal, targeted)
   -- a flight goes nowhere while you are held; one that blocks where you stand still goes when
   -- rooted
   local h = pinned()
-  if h == "stunned" or h and not sp.block then
+  if h == "stunned" or h and (not sp.block or sp.up) then
     return nil, ("%s: you are %s"):format(sp.name, h)
   end
 

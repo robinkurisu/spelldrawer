@@ -172,11 +172,14 @@ end
 -- for a parry already tapped (plan `p`): notes it came up, and whether to tap it again: not up,
 -- fewer than PARRY_TAPS taps, its lag waited out, and the hit still to come
 local function tap_again(p)
-  if not p.up and parry_up() then
+  local up = parry_up()
+  if not p.up and up then
     parry_came_up(p)
     if debugging() then
       U.log("dodge: parry up %s after its tap (%d)", secs(S.now - p.tap_at), p.taps)
     end
+  elseif p.up and not up then
+    p.up = nil
   end
 
   return not (p.up or p.taps >= PARRY_TAPS or not retap_due(p) or S.now - p.at > p.t + 0.05)
@@ -313,12 +316,12 @@ local function melee_step(cmd, h, m, me)
   -- Dodge Arc, as for a spell: not from behind or beside you; once in view it stays as you turn
   local fov = tuned("sp_fov", CFG.DEFAULTS.sp_fov)
   m.in_view = m.in_view or fov >= 360 or U.in_view(m.ent, fov)
-  if not m.up and (m.taps or near and at_me) and parry_up() then
+  if not m.up and m.taps and parry_up() then
     parry_came_up(m)
   end
 
   local due = m.in_view and at_me and reach and (m.taps or near and left <= lead) and not m.up
-    and (m.taps or 0) < PARRY_TAPS and (not m.tap_at or retap_due(m))
+    and not parry_up() and (m.taps or 0) < PARRY_TAPS and (not m.tap_at or retap_due(m))
   if not due then
     return false
   end

@@ -4,6 +4,10 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.7.1", {
+    "Fixed Vindicta's Flight being used while rooted: roots stop flight, so it was spent for nothing and the hit still landed.",
+    "Fixed Auto Parry and Counterspell treating an earlier parry as still covering a later melee or spell after it expired.",
+  } },
   { "1.7.0", {
     "Fixed a crash that aborted every dodge plan while a targeted spell was cast at you.",
   } },
