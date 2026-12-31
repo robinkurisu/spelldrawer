@@ -114,6 +114,8 @@ end
 
 -- collects active melee & guardian threats from S.melee
 local function collect_melee(by_key, me_o)
+  local parry = U.find_ability(S.me, "citadel_ability_melee_parry")
+  local parry_img = parry and C.ability_image(parry) or nil
   for h, m in pairs(S.melee or {}) do
     local o = U.valid(m.ent) and U.try(m.ent, "get_origin")
     if o then
@@ -128,6 +130,9 @@ local function collect_melee(by_key, me_o)
           key = key,
           name = m.hit_at and "Guardian" or "Heavy Melee",
           badge = m.hit_at and "G" or "M",
+          image = parry_img,
+          svg = not parry_img and C.PARRY_SVG or nil,
+          svg_id = C.PARRY_SVG_ID,
           lv = 4,
           left = left_c,
           total = countdown_total(key, left_c) or 0.65,
@@ -230,6 +235,9 @@ local function draw_indicator(it, px, py, nx, ny, s)
   -- dark circular backing + spell icon or monogram fallback
   Render.FilledCircle(Vec2(px, py), r, C.rgba(C.BG, 232), 0, 1, 28)
   local img = it.image and C.load_image(it.image)
+  if not img and it.svg then
+    img = C.load_svg_string(it.svg, it.svg_id)
+  end
   if img then
     local isz = r * 1.45
     Render.ImageCentered(img, Vec2(px, py), Vec2(isz, isz), Color(255, 255, 255, 245), isz * 0.5)

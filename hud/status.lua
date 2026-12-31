@@ -16,14 +16,6 @@ local MAX_TOASTS = 2
 local WARN_GAP = 1.6 -- seconds between "No Escape" feedback notices
 local COUNTER_CD = 23
 
--- fallback shield + parry deflect flash SVG used when melee parry has no vdata icon
-local PARRY_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
-  .. '<path fill="#FFFFFF" d="M12 2.4L4.4 5.5v5.6c0 5 3.2 9.5 7.6 10.9 4.4-1.4 7.6-5.9 7.6-10.9V5.5L12 2.4zm0 2.3l5.3 2.2v4.2c0 3.8-2.3 7.3-5.3 8.5-3-1.2-5.3-4.7-5.3-8.5V6.9L12 4.7z"/>'
-  .. '<path fill="#FFFFFF" d="M12 6.5L8.3 8v3.1c0 2.5 1.4 4.8 3.7 5.9V6.5z" opacity="0.85"/>'
-  .. '<path fill="#FFFFFF" d="M17.2 1.6l1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-1.1z"/>'
-  .. '</svg>'
-local PARRY_SVG_ID = "evade_hud_parry_icon"
-
 local state = nil -- frame snapshot prepared in on_frame, drawn in on_draw
 local last_warn_rt = -math.huge
 
@@ -65,8 +57,8 @@ local function build_chips()
       chips[#chips + 1] = {
         tag = "PR",
         image = C.ability_image(parry),
-        svg = PARRY_SVG,
-        svg_id = PARRY_SVG_ID,
+        svg = C.PARRY_SVG,
+        svg_id = C.PARRY_SVG_ID,
         ready = not down and not active,
         active = active,
         cd = cd,
