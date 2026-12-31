@@ -17,7 +17,6 @@ local GUARD_MAX = 8 * CFG.UNITS_PER_M -- units: guardian swing indicator reach
 local RING_FRAC = 0.28 -- distance from screen center as a fraction of screen height
 local MIN_SEP = 0.30 -- radians: minimum angular separation between adjacent indicators
 local SEEN_KEEP = 2.0 -- seconds before an unseen threat's initial countdown span is forgotten
-local FILTER_FLOORS = { [0] = 1, [1] = 3, [2] = 4, [3] = 5 }
 
 local items = {} -- active threats built in on_frame, consumed in on_draw
 local first_seen = {} -- key -> { total, at }: remembers initial time-left so the countdown drains
@@ -114,8 +113,7 @@ local function add_entry(by_key, key, entry)
 end
 
 -- collects active melee & guardian threats from S.melee
-local function collect_melee(by_key, me_o, min_lv)
-  if min_lv > 4 then return end
+local function collect_melee(by_key, me_o)
   for h, m in pairs(S.melee or {}) do
     local o = U.valid(m.ent) and U.try(m.ent, "get_origin")
     if o then
@@ -149,20 +147,19 @@ local function update(me_o)
   prune_seen()
   if not (me_o and C.enabled("sp_hud_threats")) then return end
 
-  local min_lv = FILTER_FLOORS[C.setting("sp_hud_threat_min")] or 1
   local by_key = {}
 
   for _, zn in ipairs(S.zones) do
     local expired = zn.at and zn.at < S.now and zn.lingers == false
     local lv = Z.level(zn)
-    if not expired and lv >= min_lv then
+    if not expired then
       local left = zn.kind == "target" and (zn.at and zn.at - S.now or nil) or Z.time_left(zn, me_o)
       if left ~= false and (not left or left >= -0.1) then
         local standing = zn.kind == "target" or Z.inside(zn, me_o.x, me_o.y, me_o.z)
         local tx, ty, tz, no_src, elevated = source_pos(zn, me_o)
         local dx, dy = tx - me_o.x, ty - me_o.y
         local dist = sqrt(dx * dx + dy * dy)
-        if standing or (dist <= MAX_DIST and lv >= max(3, min_lv)) then
+        if standing or (dist <= MAX_DIST and lv >= 3) then
           local key = threat_key(zn, tx, ty)
           local left_c = left and max(0, left) or nil
           add_entry(by_key, key, {
@@ -186,7 +183,7 @@ local function update(me_o)
     end
   end
 
-  collect_melee(by_key, me_o, min_lv)
+  collect_melee(by_key, me_o)
 
   for _, e in pairs(by_key) do
     items[#items + 1] = e

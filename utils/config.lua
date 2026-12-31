@@ -84,7 +84,6 @@ U.CFG = {
     sp_sim_board = true, -- Scoreboard: the run's totals and breakdowns, on screen
     -- Incoming Threat & Status HUD (Evade tab, HUD card; hud/handlers.lua)
     sp_hud_threats = true,   -- Threat Arrows: off-screen directional threat indicators
-    sp_hud_threat_min = 0,   -- Threat Filter: 0 Everything, 1 Moderate (3+), 2 Dangerous (4+), 3 Extreme (5)
     sp_hud_status = true,    -- Status Pill: compact status bar with holds, readiness and action feedback
   },
 }

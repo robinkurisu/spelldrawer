@@ -397,25 +397,16 @@ end
 -- (hud/handlers.lua)
 local function hud_card(tab)
   local grp = tab:Create("Hud", Enum.GroupSide.Left)
-  add("sp_hud_threats", grp:Switch("Threat Arrows", CFG.DEFAULTS.sp_hud_threats, "\u{f14e}"),
-    "Directional arrows around screen center for incoming spells and heavy melees\n"
-    .. "outside your view, with the spell icon and a countdown ring.")
-
-  add("sp_hud_threat_min", grp:Combo("Threat Filter",
-    { "Everything", "Moderate (3+)", "Dangerous (4+)", "Extreme (5)" },
-    CFG.DEFAULTS.sp_hud_threat_min),
-    "Minimum danger level required for an off-screen threat arrow.", "\u{f0b0}")
-
   add("sp_hud_status", grp:Switch("Status Pill", CFG.DEFAULTS.sp_hud_status, "\u{f05a}"),
     "Compact bottom-center pill showing active holds (Aggressive Dodge, Danger Only),\n"
     .. "readiness for Counterspell, Auto Parry, escapes and dispel, and action feedback.")
 
-  pcall(ui.sp_hud_threats.SetCallback, ui.sp_hud_threats, function()
-    pcall(ui.sp_hud_threat_min.Visible, ui.sp_hud_threat_min, ui.sp_hud_threats:Get() == true)
-  end, true)
+  add("sp_hud_threats", grp:Switch("Threat Arrows", CFG.DEFAULTS.sp_hud_threats, "\u{f14e}"),
+    "Directional arrows around screen center for incoming spells and heavy melees\n"
+    .. "outside your view, with the spell icon and a countdown ring.")
 
   reset_button(grp, "Reset Hud",
-    { "sp_hud_threats", "sp_hud_threat_min", "sp_hud_status" },
+    { "sp_hud_threats", "sp_hud_status" },
     "Hud", "Reset all Hud settings.")
 end
 
