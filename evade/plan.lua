@@ -16,7 +16,7 @@ local Esc = require("evade.escape")
 local DLog = require("evade.debuglog")
 
 local CFG, S, abs, sqrt = U.CFG, U.state, math.abs, math.sqrt
-local ui, debugging = menu.ui, menu.debugging
+local debugging = menu.debugging
 local tuning, frame, tuned, secs, move_floor = C.tuning, C.frame, C.tuned, C.secs, C.move_floor
 local level, inside, danger, rank, less, pick_zones, time_left, threat =
   Z.level, Z.inside, Z.danger, Z.rank, Z.less, Z.pick_zones, Z.time_left, Z.threat
@@ -52,20 +52,34 @@ local dodge_ended = -math.huge -- S.now the last dodge ended
 local may_walk, may_dash = true, true -- whether this dodge may walk / dash (Dodge list + Walking/Dashing)
 local walk_info = { slow = 0, crawl = nil, hold = nil } -- what slowed or held the last plan's walk, for its log line
 
--- Auto Reaction Time: reads your ping from the HUD once a second and keeps Reaction Time and Hit
--- Buffer sliders synced to the median of the last READS_KEPT readings.
-local REACT_BASE, REACT_SLOPE, REACT_MAX = 0.15, 2, 0.5
-local LEAD_BASE, LEAD_MIN, LEAD_MAX = 0.35, 0.05, 0.55
-local READS_KEPT = 10
-local ping_label, reads, read_at, ping, was_auto = nil, {}, -math.huge, nil, nil
+-- Measured ping from the game's ping display (net_channel.latency() reads nothing usable),
+-- polled 4x a second, kept a few seconds and planned on at its 90th percentile, not the median:
+-- you are hit on spike frames, and a median of 1 s reads averaged those away for up to 10 s.
+-- Always on: Reaction Time plans on slider + REACT_PING x ping, Hit Buffer on slider + ping
+-- (read_tuning/update below), and escape-spell feasibility on ping (escape.lua). Reading the
+-- display turns it on (cl_hud_telemetry_ping_show), as Auto Reaction Time used to.
+local REACT_PING = 2 -- x ping on Reaction Time: the hit is seen late and the move lands late
+local LEAD_MAX = 0.75 -- Hit Buffer's slider ceiling: past ~0.8 s (the parry window) a longer lead expires first
+local READS_KEPT = 20 -- at PING_EVERY: about 5 s of samples, repeats included if the display is slower
+local PING_EVERY = 0.25
+local ping_label, reads, read_at = nil, {}, -math.huge
+
+local function add_read(sec)
+  reads[#reads + 1] = sec
+  if #reads > READS_KEPT then table.remove(reads, 1) end
+  local sorted = { table.unpack(reads) }
+  table.sort(sorted)
+  tuning.ping = sorted[math.ceil(0.9 * #sorted)] or 0
+end
 
 local function read_ping()
-  if not panorama or not U.clock or U.clock() - read_at < 1 then return end
-  read_at = U.clock()
+  local clock = U.clock and U.clock()
+  if not panorama or not clock or clock - read_at < PING_EVERY then return end
+  read_at = clock
   local cv = U.field(convar, "cl_hud_telemetry_ping_show")
   if cv and cv:int() ~= 2 then
     cv:int(2)
-    U.log("Auto Reaction Time: turned on the game's ping display, to read your ping")
+    U.log("turned on the game's ping display, to read your ping")
   end
 
   if not (ping_label and ping_label:is_valid()) then
@@ -74,42 +88,18 @@ local function read_ping()
   end
 
   local ms = ping_label and ping_label:is_visible() and tonumber(ping_label:get_text():match("%d+"))
-  if not ms then return end
-  reads[#reads + 1] = ms / 1000
-  if #reads > READS_KEPT then table.remove(reads, 1) end
-  local sorted = { table.unpack(reads) }
-  table.sort(sorted)
-  ping = sorted[(#sorted + 1) // 2]
+  if ms then add_read(ms / 1000) end
 end
 
-local function follow(name, v)
-  local ctl = v and ui[name]
-  if not ctl then return end
-  local now = tonumber(U.try(ctl, "Get"))
-  if now ~= nil and abs(v - now) >= 0.005 then pcall(ctl.Set, ctl, v) end
-end
-
-local function sync_react()
-  local auto = U.try(ui.sp_react_auto, "Get") == true
-  if auto ~= was_auto then
-    was_auto = auto
-    U.try(ui.sp_react, "Disabled", auto)
-    U.try(ui.sp_parry_lead, "Disabled", auto)
-  end
-
-  if not auto then return end
+local function sample_ping()
   local ok, err = pcall(read_ping)
-  if not ok and debugging() then U.log("Auto Reaction Time: couldn't read your ping: %s", err) end
-  if ping then
-    follow("sp_react", math.max(MIN_REACT, math.min(REACT_MAX, REACT_BASE + REACT_SLOPE * ping)))
-    follow("sp_parry_lead", math.max(LEAD_MIN, math.min(LEAD_MAX, ping + LEAD_BASE)))
-  end
+  if not ok and debugging() then U.log("couldn't read your ping: %s", err) end
 end
 
 -- the Tuning sliders read once a frame (Reaction Time after your wind-up is known)
 local function read_tuning()
   local def = CFG.DEFAULTS
-  tuning.counter_lead = tuned("sp_parry_lead", def.sp_parry_lead)
+  tuning.counter_lead = math.min(LEAD_MAX, tuned("sp_parry_lead", def.sp_parry_lead) + tuning.ping)
   tuning.replan = tuned("sp_replan", def.sp_replan)
   tuning.dodge_gap = tuned("sp_dodge_gap", def.sp_dodge_gap)
   tuning.margin = tuned("sp_margin", def.sp_margin) * CFG.UNITS_PER_M
@@ -432,7 +422,8 @@ local function activation_spell(o, p, t)
   if not t then return nil end
   local def = CFG.DEFAULTS
   local function within(mode_key, time_key)
-    return tuned(mode_key, def[mode_key]) == 1 and t <= tuned(time_key, def[time_key])
+    -- checked on the server's clock, where the hit lands tuning.ping before this client's says so
+    return tuned(mode_key, def[mode_key]) == 1 and t <= tuned(time_key, def[time_key]) + tuning.ping
   end
   local function try(want_items)
     return blink_out(o, t, p.goal, false, nil, want_items)
@@ -719,13 +710,14 @@ end
 
 -- Once a frame: the plan while you stand in danger, using this frame's areas.
 local function update()
-  sync_react() -- Auto Reaction Time moves the sliders before they are read
+  sample_ping() -- before read_tuning and tuning.react below add the ping on
   read_tuning()
   forget_last_map()
   local o = S.me and U.try(S.me, "get_origin")
   pick_zones(o)
   frame.wind = wind_up()
-  tuning.react = math.max(MIN_REACT, tuned("sp_react", CFG.DEFAULTS.sp_react)) + frame.wind
+  tuning.react = math.max(MIN_REACT, tuned("sp_react", CFG.DEFAULTS.sp_react))
+    + REACT_PING * tuning.ping + frame.wind
   log_counter()
   notify_stale()
   local shield = parry_shield()

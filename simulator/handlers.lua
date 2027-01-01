@@ -167,7 +167,7 @@ local function log_run()
     interval = num("sp_sim_rate"), burst = num("sp_sim_burst"), warning = num("sp_sim_warn"),
     reaction = num("sp_react"), safety_margin = num("sp_margin"),
     hit_buffer = num("sp_parry_lead"), dodge_interval = num("sp_dodge_gap"),
-    path_refresh = num("sp_replan"), auto_reaction = switched("sp_react_auto"),
+    path_refresh = num("sp_replan"),
     escape_mode = num("sp_escape_mode"), escape_time = num("sp_escape_time"),
     item_mode = num("sp_item_mode"), item_time = num("sp_item_time"),
     block_enter = ticked_items("sp_guard", CFG.GUARD_SHAPES),

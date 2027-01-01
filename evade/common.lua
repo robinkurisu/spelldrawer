@@ -19,6 +19,7 @@ local tuning = { -- the Tuning card's sliders (Evade tab), read once a frame by 
   dodge_gap = CFG.DEFAULTS.sp_dodge_gap, -- seconds after a dodge ends before another starts
   counter_lead = CFG.DEFAULTS.sp_parry_lead, -- seconds before the hit the parry is tapped
   parry_lag = 0.05, -- seconds from a parry tap to its modifier on you (0.05-0.35)
+  ping = 0, -- ping as displayed by the game, seconds, recent high reading (plan.lua); 0 in the sandbox
 }
 
 local frame = { -- what this frame found:

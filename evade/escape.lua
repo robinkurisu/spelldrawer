@@ -326,13 +326,15 @@ local function make_spot(sp, x, y, z, ent)
 end
 
 -- one that blocks (`block`) is cast where you stand, if the soonest hit `t` has a time and comes
--- after its cast (and your wind-up's let go)
+-- after its cast (and your wind-up's let go). `tuning.ping` (a round trip): the hit lands on the
+-- server before this client's clock says so, and the press lands after it -- in the sandbox both
+-- are ~0, in a match together a ping. Walks/dashes need no such term here: react already carries it
 local function block_spot(sp, o, t)
   if not t then
     return nil, "no hit time for " .. sp.name
   end
 
-  if t < sp.cast + frame.wind then
+  if t < sp.cast + frame.wind + tuning.ping then
     return nil, "too late for " .. sp.name
   end
 
@@ -343,7 +345,7 @@ end
 -- starts), or there is nothing left to fly from (an area that has gone off, drawn a moment
 -- longer); nil when it is in time.
 local function flight_late(sp, o, targeted, hit)
-  local lead = sp.cast + frame.wind
+  local lead = sp.cast + frame.wind + tuning.ping -- as block_spot: press out, hit in, a ping apart
   if targeted and hit and hit < lead then
     return ("%s flies in %.2f s at the soonest"):format(sp.name, lead)
   end
@@ -550,8 +552,9 @@ local function spell_out(sp, ab, o, t, goal, targeted)
     end
 
     -- climbed high enough by the soonest hit: `climb` m/s from `takeoff` after the press (and your
-    -- wind-up let go), up to `peak`
-    local up = t and sp.climb and math.min(sp.peak, sp.climb * math.max(0, t - frame.wind - sp.takeoff))
+    -- wind-up let go), up to `peak`; the press lands a ping after it is sent, as block_spot counts
+    local up = t and sp.climb and math.min(sp.peak,
+      sp.climb * math.max(0, t - frame.wind - sp.takeoff - tuning.ping))
     if up and up < need then
       return nil, ("%s: %.1f m up by the hit, needs %.1f"):format(sp.name, up, need)
     end
@@ -736,8 +739,9 @@ local function cast(cmd, p)
   end
 
   -- one that waited and can no longer be clear by the hit isn't pressed: it would be spent for
-  -- nothing. The next plan finds it too late and tries the rest
-  if sp.lead and not p.cast_at and left < sp.cast then
+  -- nothing. The next plan finds it too late and tries the rest. `tuning.ping`: the press lands
+  -- a ping after it is sent, on the server's clock the hit is that much sooner too
+  if sp.lead and not p.cast_at and left < sp.cast + tuning.ping then
     if debugging() and not p.late_told then
       p.late_told = true
       U.log("dodge: %s not pressed, %s before the hit is under its %s", sp.name, secs(left),

@@ -468,6 +468,7 @@ local function tuning_card(tab)
   local grp = tab:Create("Tuning")
   add("sp_react", grp:Slider("Reaction Time", 0.1, 0.5, CFG.DEFAULTS.sp_react, "%.2f s"),
     "Time Evade allows for your hero to start moving once it decides.\n"
+    .. "Your measured ping, times two, is added on top of this in every match.\n"
     .. "Higher: leaves more room, so it gives up on close calls and parries instead.\n"
     .. "Lower: takes closer calls, but a walk or dash may start too late.", "\u{f0e7}") -- bolt
 
@@ -485,6 +486,7 @@ local function tuning_card(tab)
 
   add("sp_parry_lead", grp:Slider("Hit Buffer", 0.05, 0.75, CFG.DEFAULTS.sp_parry_lead, "%.2f s"),
     "Seconds before a hit that Evade parries or escapes.\n"
+    .. "Your measured ping is added on top of this (up to the 0.75 s slider max).\n"
     .. "Higher: if you're hit before it reacts.\n"
     .. "Lower: if it reacts, then you're hit anyway.", "\u{f252}") -- hourglass
 
@@ -493,15 +495,8 @@ local function tuning_card(tab)
     .. "Lower: follows spells that turn or move more closely.\nHigher: walks a steadier line.",
     "\u{f021}") -- arrows rotate
 
-  -- Reaction Time and Hit Buffer from your ping (evade/plan.lua reads it)
-  add("sp_react_auto", grp:Switch("Auto Reaction Time", CFG.DEFAULTS.sp_react_auto, "\u{f1eb}"),
-    "Keep Reaction Time at 0.15 s plus 2x your ping, as it changes.\n"
-    .. "And Hit Buffer at 0.35 s plus your ping, up to 0.55 s.\n"
-    .. "Your ping is read from the game's ping display.")
-
-  -- Auto Reaction Time off first: on, it would move the sliders off their defaults again
   reset_button(grp, "Reset Tuning",
-    { "sp_react_auto", "sp_react", "sp_dodge_gap", "sp_margin", "sp_parry_lead", "sp_replan" },
+    { "sp_react", "sp_dodge_gap", "sp_margin", "sp_parry_lead", "sp_replan" },
     "tuning", "Reset all tuning settings.")
 end
 

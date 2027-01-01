@@ -69,13 +69,12 @@ U.CFG = {
     sp_item_mode = 1,    -- Items card, Item Mode: 0 Undodgeable (no walk or dash out), 1 Activation Time
     sp_item_time = 0.5,  -- Item Activation Time: a hit this many seconds off or sooner gets the escape item first (0.1-1; a dash takes 0.2-0.3 s)
     sp_dodge_debug = false,
-    sp_react = 0.15,     -- Tuning: seconds from deciding to the move taking hold
-    sp_react_auto = false, -- Latency: Reaction Time and Hit Buffer follow your ping (Auto Reaction Time)
+    sp_react = 0.15,     -- Tuning: base seconds from deciding to the move taking hold (2x measured ping added, plan.lua)
     sp_margin = 1.0,     -- Tuning: meters kept from an area's edge
     -- In a match the parry was up 0.14-0.24 s after its tap (18 parries, 2026-11-13): at 0.25 s 4
-    -- of 9 blocked and 4 lost by 0.02-0.06 s. Its 0.8 s window leaves 0.35 s for a hit that comes
-    -- late
-    sp_parry_lead = 0.4,  -- Tuning: seconds before the hit the parry (Counterspell or Auto Parry) is tapped
+    -- of 9 blocked and 4 lost by 0.02-0.06 s. Base is 0.45 s with measured ping added on top
+    -- (capped at the slider's 0.75 s in plan.lua; its window is 0.8 s).
+    sp_parry_lead = 0.45, -- Tuning: base seconds before the hit the parry (Counterspell or Auto Parry) is tapped
     sp_dodge_gap = 0.25, -- Tuning: seconds after a dodge ends before Evade starts another
     sp_replan = 0.15,    -- Tuning: seconds between Evade's searches for the way out while you dodge
     -- Spell Simulator (Debug tab, simulator/handlers.lua): the fake spells fired at you. Its switch has no

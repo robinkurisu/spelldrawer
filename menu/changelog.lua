@@ -10,6 +10,8 @@ local CHANGELOG = {
     "Fixed mid-dash Counterspell cancelling a marginal dash that was still on time: its recheck no longer restarts Reaction Time at the dash tap.",
     "Activation Time is the default for Escape Mode and Item Mode: Undodgeable waits until no walk or dash gets out in time, which leaves no room when the walk or dash is late, while Activation Time spends the escape first once a hit is close, even when a walk or dash would make it.",
     "Baba's Brew and Paradox's Pulse Grenade now start enabled in the Dodge list. This applies to new users, or whom resets the dodge list. Your saved setting is kept.",
+    "Auto Reaction Time is gone: your measured ping is now always added to Reaction Time and Hit Buffer, so walks, dashes, parries, escape spells and items all plan on it in every match.",
+    "Ping is planned on at a recent high reading (the 90th percentile of the last ~5s from the game's ping display), so spike frames are covered instead of averaged away.",
   } },
   { "1.7.1", {
     "Fixed Vindicta's Flight being used while rooted: roots stop flight, so it was spent for nothing and the hit still landed.",
