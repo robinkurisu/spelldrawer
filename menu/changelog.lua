@@ -4,6 +4,13 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.7.2", {
+    "New Item Mode in the Spells tab's Items card: Undodgeable or Activation Time, with its own Activation Time slider, separate from Escape Mode.",
+    "Items and Counterspell now follow Item Mode; escape, item and Counterspell tooltips show when they are used.",
+    "Fixed mid-dash Counterspell cancelling a marginal dash that was still on time: its recheck no longer restarts Reaction Time at the dash tap.",
+    "Activation Time is the default for Escape Mode and Item Mode: Undodgeable waits until no walk or dash gets out in time, which leaves no room when the walk or dash is late, while Activation Time spends the escape first once a hit is close, even when a walk or dash would make it.",
+    "Baba's Brew and Paradox's Pulse Grenade now start enabled in the Dodge list. This applies to new users, or whom resets the dodge list. Your saved setting is kept.",
+  } },
   { "1.7.1", {
     "Fixed Vindicta's Flight being used while rooted: roots stop flight, so it was spent for nothing and the hit still landed.",
     "Fixed Auto Parry and Counterspell treating an earlier parry as still covering a later melee or spell after it expired.",

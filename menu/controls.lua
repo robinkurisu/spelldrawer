@@ -5,6 +5,7 @@ local U = require("utils.all")
 
 local CFG = U.CFG
 local ui = {}
+local on_reset -- set below: refreshes mode controls and tooltips after a reset
 
 -- registers control `w` under `ui[k]`, sets its optional icon/image and tooltip, and returns it
 local function add(k, w, tip, icon, how)
@@ -26,6 +27,7 @@ local function reset_button(grp, label, keys, what, tip, uses)
       pcall(u.combo.Set, u.combo, u.default)
     end
 
+    if on_reset then on_reset() end
     U.log("[RESET] %s back to the defaults", what)
   end)
 
@@ -254,13 +256,48 @@ local function editing(grp)
     "\u{f0ca}") -- list
 end
 
--- an escape spell's tooltip: when it is cast, and a warning on those aimed silently (all but the
--- ones that block where you stand)
+-- a control's numeric reading, or its default when it doesn't read
+local function ctl_num(key)
+  return tonumber(U.try(ui[key], "Get")) or CFG.DEFAULTS[key]
+end
+
+-- an escape spell or item's tooltip: when it is cast, and a warning on those aimed silently (all
+-- but the ones that block where you stand)
 local function escape_tip(e)
-  return e.name .. ": cast when no walk or dash gets out in time"
-    .. (e.cc and "\nOnly used on crowd control: stuns, sleeps, roots, silences, disarms,\n"
-      .. "grabs and pulls." or "")
+  local mode_key = e.item and "sp_item_mode" or "sp_escape_mode"
+  local when = ctl_num(mode_key) == 1
+    and "cast once a hit is within Activation Time, even if a walk or dash would make it"
+    or "cast when no walk or dash gets out in time"
+  return e.name .. ": " .. when
+    .. (e.cc and "\nOnly used on crowd control: stuns, sleeps, roots, silences, disarms, grabs and pulls." or "")
     .. (e.block and "" or "\nWarning: uses silent aim.")
+end
+
+-- tooltips and mode sliders that depend on the mode settings, refreshed when they change
+local tip_rows, mode_rows = {}, {}
+local function refresh_tips()
+  for _, r in ipairs(tip_rows) do pcall(r.w.ToolTip, r.w, r.tip()) end
+end
+
+local function refresh_modes()
+  for _, r in ipairs(mode_rows) do
+    pcall(ui[r.time].Visible, ui[r.time], ctl_num(r.mode) == 1)
+  end
+  refresh_tips()
+end
+on_reset = refresh_modes
+
+local function escape_tip_for(s)
+  return function() return escape_tip(s) end
+end
+
+-- Counterspell's tooltip: Item Mode picks when it is chosen, Hit Buffer times the parry
+local function counterspell_tip()
+  return "Counterspell: parried just before a spell hits.\n"
+    .. (ctl_num("sp_item_mode") == 1
+      and "Used once a hit is within Activation Time, even if a walk or dash would make it.\n"
+      or "Used when no walk or dash gets out in time.\n")
+    .. "Timed to the hit by Hit Buffer."
 end
 
 -- Use On, one per escape and Counterspell: off (Off, evade/common's use_off) or the danger it is
@@ -277,32 +314,24 @@ local function use_on(grp, s, tip, uses)
   local default = EVERYTHING[s.name] and 1 or s.danger == 5 and 3 or 2
   local combo = grp:Combo(s.name, USE_ON, default)
   pcall(combo.Image, combo, s.image)
+  if type(tip) == "function" then
+    tip_rows[#tip_rows + 1] = { w = combo, tip = tip }
+    tip = tip()
+  end
   combo:ToolTip(tip)
   s.use_ui = combo
   uses[#uses + 1] = { combo = combo, default = default }
 end
 
--- at the top of the Escapes card: when the escape spells and items are cast. Not "Escape Spells", its
--- name in Tuning until 2026-12-01
-local function escape_mode(grp)
-  add("sp_escape_mode", grp:Combo("Escape Mode", { "Undodgeable", "Activation Time" },
-    CFG.DEFAULTS.sp_escape_mode),
-    "When Evade picks an escape spell or item instead of a walk or dash.\n"
-    .. "Undodgeable: only when no walk or dash gets out in time.\n"
-    .. "Activation Time: also once a hit is close, even if a walk or dash would make it.\n"
-    .. "Not the same as Hit Buffer: this decides if an escape is used,\n"
-    .. "Hit Buffer decides how early it is pressed.", "\u{f1de}") -- sliders
+-- a card's mode dropdown and its Activation Time slider (shown only under Activation Time)
+local function mode_controls(grp, mode_key, time_key, label, tip, time_tip)
+  add(mode_key, grp:Combo(label, { "Undodgeable", "Activation Time" }, CFG.DEFAULTS[mode_key]),
+    tip, "\u{f1de}") -- sliders
+  add(time_key, grp:Slider("Activation Time", 0.1, 1.0, CFG.DEFAULTS[time_key], "%.2f s"),
+    time_tip, "\u{f2f2}") -- stopwatch
 
-  add("sp_escape_time", grp:Slider("Activation Time", 0.1, 1.0, CFG.DEFAULTS.sp_escape_time, "%.2f s"),
-    "A spell that hits you within this time gets an escape spell first,\n"
-    .. "even if a walk or dash would make it.\n"
-    .. "Higher: escapes used more often. Lower: kept for the closest calls.\n"
-    .. "Escapes that block where you stand are still pressed at Hit Buffer.", "\u{f2f2}") -- stopwatch
-
-  -- the slider shows only under Activation Time
-  pcall(ui.sp_escape_mode.SetCallback, ui.sp_escape_mode, function()
-    pcall(ui.sp_escape_time.Visible, ui.sp_escape_time, ui.sp_escape_mode:Get() == 1)
-  end, true)
+  mode_rows[#mode_rows + 1] = { mode = mode_key, time = time_key }
+  pcall(ui[mode_key].SetCallback, ui[mode_key], refresh_modes, true)
 end
 
 -- the Dodge card, over Items: the spells walked and dashed out of, as a Use On dropdown (evade/plan's
@@ -329,31 +358,55 @@ local function escape_card(tab)
   dodge_card(tab) -- made first: cards stack in the order they are made
   local grp_items = tab:Create("Items", Enum.GroupSide.Right)
   local grp = tab:Create("Escapes", Enum.GroupSide.Right)
-  escape_mode(grp)
+  mode_controls(grp_items, "sp_item_mode", "sp_item_time", "Item Mode",
+    "When Evade uses an escape item instead of a walk or dash.\n"
+    .. "Undodgeable: only when no walk or dash gets out in time.\n"
+    .. "Activation Time: also once a hit is close, even if a walk or dash would make it.\n"
+    .. "Not the same as Hit Buffer: this decides if an item is used,\n"
+    .. "Hit Buffer decides how early it is pressed.",
+    "A spell that hits you within this time gets an escape item first,\n"
+    .. "even if a walk or dash would make it.\n"
+    .. "Higher: items used more often. Lower: kept for the closest calls.\n"
+    .. "Items that block where you stand are still pressed at Hit Buffer.")
+
+  -- at the top of the Escapes card: when the escape spells are cast. Not "Escape Spells", its
+  -- name in Tuning until 2026-12-01
+  mode_controls(grp, "sp_escape_mode", "sp_escape_time", "Escape Mode",
+    "When Evade picks an escape spell instead of a walk or dash.\n"
+    .. "Undodgeable: only when no walk or dash gets out in time.\n"
+    .. "Activation Time: also once a hit is close, even if a walk or dash would make it.\n"
+    .. "Not the same as Hit Buffer: this decides if an escape is used,\n"
+    .. "Hit Buffer decides how early it is pressed.",
+    "A spell that hits you within this time gets an escape spell first,\n"
+    .. "even if a walk or dash would make it.\n"
+    .. "Higher: escapes used more often. Lower: kept for the closest calls.\n"
+    .. "Escapes that block where you stand are still pressed at Hit Buffer.")
+
   local item_uses, escape_uses, by_hero = {}, {}, {}
   local last -- Ethereal Shift, shown under Counterspell (only the card's order: not the order tried)
   for _, s in ipairs(U.EVADE_SPELLS) do
     if s.name == "Ethereal Shift" then
       last = s
     elseif s.item then
-      use_on(grp_items, s, escape_tip(s), item_uses)
+      use_on(grp_items, s, escape_tip_for(s), item_uses)
     else
       by_hero[#by_hero + 1] = s
     end
   end
 
-  use_on(grp_items, U.COUNTERSPELL, "Counterspell: parried just before a spell hits", item_uses)
-  if last then use_on(grp_items, last, escape_tip(last), item_uses) end
+  use_on(grp_items, U.COUNTERSPELL, counterspell_tip, item_uses)
+  if last then use_on(grp_items, last, escape_tip_for(last), item_uses) end
 
-  reset_button(grp_items, "Reset Items", {}, "items", "Set every item back to its default.",
-    item_uses)
+  reset_button(grp_items, "Reset Items", { "sp_item_mode", "sp_item_time" }, "items",
+    "Set Item Mode, Activation Time and every item back to their defaults.", item_uses)
 
   -- heroes by name, as on the left; those on Extreme by default (danger 5) at the bottom
   table.sort(by_hero, function(x, y)
     if (x.danger == 5) ~= (y.danger == 5) then return y.danger == 5 end
     return x.hero < y.hero
   end)
-  for _, s in ipairs(by_hero) do use_on(grp, s, escape_tip(s), escape_uses) end
+  for _, s in ipairs(by_hero) do use_on(grp, s, escape_tip_for(s), escape_uses) end
+  refresh_tips()
 
   reset_button(grp, "Reset Escapes", { "sp_escape_mode", "sp_escape_time" }, "escapes",
     "Set Escape Mode, Activation Time and every escape spell back to their defaults.", escape_uses)

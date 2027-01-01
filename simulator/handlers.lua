@@ -169,6 +169,7 @@ local function log_run()
     hit_buffer = num("sp_parry_lead"), dodge_interval = num("sp_dodge_gap"),
     path_refresh = num("sp_replan"), auto_reaction = switched("sp_react_auto"),
     escape_mode = num("sp_escape_mode"), escape_time = num("sp_escape_time"),
+    item_mode = num("sp_item_mode"), item_time = num("sp_item_time"),
     block_enter = ticked_items("sp_guard", CFG.GUARD_SHAPES),
     block_presses = num("sp_block"), release_spells = num("sp_release"),
     walking = num("sp_walk"), dashing = num("sp_dash"),

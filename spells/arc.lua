@@ -92,7 +92,6 @@ return {
   {
     id = "baba_brew",
     name = "Baba's Brew",
-    dodge_off = true, -- starts unticked in the Dodge list
     danger = 3, -- 1 (the default) to 5: dodged while Dodge Only Dangerous is held (4 and up)
     hero = "Baba",
     image = "panorama/images/hud/abilities/baba/teapot_brew_psd.vtex_c", -- m_strAbilityImage
@@ -400,7 +399,6 @@ return {
   {
     id = "paradox_pulse_grenade",
     name = "Pulse Grenade",
-    dodge_off = true, -- starts unticked in the Dodge list
     hero = "Paradox",
     hero_image = "panorama/images/heroes/chrono_sm_psd.vtex_c",
     hero_id = 10,                                 -- hero_chrono.m_HeroID

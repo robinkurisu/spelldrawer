@@ -275,10 +275,10 @@ local function spell_running(p, o)
 end
 
 -- A dash under way runs its course, in an area or not, unless an area hits before the dash is out
--- of it: then Counterspell, if it can. Its reaction time is spent once it is tapped, so it isn't
--- counted again.
+-- of it: then Counterspell, if it can. Reaction Time counts from the plan, not from the tap, or a
+-- marginal dash reads late by the tap's delay and gets cancelled for a parry it didn't need.
 local function dash_running(p, o, hot, t)
-  local react = math.max(0, tuning.react - (S.now - (p.dashed_at or S.now)))
+  local react = math.max(0, tuning.react - (S.now - p.at))
   local made = select(2, way_out(o, { o, { x = p.dash.x, y = p.dash.y, z = o.z } }, p.dash.v,
     nil, nil, react))
   local cs = hot and t and not p.parried and not made and counterspell(o, t)
@@ -424,13 +424,32 @@ local function walk_to(o, p, c, speed)
   return true, slack
 end
 
--- Escapes card, Escape Mode: Activation Time. A hit that close gets an escape spell before any walk or
--- dash, its switch and danger floor as ever. Not a shield: it is kept for when nothing else gets out
+-- Escapes card, Escape Mode; Items card, Item Mode: Activation Time. A hit that close gets that
+-- class's escapes before any walk or dash, its switch and danger floor as ever. Not a shield: it is
+-- kept for when nothing else gets out. Counterspell is an item for Item Mode, in the same order as
+-- pick_escape: other items, Counterspell, late items. Returns the plan kind and its data.
 local function activation_spell(o, p, t)
+  if not t then return nil end
   local def = CFG.DEFAULTS
-  return t and tuned("sp_escape_mode", def.sp_escape_mode) == 1
-    and t <= tuned("sp_escape_time", def.sp_escape_time)
-    and (blink_out(o, t, p.goal) or blink_out(o, t, p.goal, false, "late"))
+  local function within(mode_key, time_key)
+    return tuned(mode_key, def[mode_key]) == 1 and t <= tuned(time_key, def[time_key])
+  end
+  local function try(want_items)
+    return blink_out(o, t, p.goal, false, nil, want_items)
+      or blink_out(o, t, p.goal, false, "late", want_items)
+  end
+  if within("sp_escape_mode", "sp_escape_time") then
+    local sp = try(false)
+    if sp then return "spell", sp end
+  end
+  if within("sp_item_mode", "sp_item_time") then
+    local sp = blink_out(o, t, p.goal, false, nil, true)
+    if sp then return "spell", sp end
+    local cs = counterspell(o, t)
+    if cs then return "counterspell", cs end
+    sp = blink_out(o, t, p.goal, false, "late", true)
+    if sp then return "spell", sp end
+  end
 end
 
 -- No walk gets out: try each escape cheapest first (dash, escape spell, Counterspell, late escape,
@@ -507,14 +526,17 @@ local function plan_once(o, prev, t, tz, urgent)
 
   p.walk = p.goal and path_length(p.path) / speed + tuning.react
 
-  local act = activation_spell(o, p, t)
+  local act_kind, act = activation_spell(o, p, t)
   -- quick dash: the walk gets out too late (or with under WALK_SLACK to spare), so a dash out is
   -- faster than a walk when the walk's slack says so; no walk in the air
-  local quick = not act and walk_ok and not walk_on(prev) and not urgent and not airborne() and t
+  local quick = not act_kind and walk_ok and not walk_on(prev) and not urgent and not airborne() and t
     and walk_slack < WALK_SLACK
     and may_dash and dash_out(o, p.goal)
-  if act then
-    p.mode, p.spell = "spell", act
+  if act_kind == "counterspell" then
+    p.mode, p.counterspell, p.why = "counterspell", act, "Activation Time"
+    set_target(p, o, nil)
+  elseif act_kind == "spell" then
+    p.mode, p.spell, p.why = "spell", act, "Activation Time"
     set_target(p, o, not act.block and act or nil)
   elseif quick and not quick.late then
     p.mode, p.dash = "dash", quick

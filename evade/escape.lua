@@ -616,26 +616,29 @@ end
 -- Against an area they come in passes (`pass`), Counterspell after the first: the rest, then those
 -- kept for last (`late` rows: Ethereal Shift, the longer cooldown) with "late", then the shields
 -- (`shield`: the hit still lands) with "shield". Against a spell cast at you, all, in the table's
--- order, shields last.
-local function blink_out(o, t, goal, targeted, pass)
+-- order, shields last. `want_items` (boolean or nil) filters to only items (true) or only hero
+-- escapes (false).
+local function blink_out(o, t, goal, targeted, pass, want_items)
   goal = around.toward or goal -- Aggressive Dodge: of equals, the spot nearest him
   local whys = {}
   for _, sp in ipairs(U.EVADE_SPELLS) do
-    local its = sp.shield and "shield" or sp.late and "late" or nil
-    local ab = (targeted or its == pass) and U.find_ability(S.me, sp.key)
-    if ab then
-      local spot, why = spell_out(sp, ab, o, t, goal, targeted)
-      -- Warp Stone in a ring that follows its hero (`big`): pressed to be clear (`cast`) Hit Buffer
-      -- before the blast, as warped out early he walks after you and has you again
-      if spot and t and sp.solid and in_big(o.x, o.y, o.z) then
-        spot.lead = tuning.counter_lead
-      end
+    if want_items == nil or (sp.item == true) == want_items then
+      local its = sp.shield and "shield" or sp.late and "late" or nil
+      local ab = (targeted or its == pass) and U.find_ability(S.me, sp.key)
+      if ab then
+        local spot, why = spell_out(sp, ab, o, t, goal, targeted)
+        -- Warp Stone in a ring that follows its hero (`big`): pressed to be clear (`cast`) Hit Buffer
+        -- before the blast, as warped out early he walks after you and has you again
+        if spot and t and sp.solid and in_big(o.x, o.y, o.z) then
+          spot.lead = tuning.counter_lead
+        end
 
-      if spot then
-        return spot
-      end
+        if spot then
+          return spot
+        end
 
-      whys[#whys + 1] = why
+        whys[#whys + 1] = why
+      end
     end
   end
 
