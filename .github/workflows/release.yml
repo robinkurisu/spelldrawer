@@ -1,5 +1,5 @@
 # Releases the committed build in release/ (see SHIPPED in spelldrawer.lua).
-# Build it yourself: tools/build_bytecode.py writes release/evade.lua and release/version.txt; commit both and push.
+# Build it yourself: tools/build_source.py writes release/evade.lua and release/version.txt; commit both and push.
 # Auto update reads that pair from this repo's main branch, so the push itself ships it to current installs.
 # This checks the pair and makes the GitHub release.
 name: release
