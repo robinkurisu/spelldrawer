@@ -11,7 +11,7 @@
 --   hud/                    Incoming Threat & Status HUD: off-screen arrows and status pill (hud/handlers.lua)
 --   simulator/              the Spell Simulator: fake spells for the dodge, scored in the log (simulator/handlers.lua)
 
--- bump for each release; build_bytecode.py names the build after it, and auto update compares it
+-- bump for each release; build_source.py names the build after it, and auto update compares it
 local VERSION = "1.7.2"
 local MODULES = {
   "spells.line", "spells.arc", "spells.target", "spells.aura", "spells.cone", "spells.wall", "spells.all",
@@ -156,9 +156,9 @@ end
 
 log("v%s loaded with %d registered spell(s)", VERSION, #SPELLS)
 
--- Auto update, the shipped bytecode only (build_bytecode.py flips SHIPPED; the sources never
+-- Auto update, the shipped release only (build_source.py flips SHIPPED; the sources never
 -- overwrite themselves). version.txt is "<version> <bytes of evade.lua>", both written to release/
--- by build_bytecode.py and read from this repo's main branch: pushing them ships them. A newer
+-- by build_source.py and read from this repo's main branch: pushing them ships them. A newer
 -- evade.lua replaces this file and a notification asks for a reload: reloading by itself stalls
 -- the game (see notify_stale in the evade module).
 -- Checked as the script loads, then every UPDATE_EVERY of real time while frames run
@@ -185,7 +185,9 @@ if SHIPPED and http and io then
       local ver, size = (body or ""):match("^([%d.]+) (%d+)")
       if not ok or not ver or not newer(ver, have) then return end
       http.request(UPDATE_URL .. "evade.lua"):timeout(60):send(function(_, code, got)
-        if not got or #code ~= tonumber(size) or code:sub(1, 4) ~= "\27Lua" then
+        -- the release is a source bundle now (Umbrella's loader runs Lua 5.5 and no longer takes bytecode):
+        -- "--" filters error pages and wrong files; the size check does the rest
+        if not got or #code ~= tonumber(size) or code:sub(1, 2) ~= "--" then
           return log("update: v%s downloaded wrong (%d bytes, %s expected); kept v%s", ver, #(code or ""), size, VERSION)
         end
         local f, err = io.open(dir .. "evade.lua", "wb")
