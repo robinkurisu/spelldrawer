@@ -61,13 +61,21 @@ local walk_info = { slow = 0, crawl = nil, hold = nil } -- what slowed or held t
 local REACT_PING = 2 -- x ping on Reaction Time: the hit is seen late and the move lands late
 local LEAD_MAX = 0.75 -- Hit Buffer's slider ceiling: past ~0.8 s (the parry window) a longer lead expires first
 local READS_KEPT = 20 -- at PING_EVERY: about 5 s of samples, repeats included if the display is slower
+local READS_KEEP = 5.0 -- seconds a read counts: past this it drops, so a display that stopped (match
+  -- end, label lost) leaves planning on the sliders alone, and a match's ping doesn't follow into the sandbox
 local PING_EVERY = 0.25
-local ping_label, reads, read_at = nil, {}, -math.huge
+local ping_label, reads, read_at = nil, {}, -math.huge -- reads: { sec = seconds, at = clock } each
 
-local function add_read(sec)
-  reads[#reads + 1] = sec
+local function add_read(sec, at)
+  reads[#reads + 1] = { sec = sec, at = at }
+  local live = {}
+  for _, r in ipairs(reads) do
+    if at - r.at <= READS_KEEP then live[#live + 1] = r end
+  end
+  reads = live
   if #reads > READS_KEPT then table.remove(reads, 1) end
-  local sorted = { table.unpack(reads) }
+  local sorted = {}
+  for _, r in ipairs(reads) do sorted[#sorted + 1] = r.sec end
   table.sort(sorted)
   tuning.ping = sorted[math.ceil(0.9 * #sorted)] or 0
 end
@@ -88,12 +96,18 @@ local function read_ping()
   end
 
   local ms = ping_label and ping_label:is_visible() and tonumber(ping_label:get_text():match("%d+"))
-  if ms then add_read(ms / 1000) end
+  if ms then add_read(ms / 1000, clock) end
 end
 
 local function sample_ping()
   local ok, err = pcall(read_ping)
   if not ok and debugging() then U.log("couldn't read your ping: %s", err) end
+
+  -- no read inside READS_KEEP: none is fresh, so plan on no ping until reads resume
+  local clock = U.clock and U.clock()
+  if clock and reads[1] and clock - reads[#reads].at > READS_KEEP then
+    reads, tuning.ping = {}, 0
+  end
 end
 
 -- the Tuning sliders read once a frame (Reaction Time after your wind-up is known)

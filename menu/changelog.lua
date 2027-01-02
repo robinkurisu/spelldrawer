@@ -4,6 +4,9 @@
 -- keep each version as { "x.y.z", { "line", ... } }, one line per change.
 
 local CHANGELOG = {
+  { "1.7.3", {
+    "Fixed a stale ping staying planned on after the ping display stopped updating: reads now expire after 5 s.",
+  } },
   { "1.7.2", {
     "New Item Mode in the Spells tab's Items card: Undodgeable or Activation Time, with its own Activation Time slider, separate from Escape Mode.",
     "Items and Counterspell now follow Item Mode; escape, item and Counterspell tooltips show when they are used.",
